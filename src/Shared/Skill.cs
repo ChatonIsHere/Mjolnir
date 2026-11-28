@@ -72,10 +72,22 @@ internal static class Skill
         CustomSkillsAPI.Core.AddProfessionSkill(skill, heartcall.Skill.PracticeGlyphSprites);
         // Heartcall's own branches (Ember and Furor Heartcaller) go one way; Mjolnir branches the other.
         Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, Name, Cost, new List<uint> { heartcall.Hash }, SlotHash,
-            new Vector3(0f, 0.40f, -0.22f), ProgressionPath.Forging);
+            new Vector3(0f, 0.40f, -0.22f), ProgressionPath.Forging, Glyph());
         Instance = skill;
         Core.Log.Msg($"Mjolnir skill added to the Forging tree after {heartcall.Name} ({heartcall.Hash}), cost {Cost}.");
     });
+
+    // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
+    private static Texture2D Glyph()
+    {
+        using var stream = typeof(Skill).Assembly.GetManifestResourceStream("Mjolnir.Glyph.png");
+        if (stream == null) return null;
+        var bytes = new byte[stream.Length];
+        int read = 0;
+        while (read < bytes.Length) read += stream.Read(bytes, read, bytes.Length - read);
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Glyph_Mjolnir", hideFlags = HideFlags.DontUnloadUnusedAsset };
+        return texture.LoadImage(bytes) ? texture : null;
+    }
 
     // The first placement of each prop found in any skill's practice area.
     private static List<PositionedNetworkPrefab> PracticeProps()
