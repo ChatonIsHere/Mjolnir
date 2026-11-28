@@ -39,7 +39,6 @@ internal static class Flight
         b.ChargedSkill = charged;
         b.ChargedMultiplier = chargedMultiplier;
         b.Thrower = thrower;
-        b.Level = Math.Max(1, Skill.Level(thrower));
         Begin(b, Mode.Thrown);
         Skill.Instance?.Executed(thrower);
         if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} threw their hammer at {speed:F1} m/s"
@@ -77,7 +76,6 @@ internal static class Flight
         b.Caller = caller;
         b.CallerHand = hand;
         b.Thrower = caller;
-        b.Level = Math.Max(1, Skill.Level(caller));
         b.RecallStarted = farAway ? Time.time - Config.TeleportAfterSeconds - 1f : Time.time;
         b.Teleported = false;
         Begin(b, Mode.Returning);
@@ -383,6 +381,6 @@ internal static class Flight
         var f = b.Recipe.Flight;
         float span = Mathf.Max(0.01f, f.DamageFullMeters - f.DamageStartMeters);
         float t = Mathf.Clamp01((b.Distance - f.DamageStartMeters) / span);
-        return 1f + t * (f.DamageMax(b.Level) - 1f);
+        return 1f + t * (f.DamageMax(b.Empowered) - 1f);
     }
 }

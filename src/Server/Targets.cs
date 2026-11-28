@@ -67,8 +67,8 @@ internal static class Targets
     public static Target Find(Bound b, Vector3 from, Vector3 direction, FlightProfile profile)
     {
         ScanOnce();
-        float range = profile.Range(b.Level);
-        float cone = profile.Cone(b.Level), vertical = profile.Vertical(b.Level);
+        float range = profile.Range(b.Empowered);
+        float cone = profile.Cone(b.Empowered), vertical = profile.Vertical(b.Empowered);
         Target best = null;
         float bestDistance = float.MaxValue;
         for (int i = Creatures.Count - 1; i >= 0; i--)

@@ -3,8 +3,9 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Binding a hammer: with Mjolnir owned and a valid hammer in hand, charge Heartcall (hold the hammer to your heart),
-// then raise it above your head quickly. Read on the server from the player's Heartcall input and synced hands.
+// Heartcall and the hammer. Unbound: with Mjolnir owned and a valid hammer in hand, charge Heartcall (hold the hammer
+// to your heart), then raise it above your head quickly to bind it. Already yours: charging Heartcall on it empowers
+// it for a while. Read on the server from the player's Heartcall input and synced hands.
 internal static class Binding
 {
     private const float CheckInterval = 0.1f;
@@ -51,8 +52,12 @@ internal static class Binding
         if (hand?.Interactor?.InteractingWith is not Pickup held) return;
         var hammer = held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
         if (Recipes.Match(hammer) == null) return;
-        if (Hammers.Of(hammer) is { Trial: false } bound && bound.Owner == id) return;
-        var input = HeartcallInput(player, hammer);
+        var input = HeartcallInput(player, hammer, out var heartcall);
+        if (Hammers.Of(hammer) is { Trial: false } bound && bound.Owner == id)
+        {
+            if (input != null && input.IsActive) Empower(bound, player, heartcall, input);
+            return;
+        }
         if (!States.TryGetValue(id, out var s))
         {
             if (input == null || !input.IsActive) return;
@@ -85,13 +90,51 @@ internal static class Binding
         Core.Log.Msg($"{player.UserInfo.Username} bound a hammer.");
     }
 
-    // The player's Heartcall input on that hammer, if they have Heartcall.
-    private static ISkillInputMethod HeartcallInput(Player player, Pickup hammer)
+    // Heartcall charged on your own bound hammer: empowered for a while. The charge is spent on it, and Heartcall's
+    // glow is put on the hammer itself, so it stays on in flight (the game drops it when the hammer leaves the hand).
+    private static void Empower(Bound b, Player player, PickupBasedSkill heartcall, ISkillInputMethod input)
     {
+        input.Reset(isCallingEvent: true);
+        Disempower(b);
+        b.EmpowerSkill = heartcall;
+        b.EmpowerPlayer = player;
+        b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
+        heartcall.SetEffectActive(b.Pickup, player, isEffectActive: true);
+        Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} empowered their hammer for {Config.EmpowerSeconds:F0} s.");
+    }
+
+    // Ends an empowerment: on time, or when the binding ends.
+    public static void Disempower(Bound b)
+    {
+        if (b.EmpowerSkill == null) return;
+        var skill = b.EmpowerSkill;
+        var player = b.EmpowerPlayer;
+        b.EmpowerSkill = null;
+        b.EmpowerPlayer = null;
+        b.EmpoweredUntil = 0f;
+        if (player != null && b.Pickup != null)
+            Core.Guard("end empower", () => skill.SetEffectActive(b.Pickup, player, isEffectActive: false));
+    }
+
+    // Each physics step for a bound hammer: an empowerment ends on time.
+    public static void TickHammer(Bound b)
+    {
+        if (b.EmpowerSkill != null && Time.time >= b.EmpoweredUntil) Disempower(b);
+    }
+
+    // The player's Heartcall input on that hammer, if they have Heartcall.
+    private static ISkillInputMethod HeartcallInput(Player player, Pickup hammer, out PickupBasedSkill heartcall)
+    {
+        heartcall = null;
         var helper = player.GetComponent<PlayerToolBasedSkillHelper>();
         if (helper == null || !helper.HeldInteractables.TryGetValue(hammer, out var handler)) return null;
         foreach (var pair in handler.SkillsToInputs)
-            if (pair.Key.Skill is HeartCall) return pair.Value;
+            if (pair.Key.Skill is HeartCall h)
+            {
+                heartcall = h;
+                return pair.Value;
+            }
         return null;
     }
 }

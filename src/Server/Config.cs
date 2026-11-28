@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -30,6 +30,7 @@ internal static class Config
     public static float LockGiveUpSeconds => _lockGiveUp.Value;
     public static float TeleportAfterSeconds => _teleportAfter.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
+    public static float EmpowerSeconds => _empower.Value;
     public static float TeleportRadius => _teleportRadius.Value;
     public static float BindRaiseSeconds => _bindRaise.Value;
     public static float BindAboveHead => _bindAbove.Value;
@@ -57,10 +58,11 @@ internal static class Config
         _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer still on its way after this jumps to near the caller.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
-        _l2Cone = Entry("Level2ConeDegrees", 14f, "Mjolnir Plus: how far to either side (degrees) a target can be.");
-        _l2Vertical = Entry("Level2VerticalDegrees", 25f, "Mjolnir Plus: how far above or below (degrees) a target can be.");
-        _l2Range = Entry("Level2RangeMeters", 40f, "Mjolnir Plus: how far ahead the hammer looks for a target.");
-        _l2Damage = Entry("Level2DamageMaxMultiplier", 2.6f, "Mjolnir Plus: damage multiplier at full distance.");
+        _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
+        _l2Cone = Entry("EmpoweredConeDegrees", 14f, "Empowered: how far to either side (degrees) a target can be.");
+        _l2Vertical = Entry("EmpoweredVerticalDegrees", 25f, "Empowered: how far above or below (degrees) a target can be.");
+        _l2Range = Entry("EmpoweredRangeMeters", 40f, "Empowered: how far ahead the hammer looks for a target.");
+        _l2Damage = Entry("EmpoweredDamageMaxMultiplier", 2.6f, "Empowered: damage multiplier at full distance.");
         _teleportRadius = Entry("TeleportRadius", 10f, "How far (m) from the caller it reappears, in clear view of them.");
         _damageStart = Entry("DamageStartMeters", 5f, "Flight distance (m) before the damage bonus starts.");
         _damageFull = Entry("DamageFullMeters", 25f, "Flight distance (m) at which the damage bonus is full.");
@@ -94,10 +96,10 @@ internal static class Config
             f.DamageFullMeters = _damageFull.Value;
             f.DamageMaxMultiplier = _damageMax.Value;
             f.EffectivenessFloor = _effFloor.Value;
-            f.Level2ConeDegrees = _l2Cone.Value;
-            f.Level2VerticalDegrees = _l2Vertical.Value;
-            f.Level2RangeMeters = _l2Range.Value;
-            f.Level2DamageMaxMultiplier = _l2Damage.Value;
+            f.EmpoweredConeDegrees = _l2Cone.Value;
+            f.EmpoweredVerticalDegrees = _l2Vertical.Value;
+            f.EmpoweredRangeMeters = _l2Range.Value;
+            f.EmpoweredDamageMaxMultiplier = _l2Damage.Value;
         }
     }
 }

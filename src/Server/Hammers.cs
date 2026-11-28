@@ -71,8 +71,11 @@ internal sealed class Bound
     public float DetourUntil;
     public readonly HashSet<uint> Targeted = new();
     public PickupBasedSkill ChargedSkill;
-    // The owner's Mjolnir level for this flight: 2 with Mjolnir Plus.
-    public int Level = 1;
+    // Empowered by Heartcall until then: the wider cone, more range, higher damage cap, and Heartcall's glow.
+    public float EmpoweredUntil;
+    public PickupBasedSkill EmpowerSkill;
+    public Player EmpowerPlayer;
+    public bool Empowered => Time.time < EmpoweredUntil;
     public float ChargedMultiplier = 1f;
     public Player Thrower;
 
@@ -146,6 +149,7 @@ internal static class Hammers
     {
         Flight.Stop(b, endTrial: false);
         Weight.Release(b);
+        Binding.Disempower(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
         if (ByOwner.TryGetValue(b.Owner, out var current) && current == b) ByOwner.Remove(b.Owner);
         if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;

@@ -98,6 +98,7 @@ public class ServerMod : MelonMod
                 }
                 if (check && !StillValid(b)) continue;
                 Weight.Tick(b);
+                Binding.TickHammer(b);
                 Flight.Tick(b, dt);
             }
             catch (Exception e)
