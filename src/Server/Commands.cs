@@ -144,6 +144,18 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("overcharge", "Empower and overcharge the player's bound hammer, as Heartcall held twice as long would, for tests.")]
+    private static string Overcharge(Player player)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
+        b.Overcharged = true;
+        Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, true);
+        return $"{player.UserInfo.Username}'s hammer is empowered and overcharged for {Config.EmpowerSeconds:F0} s.";
+    }
+
+    [ServerOnly]
     [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
     private static string Tp(Player player, float x, float y, float z)
     {
