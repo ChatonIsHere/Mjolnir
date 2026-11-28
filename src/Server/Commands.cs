@@ -156,6 +156,37 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("find", "List loaded entities whose name contains this (up to 25), with where they are.")]
+    private static string Find(string name)
+    {
+        var s = new StringBuilder();
+        int n = 0;
+        foreach (var e in Object.FindObjectsOfType<NetworkEntity>())
+        {
+            if (e == null || e.name.IndexOf(name, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (n++ >= 25) break;
+            s.Append($"{e.SafeName} at {e.transform.position:F1}\n");
+        }
+        return n == 0 ? $"Nothing loaded named like {name}." : s.ToString().TrimEnd();
+    }
+
+    [ServerOnly]
+    [Command("spawnat", "Spawn a prefab (name or hash) at a point, for setting up tests.")]
+    private static string SpawnAt(string prefab, float x, float y, float z, int count = 1)
+    {
+        var p = uint.TryParse(prefab, out var hash) ? PrefabManager.GetPrefab(hash) : PrefabManager.GetPrefab(prefab);
+        if (p == null) return $"No prefab {prefab}.";
+        var s = new StringBuilder();
+        for (int i = 0; i < Mathf.Clamp(count, 1, 20); i++)
+        {
+            var at = new Vector3(x, y, z) + (count > 1 ? new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f)) : Vector3.zero);
+            var e = SpawnHelper.Spawn(p, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+            s.Append(e != null ? e.SafeName + " " : "");
+        }
+        return $"Spawned {s.ToString().Trim()}.";
+    }
+
+    [ServerOnly]
     [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
     private static string Tp(Player player, float x, float y, float z)
     {
