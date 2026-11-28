@@ -15,7 +15,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Hits.Pending} anvil bindings in progress, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}. Debug {(Config.Debug ? "on" : "off")}.");
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
@@ -33,13 +33,14 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("bind", "Bind the valid hammer the player holds to them, without the anvil.")]
+    [Command("bind", "Bind the valid hammer the player holds to them, without the Heartcall ritual.")]
     private static string Bind(Player player)
     {
         var pickup = Held(player);
         if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound.";
         Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
         Hits.Celebrate(player);
+        Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
         return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}.";
     }
 

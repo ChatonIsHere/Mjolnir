@@ -35,7 +35,6 @@ public class ServerMod : MelonMod
         Config.Init();
         Skill.Register();
         Wire.Start();
-        Hits.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
@@ -68,12 +67,13 @@ public class ServerMod : MelonMod
             ServerHandler.Current.PlayerLeft += PlayerLeft;
         }
         Core.Guard("store", Store.Tick);
+        Core.Guard("binding", Binding.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
     {
         Recall.Left(player);
-        Hits.Left(player);
+        Binding.Left(player);
         foreach (var b in Hammers.Snapshot())
         {
             if (b.Caller == player || b.Pulled == player) Flight.Stop(b);

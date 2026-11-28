@@ -16,8 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _damageStart, _damageFull, _damageMax, _effFloor, _bindWindow;
-    private static MelonPreferences_Entry<int> _bindStrikes;
+        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -32,8 +31,8 @@ internal static class Config
     public static float TeleportAfterSeconds => _teleportAfter.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
     public static float TeleportRadius => _teleportRadius.Value;
-    public static int BindStrikes => _bindStrikes.Value;
-    public static float BindWindowSeconds => _bindWindow.Value;
+    public static float BindRaiseSeconds => _bindRaise.Value;
+    public static float BindAboveHead => _bindAbove.Value;
     public static RecallFromHolder FromHolder =>
         _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
     public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
@@ -67,8 +66,8 @@ internal static class Config
         _damageFull = Entry("DamageFullMeters", 25f, "Flight distance (m) at which the damage bonus is full.");
         _damageMax = Entry("DamageMaxMultiplier", 2.25f, "Damage multiplier at full distance.");
         _effFloor = Entry("EffectivenessFloor", 0.6f, "Lowest effectiveness a thrown hit counts as (0-1).");
-        _bindStrikes = _cat.CreateEntry("BindStrikes", 3, null, "Power Strikes on an anvil it takes to bind a hammer.");
-        _bindWindow = Entry("BindWindowSeconds", 60f, "The Power Strikes must all land within this many seconds.");
+        _bindRaise = Entry("BindRaiseSeconds", 3f, "After Heartcall charges, how long there is to raise the hammer above your head to bind it.");
+        _bindAbove = Entry("BindAboveHead", 0.15f, "How far (m) above the head the hand holding the hammer must go.");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");

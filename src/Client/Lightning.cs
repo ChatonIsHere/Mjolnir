@@ -1,0 +1,194 @@
+using System.Collections.Generic;
+using Alta.Networking;
+using UnityEngine;
+
+namespace Mjolnir;
+
+// Lightning, drawn here only: a bolt from the sky when a hammer is bound, arcs crackling round a flying hammer's head,
+// and a burst of sparks where it hits. Line renderers with jagged points redrawn every few frames, and a short light.
+// Every effect ends on its own (or when its flight does) and is destroyed, so nothing builds up.
+internal static class Lightning
+{
+    private static readonly Color Core = new(0.85f, 0.95f, 1f, 1f);
+    private static readonly Color Glow = new(0.45f, 0.75f, 1f, 1f);
+    private const float Rejag = 0.06f;
+
+    private sealed class Bolt
+    {
+        public LineRenderer Line;
+        public Vector3 From, To;
+        public float Spread;
+    }
+
+    private sealed class Effect
+    {
+        public GameObject Root;
+        public Light Light;
+        public float Intensity;
+        public readonly List<Bolt> Bolts = new();
+        public float Ends;        // 0: until stopped (a flight's crackle)
+        public float NextJag;
+        public Transform Follow;  // the hammer head a crackle stays on
+        public uint Entity;
+    }
+
+    private static readonly List<Effect> Effects = new();
+    private static Material _material;
+
+    private static Material Material
+    {
+        get
+        {
+            if (_material != null) return _material;
+            var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
+            _material = new Material(shader) { hideFlags = HideFlags.DontUnloadUnusedAsset };
+            return _material;
+        }
+    }
+
+    // A forked bolt from high above onto the point.
+    public static void Strike(Vector3 at)
+    {
+        var e = New("Mjolnir strike", at, 9f, 18f, 0.5f);
+        var top = at + Vector3.up * 30f + Random.insideUnitSphere * 3f;
+        AddBolt(e, top, at, 1.6f, 0.18f, 24);
+        for (int i = 0; i < 3; i++)
+        {
+            var from = Vector3.Lerp(top, at, Random.Range(0.3f, 0.7f));
+            AddBolt(e, from, from + Random.insideUnitSphere * 5f + Vector3.down * 3f, 0.8f, 0.07f, 10);
+        }
+        Effects.Add(e);
+    }
+
+    // A burst of short sparks out from the point.
+    public static void Shock(Vector3 at)
+    {
+        var e = New("Mjolnir shock", at, 5f, 6f, 0.3f);
+        for (int i = 0; i < 6; i++)
+            AddBolt(e, at, at + Random.onUnitSphere * Random.Range(0.6f, 1.3f), 0.25f, 0.05f, 6);
+        Effects.Add(e);
+    }
+
+    // Arcs round the head of a flying hammer until Stop.
+    public static void Crackle(uint entity, Transform head)
+    {
+        Stop(entity);
+        var e = New("Mjolnir crackle", head.position, 1.5f, 3f, 0f);
+        e.Follow = head;
+        e.Entity = entity;
+        for (int i = 0; i < 3; i++) AddBolt(e, head.position, head.position, 0.08f, 0.025f, 6);
+        Effects.Add(e);
+    }
+
+    public static void Stop(uint entity)
+    {
+        for (int i = Effects.Count - 1; i >= 0; i--)
+            if (Effects[i].Entity == entity && Effects[i].Follow != null) End(i);
+    }
+
+    public static void Tick()
+    {
+        float now = Time.time;
+        for (int i = Effects.Count - 1; i >= 0; i--)
+        {
+            var e = Effects[i];
+            if (e.Root == null || (e.Ends > 0f && now >= e.Ends) || (e.Ends == 0f && e.Follow == null))
+            {
+                End(i);
+                continue;
+            }
+            if (e.Follow != null) MoveCrackle(e);
+            if (now >= e.NextJag)
+            {
+                e.NextJag = now + Rejag;
+                foreach (var b in e.Bolts) Jag(b);
+                if (e.Light != null) e.Light.intensity = e.Intensity * Random.Range(0.4f, 1.2f);
+            }
+            if (e.Ends > 0f && e.Light != null)
+                e.Light.intensity *= Mathf.Clamp01((e.Ends - now) / 0.2f);
+        }
+    }
+
+    public static void Clear()
+    {
+        for (int i = Effects.Count - 1; i >= 0; i--) End(i);
+    }
+
+    private static void End(int i)
+    {
+        if (Effects[i].Root != null) Object.Destroy(Effects[i].Root);
+        Effects.RemoveAt(i);
+    }
+
+    private static Effect New(string name, Vector3 at, float intensity, float range, float seconds)
+    {
+        var root = new GameObject(name);
+        root.transform.position = at;
+        var light = root.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = Glow;
+        light.range = range;
+        light.intensity = intensity;
+        return new Effect { Root = root, Light = light, Intensity = intensity, Ends = seconds > 0f ? Time.time + seconds : 0f };
+    }
+
+    private static void AddBolt(Effect e, Vector3 from, Vector3 to, float spread, float width, int points)
+    {
+        var go = new GameObject("bolt");
+        go.transform.SetParent(e.Root.transform, false);
+        var line = go.AddComponent<LineRenderer>();
+        line.sharedMaterial = Material;
+        line.positionCount = points;
+        line.useWorldSpace = true;
+        line.startWidth = width;
+        line.endWidth = width * 0.3f;
+        line.startColor = Core;
+        line.endColor = Glow;
+        line.numCapVertices = 2;
+        line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        var b = new Bolt { Line = line, From = from, To = to, Spread = spread };
+        Jag(b);
+        e.Bolts.Add(b);
+    }
+
+    // Redraws a bolt as a jagged line, widest in the middle.
+    private static void Jag(Bolt b)
+    {
+        int n = b.Line.positionCount;
+        var along = b.To - b.From;
+        var side = Vector3.Cross(along, Vector3.up);
+        if (side.sqrMagnitude < 0.0001f) side = Vector3.Cross(along, Vector3.right);
+        side.Normalize();
+        var other = Vector3.Cross(along.normalized, side);
+        for (int i = 0; i < n; i++)
+        {
+            float t = n == 1 ? 0f : i / (float)(n - 1);
+            float sway = Mathf.Sin(t * Mathf.PI) * b.Spread;
+            var p = b.From + along * t + (side * Random.Range(-1f, 1f) + other * Random.Range(-1f, 1f)) * sway;
+            b.Line.SetPosition(i, p);
+        }
+    }
+
+    // Each arc jumps between random points round the head.
+    private static void MoveCrackle(Effect e)
+    {
+        var at = e.Follow.position;
+        e.Root.transform.position = at;
+        if (Time.time < e.NextJag) return;
+        foreach (var b in e.Bolts)
+        {
+            b.From = at + Random.insideUnitSphere * 0.12f;
+            b.To = at + Random.onUnitSphere * Random.Range(0.25f, 0.45f);
+        }
+    }
+
+    // The hammer head of a hammer entity here, for the crackle to follow.
+    public static Transform HeadOf(uint entity)
+    {
+        var pickup = NetworkSceneManager.Current?.GetEntity(entity)?.CommonPickup;
+        if (pickup == null) return null;
+        var recipe = Recipes.Match(pickup);
+        return Recipes.Parts(pickup, recipe, out var head, out _) ? head.transform : pickup.transform;
+    }
+}

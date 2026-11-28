@@ -14,7 +14,7 @@ public class MjolnirSkill : ProfessionSkill
     internal void SetHash(uint value) => hash = (int)value;
 }
 
-// Puts the skill in the Forging tree, after Forging Power Strike Plus, through CustomSkillsAPI. Runs on both sides,
+// Puts the skill in the Forging tree, after Heartcall, through CustomSkillsAPI. Runs on both sides,
 // so every client builds the same tree as the server.
 internal static class Skill
 {
@@ -42,10 +42,10 @@ internal static class Skill
             Core.Log.Error("No Forging tree, so the Mjolnir skill isn't added.");
             return;
         }
-        var plus = FindPowerStrikePlus(tree);
-        if (plus == null)
+        var heartcall = FindHeartcall(tree);
+        if (heartcall == null)
         {
-            Core.Log.Error("Couldn't find Forging Power Strike Plus, so the Mjolnir skill isn't added. Forging slots: "
+            Core.Log.Error("Couldn't find Heartcall, so the Mjolnir skill isn't added. Forging slots: "
                 + string.Join(", ", tree.Slots.Select(s => $"{s.Name} ({s.Hash})")));
             return;
         }
@@ -59,27 +59,22 @@ internal static class Skill
         skill.name = Name;
         skill.hideFlags = HideFlags.DontUnloadUnusedAsset;
         skill.SetHash(SkillHash);
-        CustomSkillsAPI.Core.AddProfessionSkill(skill, plus.Skill.PracticeGlyphSprites);
-        Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, Name, Cost, new List<uint> { plus.Hash }, SlotHash,
-            plus.Position + new Vector3(0f, 0.12f, 0f), ProgressionPath.Forging);
+        CustomSkillsAPI.Core.AddProfessionSkill(skill, heartcall.Skill.PracticeGlyphSprites);
+        // Heartcall's own branches (Ember and Furor Heartcaller) go one way; Mjolnir branches the other.
+        Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, Name, Cost, new List<uint> { heartcall.Hash }, SlotHash,
+            new Vector3(0f, 0.40f, -0.22f), ProgressionPath.Forging);
         PlusSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, PlusName, PlusCost, new List<uint> { SlotHash }, PlusSlotHash,
-            plus.Position + new Vector3(0f, 0.24f, 0f), ProgressionPath.Forging);
+            new Vector3(0f, 0.50f, -0.38f), ProgressionPath.Forging);
         Instance = skill;
-        Core.Log.Msg($"Mjolnir skill added to the Forging tree after {plus.Name} ({plus.Hash}), cost {Cost}, and {PlusName} after it, cost {PlusCost}.");
+        Core.Log.Msg($"Mjolnir skill added to the Forging tree after {heartcall.Name} ({heartcall.Hash}), cost {Cost}, and {PlusName} after it, cost {PlusCost}.");
     });
 
-    // The Plus slot is a Power Strike that depends on another Power Strike slot.
-    private static ProgressionSlot FindPowerStrikePlus(ProfessionSkillTree tree)
+    // Heartcall itself, not its Ember and Furor modifiers.
+    private static ProgressionSlot FindHeartcall(ProfessionSkillTree tree)
     {
-        ProgressionSlot byName = null, byShape = null;
         foreach (var slot in tree.Slots)
-        {
-            if (slot.Skill is not PowerStrike) continue;
-            if (slot.Name != null && slot.Name.Replace(" ", "").ToLowerInvariant().Contains("powerstrikeplus")) byName = slot;
-            foreach (var dep in slot.Dependencies)
-                if (tree.GetSlot(dep, out var parent) && parent.Skill is PowerStrike) byShape = slot;
-        }
-        return byName ?? byShape;
+            if (slot.Skill is HeartCall) return slot;
+        return null;
     }
 
     // Owned for real, as opposed to lent while practising the orb.

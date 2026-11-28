@@ -46,8 +46,18 @@ public class ClientMod : MelonMod
         _seenPull |= (WireKind)m.Kind == WireKind.Pull;
         switch ((WireKind)m.Kind)
         {
-            case WireKind.Flight: FlightView.Set(m.Entity, m.On); break;
+            case WireKind.Flight:
+                FlightView.Set(m.Entity, m.On);
+                if (!m.On) Lightning.Stop(m.Entity);
+                else if (Lightning.HeadOf(m.Entity) is { } head) Lightning.Crackle(m.Entity, head);
+                break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
+            case WireKind.Bound:
+                if (Lightning.HeadOf(m.Entity) is { } bound) Lightning.Strike(bound.position);
+                break;
+            case WireKind.Shock:
+                if (Lightning.HeadOf(m.Entity) is { } hit) Lightning.Shock(hit.position);
+                break;
         }
     }
 
@@ -56,12 +66,14 @@ public class ClientMod : MelonMod
         if (IsServer) return;
         FlightView.Tick();
         PullView.Tick();
+        Lightning.Tick();
     }
 
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
         FlightView.Clear();
         PullView.Clear();
+        Lightning.Clear();
     }
 }
 

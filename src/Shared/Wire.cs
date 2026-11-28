@@ -12,6 +12,10 @@ internal enum WireKind : uint
     Flight = 1,
     // You are holding a hammer being called back: follow it.
     Pull = 2,
+    // The hammer was just bound: lightning from the sky onto it.
+    Bound = 3,
+    // The flying hammer just hit something: a burst of sparks.
+    Shock = 4,
 }
 
 internal struct WireMessage

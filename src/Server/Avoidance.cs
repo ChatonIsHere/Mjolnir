@@ -5,7 +5,8 @@ namespace Mjolnir;
 
 // Steering around things for a hammer with somewhere to be: a sphere cast along the way it wants to go, and if
 // anything but its goal is in the way, the clear direction nearest to it from a cone fanning out around that line.
-// Boxed in, it goes up and over. A detour is kept for a moment so it doesn't twitch between two ways round.
+// Boxed in, it goes up and over. A detour is kept for a moment so it doesn't twitch between two ways round. On top,
+// a gentle push away from what's close below and to the sides keeps it off the ground and clear of walls.
 internal static class Avoidance
 {
     private const float Radius = 0.2f;
@@ -33,8 +34,46 @@ internal static class Avoidance
         return Masks[layer] = mask;
     }
 
-    // Which way to fly toward goal, and how clear that way is (1 open, lower when it had to turn: fly slower).
+    // Pushed off what's close below and to either side, so it flies past and around things instead of skimming them.
+    private const float RepelMeters = 2f;
+    private const float RepelStrength = 0.8f;
+
     public static Vector3 Direction(Bound b, Vector3 pos, Vector3 goal, NetworkEntity goalRoot, out float clearance)
+    {
+        var way = Steer(b, pos, goal, goalRoot, out clearance);
+        float distance = (goal - pos).magnitude;
+        // Full push far out, none in the last 3 m, so it still meets the hand or a low target.
+        float fade = Mathf.Clamp01((distance - 3f) / 5f);
+        if (fade <= 0f || way.sqrMagnitude < 0.0001f) return way;
+        var push = Repel(b, pos, way, goalRoot) * (RepelStrength * fade);
+        return push.sqrMagnitude > 0f ? (way + push).normalized : way;
+    }
+
+    // Away from whatever is within RepelMeters below, left or right of the way it's going: stronger the closer.
+    private static Vector3 Repel(Bound b, Vector3 pos, Vector3 way, NetworkEntity goalRoot)
+    {
+        int mask = Mask(b.Pickup.gameObject.layer);
+        var side = Vector3.Cross(Vector3.up, way);
+        if (side.sqrMagnitude < 0.0001f) side = Vector3.right;
+        side.Normalize();
+        var push = Vector3.zero;
+        push += Away(b, pos, Vector3.down, mask, goalRoot);
+        push += Away(b, pos, side, mask, goalRoot);
+        push += Away(b, pos, -side, mask, goalRoot);
+        return push;
+    }
+
+    private static Vector3 Away(Bound b, Vector3 pos, Vector3 direction, int mask, NetworkEntity goalRoot)
+    {
+        if (!Physics.Raycast(pos, direction, out var hit, RepelMeters, mask, QueryTriggerInteraction.Ignore)) return Vector3.zero;
+        if (hit.rigidbody != null && hit.rigidbody == b.Body) return Vector3.zero;
+        var entity = hit.collider.GetComponentInParent<NetworkEntity>();
+        if (entity != null && goalRoot != null && entity.PrefabRoot == goalRoot) return Vector3.zero;
+        return -direction * (1f - hit.distance / RepelMeters);
+    }
+
+    // Which way to fly toward goal, and how clear that way is (1 open, lower when it had to turn: fly slower).
+    private static Vector3 Steer(Bound b, Vector3 pos, Vector3 goal, NetworkEntity goalRoot, out float clearance)
     {
         clearance = 1f;
         var to = goal - pos;
