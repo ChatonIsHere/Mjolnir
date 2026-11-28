@@ -12,6 +12,9 @@ internal static class Binding
 
     private sealed class State
     {
+        // Practising: Heartcall charges seen, and whether it was charged last look.
+        public int PracticeCharges;
+        public bool PracticeWasActive;
         public Pickup Hammer;
         // When Heartcall was first seen charged on this hammer; 0 when it isn't.
         public float ChargedAt;
@@ -37,9 +40,15 @@ internal static class Binding
             if (p is not Player player || player.UserInfo == null) continue;
             int id = player.UserInfo.Identifier;
             var pc = player.PlayerController;
-            if (pc == null || !pc.IsAlive || !Skill.Owns(player))
+            if (pc == null || !pc.IsAlive)
             {
                 States.Remove(id);
+                continue;
+            }
+            if (!Skill.Owns(player))
+            {
+                if (Skill.Has(player)) Practise(player, id, pc);
+                else States.Remove(id);
                 continue;
             }
             Check(player, id, pc, pc.RightController, now);
@@ -88,6 +97,35 @@ internal static class Binding
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
         Core.Log.Msg($"{player.UserInfo.Username} bound a hammer.");
+    }
+
+    // Practising Mjolnir: charging Heartcall twice (on any tool) completes the practice.
+    private static void Practise(Player player, int id, PlayerController pc)
+    {
+        bool active = false;
+        foreach (var hand in new[] { pc.RightController, pc.LeftController })
+        {
+            if (hand?.Interactor?.InteractingWith is not Pickup held) continue;
+            var tool = held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
+            var input = HeartcallInput(player, tool, out _);
+            active |= input != null && input.IsActive;
+        }
+        if (!States.TryGetValue(id, out var s))
+        {
+            if (!active) return;
+            States[id] = s = new State();
+        }
+        if (active && !s.PracticeWasActive)
+        {
+            s.PracticeCharges++;
+            if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} charged Heartcall while practising Mjolnir ({s.PracticeCharges}/2).");
+            if (s.PracticeCharges >= 2)
+            {
+                s.PracticeCharges = 0;
+                Skill.Instance?.Executed(player);
+            }
+        }
+        s.PracticeWasActive = active;
     }
 
     // Heartcall on your own bound hammer. The moment it charges, the hammer is empowered; held at the heart for twice

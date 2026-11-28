@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -32,6 +32,8 @@ internal static class Config
     public static float RecallRampSeconds => _recallRamp.Value;
     public static float EmpowerSeconds => _empower.Value;
     public static float OverchargeFactor => _overcharge.Value;
+    public static float HeartRaise => _heartRaise.Value;
+    public static float HeartRadius => _heartRadius.Value;
     public static float BlastRadius => _blastRadius.Value;
     public static float BlastDamage => _blastDamage.Value;
     public static float BlastEdge => _blastEdge.Value;
@@ -63,6 +65,8 @@ internal static class Config
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer still on its way after this jumps to near the caller.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
+        _heartRaise = Entry("HeartRaise", 0.12f, "Moves Heartcall's heart spot up by this much (m), for everyone on the server.");
+        _heartRadius = Entry("HeartRadius", 0.2f, "How close (m) to the heart spot counts for Heartcall (the game's own is 0.15).");
         _overcharge = Entry("OverchargeFactor", 2f, "Held at the heart this many times Heartcall's own time overcharges it.");
         _blastRadius = Entry("BlastRadius", 4f, "How far (m) an overcharged hammer's blast reaches.");
         _blastDamage = Entry("BlastDamage", 1.25f, "Blast damage at the centre, as a multiple of the head's own combat damage.");

@@ -66,6 +66,8 @@ internal static class Hits
             + $"x{multiplier:F2}{charged}, effectiveness {hit.Effectiveness:F2}, {hit.HealthDamage:F2} damage before armour "
             + $"(base {hit.BaseHealthDamage:F2}, {hit.ImpactType}, DamageX {ImpactHit.DamageMultiplier:F2}, health x{hit.HealthMultiplier:F2}).");
         if (target != null) Flight.Struck(b, target.Identifier);
+        // Practising: a throw that finds its mark completes the practice.
+        if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
         if (b.Overcharged) Blast.Explode(b, hit.Point, health);
         return true;

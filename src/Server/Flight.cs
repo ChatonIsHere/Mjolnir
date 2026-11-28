@@ -40,7 +40,6 @@ internal static class Flight
         b.ChargedMultiplier = chargedMultiplier;
         b.Thrower = thrower;
         Begin(b, Mode.Thrown);
-        Skill.Instance?.Executed(thrower);
         if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} threw their hammer at {speed:F1} m/s"
             + (charged != null ? $", with {charged.name} charged (x{chargedMultiplier:F2})." : "."));
     }

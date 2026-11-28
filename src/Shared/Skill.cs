@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Alta.Networking.Scripts.Player;
 using UnityEngine;
 
@@ -23,6 +24,17 @@ internal static class Skill
     public const uint SlotHash = 47152;
     public const uint Cost = 2;
     public const string Name = "Mjolnir";
+
+    // The practice area: Heartcall's Training Hammer and Power Hit's Leveling Dummy.
+    public const uint TrainingHammer = 47018;
+    public const uint LevelingDummy = 44224;
+
+    private static readonly AccessTools.FieldRef<ProfessionSkill, List<PositionedNetworkPrefab>> Dynamic =
+        AccessTools.FieldRefAccess<ProfessionSkill, List<PositionedNetworkPrefab>>("dynamicContentPrefabs");
+    private static readonly AccessTools.FieldRef<ProfessionSkill, List<PositionedStaticPrefab>> Static =
+        AccessTools.FieldRefAccess<ProfessionSkill, List<PositionedStaticPrefab>>("staticContentPrefabs");
+    private static readonly AccessTools.FieldRef<PositionedNetworkPrefab, SerializedSavedDynamicObject> Saved =
+        AccessTools.FieldRefAccess<PositionedNetworkPrefab, SerializedSavedDynamicObject>("savedDynamicObject");
 
     public static MjolnirSkill Instance { get; private set; }
     public static ProgressionSlot Slot { get; private set; }
@@ -54,6 +66,9 @@ internal static class Skill
         skill.name = Name;
         skill.hideFlags = HideFlags.DontUnloadUnusedAsset;
         skill.SetHash(SkillHash);
+        // The testing area loops over both lists, so neither may be null.
+        Static(skill) = new List<PositionedStaticPrefab>();
+        Dynamic(skill) = PracticeProps();
         CustomSkillsAPI.Core.AddProfessionSkill(skill, heartcall.Skill.PracticeGlyphSprites);
         // Heartcall's own branches (Ember and Furor Heartcaller) go one way; Mjolnir branches the other.
         Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, Name, Cost, new List<uint> { heartcall.Hash }, SlotHash,
@@ -61,6 +76,22 @@ internal static class Skill
         Instance = skill;
         Core.Log.Msg($"Mjolnir skill added to the Forging tree after {heartcall.Name} ({heartcall.Hash}), cost {Cost}.");
     });
+
+    // The first placement of each prop found in any skill's practice area.
+    private static List<PositionedNetworkPrefab> PracticeProps()
+    {
+        var props = new List<PositionedNetworkPrefab>();
+        foreach (uint want in new[] { TrainingHammer, LevelingDummy })
+            foreach (var other in ProfessionSkill.All)
+            {
+                var placed = other.DynamicContentPrefabs?.FirstOrDefault(p => p != null && Saved(p)?.Hash == want);
+                if (placed == null) continue;
+                props.Add(placed);
+                break;
+            }
+        if (props.Count < 2) Core.Log.Warning($"Found {props.Count} of the 2 practice props for Mjolnir's testing area.");
+        return props;
+    }
 
     // Heartcall itself, not its Ember and Furor modifiers.
     private static ProgressionSlot FindHeartcall(ProfessionSkillTree tree)

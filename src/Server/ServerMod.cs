@@ -22,6 +22,27 @@ public class ServerMod : MelonMod
         Environment.GetCommandLineArgs().Any(a => string.Equals(a, "/start_server", StringComparison.OrdinalIgnoreCase));
 
     private static bool _subscribed;
+    private static bool _heart;
+
+    private static readonly AccessTools.FieldRef<HandToHeartInputStructure, Vector3> HeartOffset =
+        AccessTools.FieldRefAccess<HandToHeartInputStructure, Vector3>("fromBodyPivotToHeart");
+    private static readonly AccessTools.FieldRef<HandToHeartInputStructure, float> HeartReach =
+        AccessTools.FieldRefAccess<HandToHeartInputStructure, float>("maxDistanceToHeartSquared");
+
+    // Heartcall's heart spot sat low for players (closer to the stomach): raised and widened, once.
+    private static void MoveHeart()
+    {
+        _heart = true;
+        var tree = ProfessionSkillTree.GetProfessionTree(ProgressionPath.Forging);
+        foreach (var slot in tree.Slots)
+        {
+            if (slot.Skill is not HeartCall h || h.InputStructure is not HandToHeartInputStructure heart) continue;
+            HeartOffset(heart) += Vector3.up * Config.HeartRaise;
+            HeartReach(heart) = Config.HeartRadius * Config.HeartRadius;
+            Core.Log.Msg($"Heartcall's heart spot raised {Config.HeartRaise:F2} m, reach {Config.HeartRadius:F2} m.");
+            return;
+        }
+    }
     private static float _nextCheck;
 
     public override void OnInitializeMelon()
@@ -67,6 +88,7 @@ public class ServerMod : MelonMod
             ServerHandler.Current.PlayerLeft += PlayerLeft;
         }
         Core.Guard("store", Store.Tick);
+        if (!_heart && Skill.Instance != null) Core.Guard("heart", MoveHeart);
         Core.Guard("binding", Binding.Tick);
     }
 
@@ -113,7 +135,7 @@ public class ServerMod : MelonMod
     // Taken apart, built into something bigger, or its trial over.
     private static bool StillValid(Bound b)
     {
-        if (Recipes.Match(b.Pickup) == null)
+        if (Recipes.Match(b.Pickup) == null && !(b.Trial && Recipes.IsPracticeHammer(b.Pickup)))
         {
             Hammers.Unbind(b, "it was taken apart", forget: true);
             return false;
@@ -148,7 +170,7 @@ internal static class Throws
         __state = default;
         try
         {
-            if (Hammers.Of(__instance) == null && !MaybeHammer(__instance)) return;
+            if (Hammers.Of(__instance) == null && !MaybeHammer(__instance) && !Recipes.IsPracticeHammer(__instance)) return;
             var player = interactor?.Controller?.PlayerController?.NetworkPlayer;
             if (player == null) return;
             __state.Relevant = true;
@@ -174,7 +196,7 @@ internal static class Throws
                 // Practising the orb: any valid hammer flies like a bound one, once.
                 if (!Skill.Has(player) || Skill.Owns(player) || __instance.Rigidbody == null) return;
                 if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;
-                var recipe = Recipes.Match(__instance);
+                var recipe = Recipes.Match(__instance) ?? (Recipes.IsPracticeHammer(__instance) ? Recipes.All[0] : null);
                 if (recipe == null) return;
                 b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
             }
