@@ -35,8 +35,15 @@ public class ClientMod : MelonMod
         LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
     }
 
+    private static bool _seenFlight, _seenPull;
+
     private static void Received(WireMessage m)
     {
+        // Once each, so a log shows the server's messages get through.
+        if ((WireKind)m.Kind == WireKind.Flight && !_seenFlight) Core.Log.Msg($"First flight message from the server ({m.Entity}).");
+        if ((WireKind)m.Kind == WireKind.Pull && !_seenPull) Core.Log.Msg($"First pull message from the server ({m.Entity}).");
+        _seenFlight |= (WireKind)m.Kind == WireKind.Flight;
+        _seenPull |= (WireKind)m.Kind == WireKind.Pull;
         switch ((WireKind)m.Kind)
         {
             case WireKind.Flight: FlightView.Set(m.Entity, m.On); break;
