@@ -71,6 +71,8 @@ internal sealed class Bound
     public float DetourUntil;
     public readonly HashSet<uint> Targeted = new();
     public PickupBasedSkill ChargedSkill;
+    // The owner's Mjolnir level for this flight: 2 with Mjolnir Plus.
+    public int Level = 1;
     public float ChargedMultiplier = 1f;
     public Player Thrower;
 

@@ -17,6 +17,16 @@ internal sealed class FlightProfile
     public float DamageFullMeters = 25f;
     public float DamageMaxMultiplier = 2.25f;
     public float EffectivenessFloor = 0.6f;
+    // Mjolnir Plus (skill level 2): a wider cone, more range, a higher distance cap.
+    public float Level2ConeDegrees = 14f;
+    public float Level2VerticalDegrees = 25f;
+    public float Level2RangeMeters = 40f;
+    public float Level2DamageMaxMultiplier = 2.6f;
+
+    public float Cone(int level) => level >= 2 ? Level2ConeDegrees : HomingConeDegrees;
+    public float Vertical(int level) => level >= 2 ? Level2VerticalDegrees : HomingVerticalDegrees;
+    public float Range(int level) => level >= 2 ? Level2RangeMeters : HomingRangeMeters;
+    public float DamageMax(int level) => level >= 2 ? Level2DamageMaxMultiplier : DamageMaxMultiplier;
 }
 
 // A head and handle that can be bound. Add an entry to make another build bindable.

@@ -23,9 +23,14 @@ internal static class Skill
     public const uint SlotHash = 47152;
     public const uint Cost = 2;
     public const string Name = "Mjolnir";
+    // Mjolnir Plus: a second slot for the same skill, so owning both makes it level 2.
+    public const uint PlusSlotHash = 47153;
+    public const uint PlusCost = 1;
+    public const string PlusName = "Mjolnir Plus";
 
     public static MjolnirSkill Instance { get; private set; }
     public static ProgressionSlot Slot { get; private set; }
+    public static ProgressionSlot PlusSlot { get; private set; }
 
     public static void Register() => CustomSkillsAPI.Core.SetUpProgressionSlots += Add;
 
@@ -44,7 +49,7 @@ internal static class Skill
                 + string.Join(", ", tree.Slots.Select(s => $"{s.Name} ({s.Hash})")));
             return;
         }
-        if (ProfessionSkill.All.Any(s => s.Hash == SkillHash) || tree.GetSlot(SlotHash, out _))
+        if (ProfessionSkill.All.Any(s => s.Hash == SkillHash) || tree.GetSlot(SlotHash, out _) || tree.GetSlot(PlusSlotHash, out _))
         {
             Core.Log.Error($"Skill hash {SkillHash} or slot hash {SlotHash} is already taken, so the Mjolnir skill isn't added.");
             return;
@@ -57,8 +62,10 @@ internal static class Skill
         CustomSkillsAPI.Core.AddProfessionSkill(skill, plus.Skill.PracticeGlyphSprites);
         Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, Name, Cost, new List<uint> { plus.Hash }, SlotHash,
             plus.Position + new Vector3(0f, 0.12f, 0f), ProgressionPath.Forging);
+        PlusSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, PlusName, PlusCost, new List<uint> { SlotHash }, PlusSlotHash,
+            plus.Position + new Vector3(0f, 0.24f, 0f), ProgressionPath.Forging);
         Instance = skill;
-        Core.Log.Msg($"Mjolnir skill added to the Forging tree after {plus.Name} ({plus.Hash}), cost {Cost}.");
+        Core.Log.Msg($"Mjolnir skill added to the Forging tree after {plus.Name} ({plus.Hash}), cost {Cost}, and {PlusName} after it, cost {PlusCost}.");
     });
 
     // The Plus slot is a Power Strike that depends on another Power Strike slot.
@@ -83,6 +90,10 @@ internal static class Skill
         return player.ProgressionManager.IsSlotAvailable(Slot) is SkillStatus.Owned or SkillStatus.OwnedLocked
             or SkillStatus.TestingOwned or SkillStatus.TestingLockedOwned;
     }
+
+    // 1 with Mjolnir, 2 with Mjolnir Plus too (practising counts while it lasts).
+    public static int Level(Player player) =>
+        Instance != null && player?.ProgressionManager != null ? player.ProgressionManager.GetLevel(Instance) : 0;
 
     // Has it, owned or lent while practising.
     public static bool Has(Player player) =>
