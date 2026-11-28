@@ -36,6 +36,14 @@ public class ClientMod : MelonMod
     }
 
     private static bool _seenFlight, _seenPull;
+    private static readonly HashSet<uint> Overcharged = new();
+
+    // Arcs crackle on a hammer while it flies or while it's overcharged.
+    private static void Sparks(uint entity)
+    {
+        if (!FlightView.IsFlying(entity) && !Overcharged.Contains(entity)) Lightning.Stop(entity);
+        else if (Lightning.HeadOf(entity) is { } head) Lightning.Crackle(entity, head);
+    }
 
     private static void Received(WireMessage m)
     {
@@ -48,8 +56,7 @@ public class ClientMod : MelonMod
         {
             case WireKind.Flight:
                 FlightView.Set(m.Entity, m.On);
-                if (!m.On) Lightning.Stop(m.Entity);
-                else if (Lightning.HeadOf(m.Entity) is { } head) Lightning.Crackle(m.Entity, head);
+                Sparks(m.Entity);
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
             case WireKind.Bound:
@@ -57,6 +64,18 @@ public class ClientMod : MelonMod
                 break;
             case WireKind.Shock:
                 if (Lightning.HeadOf(m.Entity) is { } hit) Lightning.Shock(hit.position);
+                break;
+            case WireKind.Overcharged:
+                if (m.On) Overcharged.Add(m.Entity);
+                else Overcharged.Remove(m.Entity);
+                Sparks(m.Entity);
+                break;
+            case WireKind.Explode:
+                if (Lightning.HeadOf(m.Entity) is { } blast)
+                {
+                    Lightning.Strike(blast.position);
+                    Lightning.Shock(blast.position);
+                }
                 break;
         }
     }
@@ -74,6 +93,7 @@ public class ClientMod : MelonMod
         FlightView.Clear();
         PullView.Clear();
         Lightning.Clear();
+        Overcharged.Clear();
     }
 }
 
@@ -111,6 +131,8 @@ internal static class FlightView
             if (body != null && body.useGravity) body.useGravity = false;
         }
     }
+
+    public static bool IsFlying(uint entity) => Flying.Contains(entity);
 
     public static void Clear() => Flying.Clear();
 }

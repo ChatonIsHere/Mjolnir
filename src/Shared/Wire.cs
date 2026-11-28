@@ -16,6 +16,10 @@ internal enum WireKind : uint
     Bound = 3,
     // The flying hammer just hit something: a burst of sparks.
     Shock = 4,
+    // Overcharged (On) or not any more: arcs crackle on the hammer, held or flying.
+    Overcharged = 5,
+    // An overcharged hammer's impact: lightning from the sky and a blast.
+    Explode = 6,
 }
 
 internal struct WireMessage

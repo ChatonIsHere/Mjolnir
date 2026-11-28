@@ -67,6 +67,7 @@ internal static class Hits
             + $"(base {hit.BaseHealthDamage:F2}, {hit.ImpactType}, DamageX {ImpactHit.DamageMultiplier:F2}, health x{hit.HealthMultiplier:F2}).");
         if (target != null) Flight.Struck(b, target.Identifier);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        if (b.Overcharged) Blast.Explode(b, hit.Point, health);
         return true;
     }
 

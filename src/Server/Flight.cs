@@ -289,6 +289,11 @@ internal static class Flight
         if (b.Mode != Mode.Thrown) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
         if (detector != null && detector.HasHealth) return;
+        if (b.Overcharged)
+        {
+            var at = collision.contactCount > 0 ? collision.GetContact(0).point : b.Body.position;
+            Blast.Explode(b, at, null);
+        }
         if (Config.Debug)
         {
             var c = collision.collider;

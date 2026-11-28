@@ -179,6 +179,7 @@ internal static class Throws
                 b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
             }
             else if (b.Owner != id || !Skill.Has(player)) return;
+            Binding.Released(b);
             Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);
             if (b.Trial && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);
         });

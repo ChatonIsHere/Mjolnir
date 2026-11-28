@@ -76,6 +76,12 @@ internal sealed class Bound
     public PickupBasedSkill EmpowerSkill;
     public Player EmpowerPlayer;
     public bool Empowered => Time.time < EmpoweredUntil;
+    // Heartcall's charge as last seen, to empower on the moment it charges.
+    public bool HeartcallWasActive;
+    // Held at the heart since then (0: not at the heart); twice Heartcall's time overcharges it.
+    public float AtHeartSince;
+    // The next impact of a throw lets out a lightning blast.
+    public bool Overcharged;
     public float ChargedMultiplier = 1f;
     public Player Thrower;
 

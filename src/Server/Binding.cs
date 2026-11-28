@@ -55,7 +55,7 @@ internal static class Binding
         var input = HeartcallInput(player, hammer, out var heartcall);
         if (Hammers.Of(hammer) is { Trial: false } bound && bound.Owner == id)
         {
-            if (input != null && input.IsActive) Empower(bound, player, heartcall, input);
+            Charge(bound, player, heartcall, input, now);
             return;
         }
         if (!States.TryGetValue(id, out var s))
@@ -90,11 +90,35 @@ internal static class Binding
         Core.Log.Msg($"{player.UserInfo.Username} bound a hammer.");
     }
 
-    // Heartcall charged on your own bound hammer: empowered for a while. The charge is spent on it, and Heartcall's
-    // glow is put on the hammer itself, so it stays on in flight (the game drops it when the hammer leaves the hand).
-    private static void Empower(Bound b, Player player, PickupBasedSkill heartcall, ISkillInputMethod input)
+    // Heartcall on your own bound hammer. The moment it charges, the hammer is empowered; held at the heart for twice
+    // Heartcall's time, it's overcharged. Heartcall itself carries on as normal, forging bonus and all.
+    private static void Charge(Bound b, Player player, PickupBasedSkill heartcall, ISkillInputMethod input, float now)
     {
-        input.Reset(isCallingEvent: true);
+        bool active = input != null && input.IsActive;
+        if (active && !b.HeartcallWasActive) Empower(b, player, heartcall);
+        b.HeartcallWasActive = active;
+
+        var structure = heartcall?.InputStructure as HandPositionStructure;
+        var helper = player.GetComponent<PlayerToolBasedSkillHelper>();
+        bool atHeart = structure != null && helper != null && helper.HeldInteractables.TryGetValue(b.Pickup, out var handler)
+            && structure.IsInPosition(handler);
+        if (!atHeart)
+        {
+            b.AtHeartSince = 0f;
+            return;
+        }
+        if (b.AtHeartSince == 0f) b.AtHeartSince = now;
+        if (b.Overcharged || !b.Empowered || now - b.AtHeartSince < structure.TimeInPositionToActivate * Config.OverchargeFactor) return;
+        b.Overcharged = true;
+        Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, true);
+        Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} overcharged their hammer.");
+    }
+
+    // Empowered for a while. Heartcall's glow is put on the hammer itself, so it stays on in flight (the game drops
+    // it when the hammer leaves the hand); Throws puts it back after a release.
+    private static void Empower(Bound b, Player player, PickupBasedSkill heartcall)
+    {
         Disempower(b);
         b.EmpowerSkill = heartcall;
         b.EmpowerPlayer = player;
@@ -113,8 +137,23 @@ internal static class Binding
         b.EmpowerSkill = null;
         b.EmpowerPlayer = null;
         b.EmpoweredUntil = 0f;
+        EndOvercharge(b);
         if (player != null && b.Pickup != null)
             Core.Guard("end empower", () => skill.SetEffectActive(b.Pickup, player, isEffectActive: false));
+    }
+
+    public static void EndOvercharge(Bound b)
+    {
+        if (!b.Overcharged) return;
+        b.Overcharged = false;
+        if (b.Entity != null) Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, false);
+    }
+
+    // After its owner lets go: Heartcall's glow back on an empowered hammer.
+    public static void Released(Bound b)
+    {
+        if (b.EmpowerSkill != null && b.EmpowerPlayer != null && b.Empowered)
+            Core.Guard("empower glow", () => b.EmpowerSkill.SetEffectActive(b.Pickup, b.EmpowerPlayer, isEffectActive: true));
     }
 
     // Each physics step for a bound hammer: an empowerment ends on time.

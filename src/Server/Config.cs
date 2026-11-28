@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -31,6 +31,10 @@ internal static class Config
     public static float TeleportAfterSeconds => _teleportAfter.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
     public static float EmpowerSeconds => _empower.Value;
+    public static float OverchargeFactor => _overcharge.Value;
+    public static float BlastRadius => _blastRadius.Value;
+    public static float BlastDamage => _blastDamage.Value;
+    public static float BlastEdge => _blastEdge.Value;
     public static float TeleportRadius => _teleportRadius.Value;
     public static float BindRaiseSeconds => _bindRaise.Value;
     public static float BindAboveHead => _bindAbove.Value;
@@ -59,6 +63,10 @@ internal static class Config
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer still on its way after this jumps to near the caller.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
+        _overcharge = Entry("OverchargeFactor", 2f, "Held at the heart this many times Heartcall's own time overcharges it.");
+        _blastRadius = Entry("BlastRadius", 4f, "How far (m) an overcharged hammer's blast reaches.");
+        _blastDamage = Entry("BlastDamage", 1.25f, "Blast damage at the centre, as a multiple of the head's own combat damage.");
+        _blastEdge = Entry("BlastEdge", 0.3f, "Share of the blast damage left at the edge of the radius (0-1).");
         _l2Cone = Entry("EmpoweredConeDegrees", 14f, "Empowered: how far to either side (degrees) a target can be.");
         _l2Vertical = Entry("EmpoweredVerticalDegrees", 25f, "Empowered: how far above or below (degrees) a target can be.");
         _l2Range = Entry("EmpoweredRangeMeters", 40f, "Empowered: how far ahead the hammer looks for a target.");
