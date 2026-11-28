@@ -9,6 +9,7 @@ internal sealed class FlightProfile
     public float FreeFlightMeters = 20f;
     public float HomingRangeMeters = 30f;
     public float HomingConeDegrees = 8f;
+    public float HomingVerticalDegrees = 20f;
     public float SteerAcceleration = 40f;
     public float MinFlightSpeed = 10f;
     public float ReturnSpeed = 20f;

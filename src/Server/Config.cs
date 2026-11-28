@@ -14,7 +14,7 @@ internal enum RecallFromHolder
 internal static class Config
 {
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone,
+    private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
         _teleportAfter, _teleportRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindWindow;
     private static MelonPreferences_Entry<int> _bindStrikes;
@@ -44,7 +44,8 @@ internal static class Config
         _maxThrowSpeed = Entry("MaxThrowSpeed", 25f, "The client reports release speed, so it's capped at this (m/s).");
         _freeFlight = Entry("FreeFlightMeters", 20f, "How far a throw flies without gravity when it finds no target.");
         _homingRange = Entry("HomingRangeMeters", 30f, "How far ahead a flying hammer looks for a target.");
-        _homingCone = Entry("HomingConeDegrees", 8f, "Half-angle of the cone ahead of the hammer it looks for targets in.");
+        _homingCone = Entry("HomingConeDegrees", 8f, "How far to either side (degrees) of its flight a target can be and still be locked onto.");
+        _homingVertical = Entry("HomingVerticalDegrees", 20f, "How far above or below (degrees) its flight a target can be, so a throw with an arc still finds it.");
         _lockGiveUp = Entry("LockGiveUpSeconds", 4f, "A hammer that hasn't hit its target by then gives up on it.");
         _steer = Entry("SteerAcceleration", 40f, "How hard (m/s²) the hammer can turn toward its target.");
         _minSpeed = Entry("MinFlightSpeed", 10f, "Slowest the hammer flies toward a target (m/s).");
@@ -80,6 +81,7 @@ internal static class Config
             f.FreeFlightMeters = _freeFlight.Value;
             f.HomingRangeMeters = _homingRange.Value;
             f.HomingConeDegrees = _homingCone.Value;
+            f.HomingVerticalDegrees = _homingVertical.Value;
             f.SteerAcceleration = _steer.Value;
             f.MinFlightSpeed = _minSpeed.Value;
             f.ReturnSpeed = _returnSpeed.Value;

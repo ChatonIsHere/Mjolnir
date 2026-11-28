@@ -61,7 +61,6 @@ internal static class Targets
     {
         ScanOnce();
         float range = profile.HomingRangeMeters;
-        float cosCone = Mathf.Cos(profile.HomingConeDegrees * Mathf.Deg2Rad);
         Target best = null;
         float bestDistance = float.MaxValue;
         for (int i = Creatures.Count - 1; i >= 0; i--)
@@ -76,7 +75,7 @@ internal static class Targets
             }
             if (c.Health.Health <= 0f || b.Targeted.Contains(c.Entity.Identifier)) continue;
             var aim = c.Collider != null ? c.Collider.bounds.center : c.Entity.transform.position;
-            if (Ahead(from, direction, aim, range, cosCone, c.Entity, out float d) && d < bestDistance)
+            if (Ahead(from, direction, aim, range, profile, c.Entity, out float d) && d < bestDistance)
             {
                 bestDistance = d;
                 best ??= new Target();
@@ -95,7 +94,7 @@ internal static class Targets
                 var pc = player.PlayerController;
                 if (pc == null || !pc.IsAlive || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
                 var aim = pc.Head.position - Vector3.up * 0.4f;
-                if (Ahead(from, direction, aim, range, cosCone, pc.Entity, out float d) && d < bestDistance)
+                if (Ahead(from, direction, aim, range, profile, pc.Entity, out float d) && d < bestDistance)
                 {
                     bestDistance = d;
                     best ??= new Target();
@@ -112,13 +111,21 @@ internal static class Targets
 
     public static bool Pvp => ServerHandler.Current?.ServerConfig?.Settings?.IsPVPEnabled ?? false;
 
-    private static bool Ahead(Vector3 from, Vector3 direction, Vector3 aim, float range, float cosCone, NetworkEntity target,
-        out float distance)
+    // In range, within the cone ahead and in sight. The cone is narrow sideways, so it never swerves off to one side,
+    // and wider up and down, so a throw with a natural arc still finds what it was aimed at.
+    private static bool Ahead(Vector3 from, Vector3 direction, Vector3 aim, float range, FlightProfile profile,
+        NetworkEntity target, out float distance)
     {
         var to = aim - from;
         distance = to.magnitude;
         if (distance > range || distance < 0.3f) return false;
-        if (Vector3.Dot(to / distance, direction) < cosCone) return false;
+        var flatTo = new Vector2(to.x, to.z);
+        var flatDir = new Vector2(direction.x, direction.z);
+        if (flatTo.sqrMagnitude < 0.0001f || flatDir.sqrMagnitude < 0.0001f) return false;
+        if (Vector2.Angle(flatDir, flatTo) > profile.HomingConeDegrees) return false;
+        float pitchTo = Mathf.Atan2(to.y, flatTo.magnitude) * Mathf.Rad2Deg;
+        float pitchDir = Mathf.Atan2(direction.y, flatDir.magnitude) * Mathf.Rad2Deg;
+        if (Mathf.Abs(pitchTo - pitchDir) > profile.HomingVerticalDegrees) return false;
         return Clear(from, aim, target);
     }
 
