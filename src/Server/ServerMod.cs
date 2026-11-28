@@ -1,0 +1,189 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using Alta.Crafting;
+using Alta.Impact;
+using Alta.Intelligence;
+using Alta.Networking.Servers;
+using HarmonyLib;
+using MelonLoader;
+using UnityEngine;
+
+[assembly: MelonInfo(typeof(Mjolnir.ServerMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
+[assembly: MelonGame("Alta", "A Township Tale")]
+[assembly: MelonAdditionalDependencies("CustomSkillsAPI")]
+
+namespace Mjolnir;
+
+// The server build. It does nothing in a client process: install Mjolnir.Client there.
+public class ServerMod : MelonMod
+{
+    public static bool IsServer { get; } =
+        Environment.GetCommandLineArgs().Any(a => string.Equals(a, "/start_server", StringComparison.OrdinalIgnoreCase));
+
+    private static bool _subscribed;
+    private static float _nextCheck;
+
+    public override void OnInitializeMelon()
+    {
+        Core.Init(LoggerInstance, HarmonyInstance);
+        if (!IsServer)
+        {
+            LoggerInstance.Warning("This is Mjolnir's server build, in a client: it does nothing here. Install Mjolnir.Client.");
+            return;
+        }
+        Config.Init();
+        Skill.Register();
+        Wire.Start();
+        Hits.Start();
+        Store.Load();
+
+        Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
+            typeof(Hits), prefix: nameof(Hits.ToolHit));
+        Core.Patch(AccessTools.Method(typeof(Pickup), nameof(Pickup.NetworkStopInteraction)), "Throws",
+            typeof(Throws), prefix: nameof(Throws.Prefix), postfix: nameof(Throws.Postfix));
+        Core.Patch(AccessTools.Method(typeof(Agent), nameof(Agent.InitializeAsServer)), "Creatures",
+            typeof(ServerMod), postfix: nameof(AgentSpawned));
+        Core.Patch(AccessTools.Method(typeof(CraftingPart), nameof(CraftingPart.Crafted)), "Reloads",
+            typeof(ServerMod), postfix: nameof(PartCrafted));
+        Alta.Console.CommandService.CommandCollection.Collect(Assembly.GetExecutingAssembly());
+        LoggerInstance.Msg($"Mjolnir {Core.Version} (server).");
+    }
+
+    private static void AgentSpawned(Agent __instance) => Targets.Spawned(__instance);
+
+    private static void PartCrafted(CraftingPart __instance, bool isLoad) =>
+        Core.Guard("part crafted", () => Store.Crafted(__instance, isLoad));
+
+    public override void OnUpdate()
+    {
+        if (!IsServer) return;
+        if (!_subscribed && ServerHandler.Current != null)
+        {
+            _subscribed = true;
+            ServerHandler.Current.PlayerLeft += PlayerLeft;
+        }
+        Core.Guard("store", Store.Tick);
+    }
+
+    private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
+    {
+        Recall.Left(player);
+        Hits.Left(player);
+        foreach (var b in Hammers.Snapshot())
+        {
+            if (b.Caller == player || b.Pulled == player) Flight.Stop(b);
+            if (b.Trial && b.Owner == player.UserInfo?.Identifier) Hammers.Unbind(b, "its owner left", forget: true);
+        }
+    });
+
+    public override void OnFixedUpdate()
+    {
+        if (!IsServer || (Hammers.Count == 0 && Store.Count == 0)) return;
+        float dt = Time.fixedDeltaTime;
+        bool check = Time.time >= _nextCheck;
+        if (check) _nextCheck = Time.time + 1f;
+        foreach (var b in Hammers.Snapshot())
+        {
+            try
+            {
+                if (b.Pickup == null || b.Entity == null || b.Entity.IsBeingDestroyed)
+                {
+                    Hammers.Unbind(b, "it's gone", forget: true);
+                    continue;
+                }
+                if (check && !StillValid(b)) continue;
+                Weight.Tick(b);
+                Flight.Tick(b, dt);
+            }
+            catch (Exception e)
+            {
+                Core.Log.Error($"hammer tick: {e}");
+                Flight.Stop(b);
+            }
+        }
+        Core.Guard("recall", Recall.Tick);
+    }
+
+    // Taken apart, built into something bigger, or its trial over.
+    private static bool StillValid(Bound b)
+    {
+        if (Recipes.Match(b.Pickup) == null)
+        {
+            Hammers.Unbind(b, "it was taken apart", forget: true);
+            return false;
+        }
+        if (b.Trial && !b.Flying)
+        {
+            Hammers.Unbind(b, "its trial throw is over", forget: true);
+            return false;
+        }
+        return true;
+    }
+
+    public override void OnApplicationQuit()
+    {
+        if (!IsServer) return;
+        Store.Shutdown();
+    }
+}
+
+// A bound hammer let go of by its owner: a throw if it's fast enough.
+internal static class Throws
+{
+    internal struct Release
+    {
+        public bool Relevant;
+        public PickupBasedSkill Skill;
+        public float Multiplier;
+    }
+
+    public static void Prefix(Pickup __instance, Interactor interactor, out Release __state)
+    {
+        __state = default;
+        try
+        {
+            if (Hammers.Of(__instance) == null && !MaybeHammer(__instance)) return;
+            var player = interactor?.Controller?.PlayerController?.NetworkPlayer;
+            if (player == null) return;
+            __state.Relevant = true;
+            __state.Skill = Hits.Charged(player, __instance, out __state.Multiplier);
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"release: {e}");
+        }
+    }
+
+    public static void Postfix(Pickup __instance, Interactor interactor, Release __state)
+    {
+        if (!__state.Relevant) return;
+        Core.Guard("throw", () =>
+        {
+            var player = interactor?.Controller?.PlayerController?.NetworkPlayer;
+            if (player?.UserInfo == null || __instance.IsInteractedWith || __instance.IsDocked) return;
+            int id = player.UserInfo.Identifier;
+            var b = Hammers.Of(__instance);
+            if (b == null)
+            {
+                // Practising the orb: any valid hammer flies like a bound one, once.
+                if (!Skill.Has(player) || Skill.Owns(player) || __instance.Rigidbody == null) return;
+                if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;
+                var recipe = Recipes.Match(__instance);
+                if (recipe == null) return;
+                b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
+            }
+            else if (b.Owner != id || !Skill.Has(player)) return;
+            Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);
+            if (b.Trial && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);
+        });
+    }
+
+    // A quick look before anything slower: is the top part one of the recipes' handles?
+    private static bool MaybeHammer(Pickup pickup)
+    {
+        var part = pickup.CraftingPart;
+        if (part == null || part.Entity?.Prefab == null) return false;
+        return Recipes.CouldBeTop(part.Entity.Prefab.Hash);
+    }
+}

@@ -1,0 +1,230 @@
+using System.Text;
+using Alta.Console;
+using Alta.Networking;
+using UnityEngine;
+
+namespace Mjolnir;
+
+[Module("mjolnir", "Mjolnir: bound, thrown and recalled hammers")]
+public static class Commands
+{
+    [ServerOnly]
+    [Command("status", "Bound hammers, and what the mod is keeping track of.")]
+    private static string Status()
+    {
+        var s = new StringBuilder();
+        s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
+            .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Hits.Pending} anvil bindings in progress, ")
+            .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}. Debug {(Config.Debug ? "on" : "off")}.");
+        foreach (var b in Hammers.All)
+            s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
+                + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}, "
+                + $"at {b.Body.position:F1}.");
+        return s.ToString();
+    }
+
+    [ServerOnly]
+    [Command("debug", "Log every throw, lock, hit and recall.")]
+    private static string Debug(bool on)
+    {
+        Config.Debug = on;
+        return $"Mjolnir debug {(on ? "on" : "off")}.";
+    }
+
+    [ServerOnly]
+    [Command("bind", "Bind the valid hammer the player holds to them, without the anvil.")]
+    private static string Bind(Player player)
+    {
+        var pickup = Held(player);
+        if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound.";
+        Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
+        Hits.Celebrate(player);
+        return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}.";
+    }
+
+    [ServerOnly]
+    [Command("unbind", "Unbind the player's hammer.")]
+    private static string Unbind(Player player)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b != null) Hammers.Unbind(b, "a command", forget: true);
+        else Store.Forget(player.UserInfo.Identifier);
+        return $"{player.UserInfo.Username} has no bound hammer now.";
+    }
+
+    [ServerOnly]
+    [Command("give", "Spawn a valid hammer (Hammer Head on Rod Medium) in front of the player, for testing.")]
+    private static string Give(Player player, int handlePrefab = 0, int headPrefab = 0)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        var recipe = Recipes.All[0];
+        var at = pc.Head.position + pc.Head.forward * 0.6f;
+        uint handleHash = handlePrefab > 0 ? (uint)handlePrefab : recipe.HandlePrefab;
+        uint headHash = headPrefab > 0 ? (uint)headPrefab : recipe.HeadPrefab;
+        var handle = SpawnHelper.Spawn(handleHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+        var head = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
+        var handlePart = handle?.CommonPickup?.CraftingPart;
+        var headPart = head?.CommonPickup?.CraftingPart;
+        if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
+        bool joined = Join(handlePart, headPart) || Join(headPart, handlePart);
+        if (!joined)
+            return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
+        var top = handlePart.GetTopLevel().Pickup;
+        var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
+        if (hand.Interactor.IsInteracting) return $"Spawned {handle.SafeName} in front of {player.UserInfo.Username}; both hands are full.";
+        hand.Interactor.StartInteract(top, isFromNetwork: false, isForced: true, isForcingHold: true);
+        return $"Spawned {handle.SafeName} in {player.UserInfo.Username}'s hand"
+            + $" ({(Recipes.Match(top) != null ? "a valid hammer" : "NOT a valid hammer")}, top part {top.Entity.SafeName}).";
+    }
+
+    [ServerOnly]
+    [Command("throw", "Throw the player's bound hammer from their head, the way they're looking, at this speed.")]
+    private static string Throw(Player player, float speed = 15f)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var pc = player.PlayerController;
+        if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
+        if (b.Pickup.IsInteractedWith) b.Pickup.ForceDrop(isForcingClient: true);
+        if (b.Pickup.IsDocked) b.Pickup.Undock(null, isScalingBack: true, 1);
+        var at = pc.Head.position + pc.Head.forward * 0.8f;
+        b.Entity.transform.position = at;
+        b.Body.position = at;
+        b.Body.isKinematic = false;
+        b.Body.velocity = pc.Head.forward * speed;
+        b.Entity.ForcePositionSync();
+        Flight.Thrown(b, player, null, 1f);
+        return b.Flying ? $"Thrown at {speed:F1} m/s." : $"{speed:F1} m/s is too slow for a throw (ThrowSpeed {Config.ThrowSpeed}).";
+    }
+
+    [ServerOnly]
+    [Command("throwat", "Throw the player's bound hammer toward an entity, turned this many degrees to the side, from their head or from this many metres off, to test homing.")]
+    private static string ThrowAt(Player player, int entity, float offsetDegrees = 5f, float speed = 15f, float from = 0f)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var pc = player.PlayerController;
+        var target = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        if (b == null || pc == null || target == null) return "Need a bound hammer, a body and that entity.";
+        if (b.Pickup.IsInteractedWith) b.Pickup.ForceDrop(isForcingClient: true);
+        if (b.Pickup.IsDocked) b.Pickup.Undock(null, isScalingBack: true, 1);
+        var aim = target.transform.position + Vector3.up * 0.5f;
+        var start = pc.Head.position + Vector3.up * 0.3f;
+        if (from > 0f)
+        {
+            // From this far off along the line from the player, at the target's height plus a little.
+            var flat = aim - start;
+            flat.y = 0f;
+            start = aim - flat.normalized * from + Vector3.up * 1f;
+        }
+        var dir = Quaternion.Euler(0f, offsetDegrees, 0f) * (aim - start).normalized;
+        var at = start + dir * 0.8f;
+        b.Entity.transform.position = at;
+        b.Body.position = at;
+        b.Body.isKinematic = false;
+        b.Body.velocity = dir * speed;
+        b.Entity.ForcePositionSync();
+        Flight.Thrown(b, player, null, 1f);
+        return $"Thrown at {target.SafeName}, {Vector3.Distance(at, target.transform.position):F1} m away, {offsetDegrees}° off.";
+    }
+
+    [ServerOnly]
+    [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
+    private static string Tp(Player player, float x, float y, float z)
+    {
+        if (player.PlayerController == null) return $"{player.UserInfo.Username} has no body.";
+        player.PlayerController.ForceTeleportTo(new Vector3(x, y, z));
+        return $"Sent {player.UserInfo.Username} to {x:F1}, {y:F1}, {z:F1}.";
+    }
+
+    [ServerOnly]
+    [Command("open", "Find somewhere within 150 m of the player with 30 m clear all round, and send them there, for tests.")]
+    private static string Open(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        int mask = LayerMask.GetMask("Default", "Terrain");
+        var origin = pc.PlayerFeetPosition;
+        var rng = new System.Random(1);
+        for (int i = 0; i < 400; i++)
+        {
+            var p = origin + new Vector3((float)(rng.NextDouble() * 300 - 150), 0f, (float)(rng.NextDouble() * 300 - 150));
+            if (!Physics.Raycast(p + Vector3.up * 200f, Vector3.down, out var ground, 400f, mask, QueryTriggerInteraction.Ignore)) continue;
+            var eye = ground.point + Vector3.up * 1.6f;
+            bool clear = true;
+            for (int a = 0; a < 360 && clear; a += 30)
+                clear = !Physics.Raycast(eye, Quaternion.Euler(0f, a, 0f) * Vector3.forward, 30f, mask, QueryTriggerInteraction.Ignore);
+            if (!clear) continue;
+            pc.ForceTeleportTo(ground.point);
+            return $"Sent {player.UserInfo.Username} to {ground.point:F1}, clear for 30 m all round.";
+        }
+        return "Nowhere open found nearby.";
+    }
+
+    [ServerOnly]
+    [Command("hammers", "List every valid hammer loaded, bound or not, and where saved bindings were last seen.")]
+    private static string List()
+    {
+        var s = new StringBuilder();
+        foreach (var p in Object.FindObjectsOfType<Pickup>())
+        {
+            if (Recipes.Match(p) is not { } r) continue;
+            var b = Hammers.Of(p);
+            s.Append($"{p.Entity.SafeName} {r.Name} at {p.transform.position:F1}, integrity {Store.Integrity(p):F3}, "
+                + $"chunk {p.Entity.Chunk?.ChunkIdentifier}{(b != null ? $", bound to {b.OwnerName}" : "")}\n");
+        }
+        foreach (var p in Store.AllPrints)
+            s.Append($"Saved: {p.OwnerName} ({p.Owner}) {p.Recipe} at {p.Position:F1}, integrity {p.Integrity:F3}, chunk {p.Chunk}\n");
+        return s.Length == 0 ? "No valid hammers loaded and none saved." : s.ToString().TrimEnd();
+    }
+
+    [ServerOnly]
+    [Command("recall", "Call the player's hammer back to their right hand, as if they held it out.")]
+    private static string Call(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        return Recall.Trigger(player, pc.RightController) ? "Called." : $"{player.UserInfo.Username} has no bound hammer.";
+    }
+
+    [ServerOnly]
+    [Command("grip", "Show what the server sees of the player's hands: grip, reach, drop and whether each is empty.")]
+    private static string Grip(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        var head = pc.Head.position;
+        string Hand(string name, Controller c)
+        {
+            var d = c.transform.position - head;
+            return $"{name}: grip {Recall.Grip(c):F2}, out {new Vector2(d.x, d.z).magnitude:F2} m, down {-d.y:F2} m, "
+                + $"{(c.Interactor.IsInteracting ? "holding " + c.Interactor.InteractingWith.name : "empty")}";
+        }
+        return Hand("Left", pc.LeftController) + "\n" + Hand("Right", pc.RightController);
+    }
+
+    private static bool Join(Alta.Crafting.CraftingPart into, Alta.Crafting.CraftingPart part)
+    {
+        if (part.Insert == null) return false;
+        foreach (var slot in into.Slots)
+            if (!slot.IsUsed && slot.Supports(part.Insert.Type) && slot.TryConnect(part, true)) return true;
+        return false;
+    }
+
+    private static string Describe(Alta.Crafting.CraftingPart part) =>
+        $"insert {part.Insert?.Type?.name ?? "none"}, slots "
+        + string.Join(", ", System.Linq.Enumerable.Select(part.Slots,
+            s => string.Join("/", System.Linq.Enumerable.Select(s.Types, t => t.name))));
+
+    // The valid hammer in either hand.
+    private static Pickup Held(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return null;
+        foreach (var c in new[] { pc.RightController, pc.LeftController })
+            if (c?.Interactor?.InteractingWith is Pickup p && p.CraftingPart?.GetTopLevel()?.Pickup is { } top
+                && Recipes.Match(top) != null)
+                return top;
+        return null;
+    }
+}

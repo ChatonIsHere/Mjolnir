@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using Alta.Impact;
+using Alta.Networking;
+using UnityEngine;
+
+namespace Mjolnir;
+
+internal enum Mode
+{
+    // Lying about, docked or held: ordinary physics.
+    Idle,
+    // Thrown hard, flying without gravity, looking for a target.
+    Thrown,
+    // Steering toward a creature (or a player, with PvP on).
+    Homing,
+    // Called back to its owner's hand.
+    Returning,
+}
+
+// Something a flying hammer is steering at.
+internal sealed class Target
+{
+    public uint Id;
+    public NetworkEntity Entity;
+    public HealthObject Health;
+    public Collider Collider;
+    public Player Player;
+
+    public bool Alive
+    {
+        get
+        {
+            if (Entity == null || Entity.IsBeingDestroyed) return false;
+            if (Player != null) return Player.PlayerController != null && Player.PlayerController.IsAlive;
+            return Health != null && Health.Health > 0f;
+        }
+    }
+
+    public Vector3 Aim
+    {
+        get
+        {
+            if (Player != null) return Player.PlayerController.Head.position - Vector3.up * 0.4f;
+            return Collider != null ? Collider.bounds.center : Entity.transform.position;
+        }
+    }
+}
+
+// One bound hammer and everything its flight needs. Nothing here outlives the binding.
+internal sealed class Bound
+{
+    public Pickup Pickup;
+    public NetworkEntity Entity;
+    public Rigidbody Body;
+    public ImpactTool Tool;
+    public int Owner;
+    public string OwnerName;
+    public HammerRecipe Recipe;
+    // Lent to a player practising the orb, for one throw. Never saved.
+    public bool Trial;
+
+    public Mode Mode;
+    public Vector3 LastPosition;
+    public float Distance;
+    public Target Lock;
+    public float LockStarted;
+    public float NextScan;
+    public readonly HashSet<uint> Targeted = new();
+    public PickupBasedSkill ChargedSkill;
+    public float ChargedMultiplier = 1f;
+    public Player Thrower;
+
+    public Player Caller;
+    public Controller CallerHand;
+    public float RecallStarted;
+    public bool Teleported;
+    public Player Pulled;
+
+    // Made kinematic because only other players hold it.
+    public bool Pinned;
+    public ImpactTool.OnCollidedHit Collided;
+
+    public bool Flying => Mode != Mode.Idle;
+}
+
+// The live bindings: at most one hammer per owner, found by entity or by owner.
+internal static class Hammers
+{
+    private static readonly Dictionary<uint, Bound> ByEntity = new();
+    private static readonly Dictionary<int, Bound> ByOwner = new();
+    private static readonly List<Bound> Scratch = new();
+
+    public static int Count => ByEntity.Count;
+    public static IEnumerable<Bound> All => ByEntity.Values;
+
+    public static Bound Of(Pickup pickup) =>
+        pickup?.Entity != null && ByEntity.TryGetValue(pickup.Entity.Identifier, out var b) ? b : null;
+
+    public static Bound OfOwner(int owner) => ByOwner.TryGetValue(owner, out var b) ? b : null;
+
+    // A copy to loop over, so a tick can unbind as it goes.
+    public static List<Bound> Snapshot()
+    {
+        Scratch.Clear();
+        Scratch.AddRange(ByEntity.Values);
+        return Scratch;
+    }
+
+    public static Bound Bind(int owner, string ownerName, Pickup pickup, HammerRecipe recipe, bool trial)
+    {
+        if (!trial && ByOwner.TryGetValue(owner, out var old)) Unbind(old, "a new hammer was bound", forget: true);
+        if (Of(pickup) is { } taken) Unbind(taken, "it was bound again", forget: true);
+        var tool = pickup.GetComponent<ImpactTool>();
+        var b = new Bound
+        {
+            Pickup = pickup,
+            Entity = pickup.Entity,
+            Body = pickup.Rigidbody,
+            Tool = tool,
+            Owner = owner,
+            OwnerName = ownerName,
+            Recipe = recipe,
+            Trial = trial,
+        };
+        ByEntity[b.Entity.Identifier] = b;
+        if (!trial) ByOwner[owner] = b;
+        b.Entity.DestroyedByScene += Destroyed;
+        if (tool != null)
+        {
+            b.Collided = (collision, _, _) => Flight.Collided(b, collision);
+            tool.OnCollided += b.Collided;
+        }
+        if (!trial) Store.Track(b);
+        if (Config.Debug) Core.Log.Msg($"Bound {b.Entity.SafeName} to {ownerName} ({owner}){(trial ? " for a trial throw" : "")}.");
+        return b;
+    }
+
+    // Ends a binding. forget = false keeps it in the store, for a hammer whose chunk unloaded.
+    public static void Unbind(Bound b, string why, bool forget)
+    {
+        Flight.Stop(b, endTrial: false);
+        Weight.Release(b);
+        ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
+        if (ByOwner.TryGetValue(b.Owner, out var current) && current == b) ByOwner.Remove(b.Owner);
+        if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;
+        if (b.Tool != null && b.Collided != null) b.Tool.OnCollided -= b.Collided;
+        b.Collided = null;
+        b.Targeted.Clear();
+        b.Lock = null;
+        b.Caller = null;
+        b.Pulled = null;
+        b.Thrower = null;
+        if (!b.Trial)
+        {
+            if (forget) Store.Forget(b.Owner);
+            Store.Changed();
+        }
+        if (Config.Debug) Core.Log.Msg($"Unbound {b.Entity?.SafeName ?? "a hammer"} from {b.OwnerName}: {why}.");
+    }
+
+    private static void Destroyed(NetworkEntity entity, bool isUnload) => Core.Guard("hammer destroyed", () =>
+    {
+        if (entity == null || !ByEntity.TryGetValue(entity.Identifier, out var b)) return;
+        if (isUnload && !b.Trial)
+        {
+            Store.Park(b);
+            Unbind(b, "its chunk unloaded", forget: false);
+        }
+        else Unbind(b, "it was destroyed", forget: true);
+    });
+
+    public static void Clear()
+    {
+        foreach (var b in Snapshot()) Unbind(b, "the server is stopping", forget: false);
+    }
+}

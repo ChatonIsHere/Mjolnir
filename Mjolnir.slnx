@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Mjolnir.Client.csproj" />
+  <Project Path="Mjolnir.Server.csproj" />
+</Solution>

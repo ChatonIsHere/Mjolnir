@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Alta.Networking;
+using HarmonyLib;
+using MelonLoader;
+using UnityEngine;
+
+[assembly: MelonInfo(typeof(Mjolnir.ClientMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
+[assembly: MelonGame("Alta", "A Township Tale")]
+[assembly: MelonAdditionalDependencies("CustomSkillsAPI")]
+
+namespace Mjolnir;
+
+// The client build. It shows the skill in the tree and the server's flight as the server flies it. It decides
+// nothing and tells the server nothing.
+public class ClientMod : MelonMod
+{
+    private static bool IsServer { get; } =
+        Environment.GetCommandLineArgs().Any(a => string.Equals(a, "/start_server", StringComparison.OrdinalIgnoreCase));
+
+    public override void OnInitializeMelon()
+    {
+        Core.Init(LoggerInstance, HarmonyInstance);
+        if (IsServer)
+        {
+            LoggerInstance.Warning("This is Mjolnir's client build, on a server: it does nothing here. Install Mjolnir.Server.");
+            return;
+        }
+        Skill.Register();
+        Wire.Start();
+        Wire.Received += Received;
+        Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
+            typeof(FlightView), prefix: nameof(FlightView.Lerp));
+        LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
+    }
+
+    private static void Received(WireMessage m)
+    {
+        switch ((WireKind)m.Kind)
+        {
+            case WireKind.Flight: FlightView.Set(m.Entity, m.On); break;
+            case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
+        }
+    }
+
+    public override void OnUpdate()
+    {
+        if (IsServer) return;
+        FlightView.Tick();
+        PullView.Tick();
+    }
+
+    public override void OnSceneWasLoaded(int buildIndex, string sceneName)
+    {
+        FlightView.Clear();
+        PullView.Clear();
+    }
+}
+
+// A hammer the server is flying: no gravity here either, and follow the server at once instead of the usual second
+// of trusting our own physics after a throw.
+internal static class FlightView
+{
+    private static readonly HashSet<uint> Flying = new();
+
+    public static void Set(uint entity, bool on)
+    {
+        if (on) Flying.Add(entity);
+        else Flying.Remove(entity);
+        var e = NetworkSceneManager.Current?.GetEntity(entity);
+        var body = e?.CommonPickup?.Rigidbody;
+        if (body != null) body.useGravity = !on;
+        if (on) e?.CommonPickup?.NetworkRigidbody?.LerpAuthorityFromClient(0.3f, 1f);
+    }
+
+    // Prefix on NetworkRigidbody.LerpAuthorityFromClient: no window of ignoring the server for a flying hammer.
+    public static void Lerp(NetworkRigidbody __instance, ref float initialLerp)
+    {
+        if (Flying.Count > 0 && __instance.Entity != null && Flying.Contains(__instance.Entity.Identifier)) initialLerp = 0.3f;
+    }
+
+    // A hammer that spawns here mid-flight, or whose gravity something else turned back on.
+    public static void Tick()
+    {
+        if (Flying.Count == 0) return;
+        var scene = NetworkSceneManager.Current;
+        if (scene == null) return;
+        foreach (var id in Flying)
+        {
+            var body = scene.GetEntity(id)?.CommonPickup?.Rigidbody;
+            if (body != null && body.useGravity) body.useGravity = false;
+        }
+    }
+
+    public static void Clear() => Flying.Clear();
+}
+
+// Holding a hammer its owner called back: our body follows it, keeping the hand where it was on the handle.
+internal static class PullView
+{
+    private const float MaxStep = 0.5f;
+    private static uint _entity;
+    private static Vector3 _offset;
+    private static bool _on;
+
+    public static void Set(uint entity, bool on)
+    {
+        _on = false;
+        if (!on) return;
+        var hand = HandOn(entity, out var hammer);
+        if (hand == null) return;
+        _entity = entity;
+        _offset = HandPosition(hand) - hammer.transform.position;
+        _on = true;
+    }
+
+    public static void Tick()
+    {
+        if (!_on) return;
+        var hand = HandOn(_entity, out var hammer);
+        var pc = PlayerController.Current;
+        if (hand == null || pc == null)
+        {
+            _on = false;
+            return;
+        }
+        var step = hammer.transform.position + _offset - HandPosition(hand);
+        if (step.sqrMagnitude < 0.0001f) return;
+        if (step.sqrMagnitude > MaxStep * MaxStep) step *= MaxStep / step.magnitude;
+        pc.LocomotionController.MoveTo(pc.PlayerFeetPosition + step, LocomotionFunction.ForcedLocomotion);
+    }
+
+    public static void Clear() => _on = false;
+
+    // Our hand holding that entity, if one is.
+    private static Controller HandOn(uint entity, out Pickup hammer)
+    {
+        hammer = null;
+        var pc = PlayerController.Current;
+        if (pc == null) return null;
+        foreach (var c in new[] { pc.RightController, pc.LeftController })
+        {
+            if (c?.Interactor?.InteractingWith is Pickup p && p.CraftingPart?.GetTopLevel()?.Pickup is { } top
+                && top.Entity != null && top.Entity.Identifier == entity)
+            {
+                hammer = top;
+                return c;
+            }
+        }
+        return null;
+    }
+
+    private static Vector3 HandPosition(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;
+}

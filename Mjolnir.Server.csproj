@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The server build: everything that decides what happens. -->
+  <PropertyGroup>
+    <AssemblyName>Mjolnir.Server</AssemblyName>
+    <DefineConstants>$(DefineConstants);SERVER</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\Server\**\*.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,332 @@
+using System;
+using UnityEngine;
+
+namespace Mjolnir;
+
+// The bound hammer's flight, all on the server. Every physics step a flying hammer's velocity is steered toward
+// its goal with a capped acceleration, so it curves smoothly from wherever it's heading, slows when it overshoots and
+// comes back. Clients follow the server's body as they do for any item.
+internal static class Flight
+{
+    private const float ScanInterval = 0.1f;
+    private static int _mask = -1;
+    private static int Mask => _mask != -1 ? _mask : _mask = LayerMask.GetMask("Default", "Terrain");
+    private static readonly float[] TeleportYaws = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f, 180f };
+
+    // A thrown release by its owner. charged is the Power Strike or Power Hit they had charged as they let go.
+    public static void Thrown(Bound b, Player thrower, PickupBasedSkill charged, float chargedMultiplier)
+    {
+        var body = b.Body;
+        if (body == null) return;
+        var v = body.velocity;
+        float speed = v.magnitude;
+        if (speed > Config.MaxThrowSpeed)
+        {
+            v *= Config.MaxThrowSpeed / speed;
+            body.velocity = v;
+            speed = Config.MaxThrowSpeed;
+        }
+        if (speed < Config.ThrowSpeed) return;
+        b.Targeted.Clear();
+        b.Lock = null;
+        b.Caller = null;
+        b.Distance = 0f;
+        b.ChargedSkill = charged;
+        b.ChargedMultiplier = chargedMultiplier;
+        b.Thrower = thrower;
+        Begin(b, Mode.Thrown);
+        Skill.Instance?.Executed(thrower);
+        if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} threw their hammer at {speed:F1} m/s"
+            + (charged != null ? $", with {charged.name} charged (x{chargedMultiplier:F2})." : "."));
+    }
+
+    // Called back to a hand. Keeps any target list from the throw it's still on.
+    // farAway: it was in a chunk no player has loaded, so it jumps to the caller at once instead of flying there.
+    public static void Recall(Bound b, Player caller, Controller hand, bool farAway = false)
+    {
+        var pickup = b.Pickup;
+        if (pickup.IsInteractedWith)
+        {
+            if (Weight.HeldBy(b, b.Owner)) return;
+            var holder = Weight.Holder(b);
+            if (Config.FromHolder == RecallFromHolder.Rip || holder == null)
+            {
+                pickup.ForceDrop(isForcingClient: true);
+            }
+            else
+            {
+                b.Pulled = holder;
+                Wire.Send(holder, WireKind.Pull, b.Entity.Identifier, true);
+            }
+        }
+        if (pickup.IsDocked) pickup.Undock(null, isScalingBack: true, 1);
+        if (!b.Flying)
+        {
+            b.Targeted.Clear();
+            b.Distance = 0f;
+            b.ChargedSkill = null;
+            b.ChargedMultiplier = 1f;
+        }
+        b.Lock = null;
+        b.Caller = caller;
+        b.CallerHand = hand;
+        b.Thrower = caller;
+        b.RecallStarted = farAway ? Time.time - Config.TeleportAfterSeconds - 1f : Time.time;
+        b.Teleported = false;
+        Begin(b, Mode.Returning);
+        if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called their hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
+    }
+
+    public static void CancelRecall(Bound b)
+    {
+        if (b.Mode != Mode.Returning) return;
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName} let go before the hammer arrived.");
+        Stop(b);
+    }
+
+    private static void Begin(Bound b, Mode mode)
+    {
+        bool wasFlying = b.Flying;
+        b.Mode = mode;
+        b.LastPosition = b.Body.position;
+        b.NextScan = 0f;
+        b.Body.useGravity = false;
+        b.Body.isKinematic = false;
+        b.Body.WakeUp();
+        if (!wasFlying) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, true);
+    }
+
+    // Back to ordinary physics. endTrial ends a trial binding with its throw.
+    public static void Stop(Bound b, bool endTrial = true)
+    {
+        if (!b.Flying) return;
+        b.Mode = Mode.Idle;
+        if (b.Body != null) b.Body.useGravity = true;
+        if (b.Entity != null) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, false);
+        if (b.Pulled != null && b.Entity != null) Wire.Send(b.Pulled, WireKind.Pull, b.Entity.Identifier, false);
+        b.Pulled = null;
+        b.Lock = null;
+        b.Caller = null;
+        b.CallerHand = null;
+        b.Targeted.Clear();
+        b.ChargedSkill = null;
+        b.ChargedMultiplier = 1f;
+        b.Thrower = null;
+        if (endTrial && b.Trial) Hammers.Unbind(b, "its trial throw is over", forget: true);
+    }
+
+    public static void Tick(Bound b, float dt)
+    {
+        if (!b.Flying) return;
+        var body = b.Body;
+        if (body == null || b.Pickup.IsDocked)
+        {
+            Stop(b);
+            return;
+        }
+        var pos = body.position;
+        b.Distance += (pos - b.LastPosition).magnitude;
+        b.LastPosition = pos;
+        if (body.useGravity) body.useGravity = false;
+        var f = b.Recipe.Flight;
+        float now = Time.time;
+
+        if (b.Lock != null && (!b.Lock.Alive || now - b.LockStarted > Config.LockGiveUpSeconds))
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer gave up on {b.Lock.Entity?.SafeName}.");
+            Drop(b, b.Lock.Id);
+            if (!b.Flying) return;
+        }
+
+        switch (b.Mode)
+        {
+            case Mode.Thrown:
+                if (now >= b.NextScan)
+                {
+                    b.NextScan = now + ScanInterval;
+                    var v = body.velocity;
+                    if (v.sqrMagnitude > 0.01f && Targets.Find(b, pos, v.normalized, f) is { } t) Lock(b, t, Mode.Homing);
+                }
+                if (b.Mode == Mode.Thrown && b.Distance >= f.FreeFlightMeters) Stop(b);
+                break;
+
+            case Mode.Homing:
+                Steer(body, b.Lock.Aim, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed), f.SteerAcceleration, dt);
+                break;
+
+            case Mode.Returning:
+                Return(b, body, pos, f, now, dt);
+                break;
+        }
+    }
+
+    private static void Return(Bound b, Rigidbody body, Vector3 pos, FlightProfile f, float now, float dt)
+    {
+        var caller = b.Caller;
+        var pc = caller?.PlayerController;
+        if (pc == null || !pc.IsAlive || b.CallerHand == null)
+        {
+            Stop(b);
+            return;
+        }
+        var hand = Hand(b.CallerHand);
+        var toHand = hand - pos;
+        float distance = toHand.magnitude;
+
+        if (b.CallerHand.Interactor.IsInteracting)
+        {
+            // Their hand took something else on the way.
+            Stop(b);
+            return;
+        }
+        if (distance <= Config.CatchRadius)
+        {
+            Catch(b);
+            return;
+        }
+        if (!b.Teleported && now - b.RecallStarted > Config.TeleportAfterSeconds)
+        {
+            Teleport(b, pc, hand);
+            return;
+        }
+        if (b.Lock != null)
+        {
+            Steer(body, b.Lock.Aim, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed), f.SteerAcceleration, dt);
+            return;
+        }
+        if (now >= b.NextScan && distance > 2f)
+        {
+            b.NextScan = now + ScanInterval;
+            // Something in the way home gets hit too, if it's nearer than the hand.
+            if (Targets.Find(b, pos, toHand / distance, f) is { } t && (t.Aim - pos).sqrMagnitude < distance * distance)
+            {
+                Lock(b, t, Mode.Returning);
+                return;
+            }
+        }
+        // Arrive: no faster than it can still stop at the hand.
+        float speed = Mathf.Min(f.ReturnSpeed, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
+        Steer(body, hand, speed, f.SteerAcceleration * 1.5f, dt);
+    }
+
+    private static void Lock(Bound b, Target t, Mode mode)
+    {
+        b.Lock = t;
+        b.LockStarted = Time.time;
+        b.Mode = mode;
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer locked onto {t.Entity.SafeName} at {Vector3.Distance(t.Aim, b.Body.position):F1} m.");
+    }
+
+    // A target is done with, hit or given up on: never again this throw.
+    private static void Drop(Bound b, uint target)
+    {
+        b.Targeted.Add(target);
+        b.Lock = null;
+        if (b.Mode == Mode.Homing) Stop(b);
+    }
+
+    // A hit through the damage hook on a living thing.
+    public static void Struck(Bound b, uint target)
+    {
+        b.Targeted.Add(target);
+        if (b.Lock != null && b.Lock.Id == target) b.Lock = null;
+        if (b.Mode is Mode.Thrown or Mode.Homing) Stop(b);
+    }
+
+    // Hitting the world on an unlocked throw ends the flight. Locked on, or on the way back, it keeps going: the
+    // give-up timer and the teleport get it unstuck.
+    public static void Collided(Bound b, Collision collision) => Core.Guard("hammer collision", () =>
+    {
+        // Locked on, it keeps steering past whatever it grazes; the give-up timer ends a lock that can't get there.
+        if (b.Mode != Mode.Thrown) return;
+        var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
+        if (detector != null && detector.HasHealth) return;
+        if (Config.Debug)
+        {
+            var c = collision.collider;
+            var root = c != null ? c.GetComponentInParent<Alta.Networking.NetworkEntity>()?.PrefabRoot : null;
+            Core.Log.Msg($"{b.OwnerName}'s hammer hit {c?.name} (layer {(c != null ? LayerMask.LayerToName(c.gameObject.layer) : "")}, "
+                + $"of {root?.SafeName ?? "nothing"}, detector {(detector != null ? detector.name : "none")}) after {b.Distance:F1} m.");
+            if (root != null && b.Lock != null && root == b.Lock.Entity.PrefabRoot)
+                foreach (var d in root.GetComponentsInChildren<Alta.Impact.ImpactDetector>())
+                    Core.Log.Msg($"  detector {d.name} health {d.HasHealth}, colliders: "
+                        + string.Join(", ", System.Linq.Enumerable.Select(d.GetComponentsInChildren<Collider>(),
+                            x => $"{x.name} ({LayerMask.LayerToName(x.gameObject.layer)}{(x.isTrigger ? ", trigger" : "")})")));
+        }
+        Stop(b);
+    });
+
+    private static void Steer(Rigidbody body, Vector3 goal, float speed, float acceleration, float dt)
+    {
+        var v = body.velocity;
+        var to = goal - body.position;
+        float d = to.magnitude;
+        var desired = d > 0.001f ? to * (speed / d) : Vector3.zero;
+        var dv = desired - v;
+        float max = acceleration * dt;
+        if (dv.sqrMagnitude > max * max) dv *= max / dv.magnitude;
+        body.velocity = v + dv;
+    }
+
+    private static void Catch(Bound b)
+    {
+        var hand = b.CallerHand;
+        var name = b.OwnerName;
+        Stop(b);
+        try
+        {
+            hand.Interactor.StartInteract(b.Pickup, isFromNetwork: false, isForced: true, isForcingHold: false);
+        }
+        catch (Exception e)
+        {
+            Core.Log.Warning($"Couldn't put the hammer in {name}'s hand: {e.Message}");
+        }
+        if (Config.Debug) Core.Log.Msg($"{name} caught their hammer.");
+    }
+
+    // Too long on the way: jump to somewhere near the caller they can see, and fly the rest.
+    private static void Teleport(Bound b, PlayerController pc, Vector3 hand)
+    {
+        b.Teleported = true;
+        var head = pc.Head.position;
+        var away = b.Body.position - head;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f) away = pc.Head.forward;
+        away.y = 0f;
+        away.Normalize();
+        float radius = Mathf.Max(2f, Config.TeleportRadius * 0.8f);
+        foreach (float yaw in TeleportYaws)
+        {
+            var point = head + Quaternion.Euler(0f, yaw, 0f) * away * radius + Vector3.up * 1.5f;
+            if (Physics.CheckSphere(point, 0.4f, Mask, QueryTriggerInteraction.Ignore)) continue;
+            if (Physics.Linecast(point, hand, Mask, QueryTriggerInteraction.Ignore)) continue;
+            MoveTo(b, point, (hand - point).normalized * b.Recipe.Flight.MinFlightSpeed);
+            if (b.Pulled?.PlayerController != null) b.Pulled.PlayerController.ForceTeleportTo(point - Vector3.up * 1.2f);
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer jumped to {Vector3.Distance(point, head):F1} m from them.");
+            return;
+        }
+        if (Config.Debug) Core.Log.Msg($"No clear spot near {b.OwnerName}; the hammer keeps flying.");
+    }
+
+    private static void MoveTo(Bound b, Vector3 point, Vector3 velocity)
+    {
+        var root = b.Entity.transform;
+        root.position = point;
+        b.Body.position = point;
+        b.Body.velocity = velocity;
+        b.LastPosition = point;
+        b.Entity.ForcePositionSync();
+    }
+
+    // Where a hand holds things.
+    public static Vector3 Hand(Controller hand) => hand.GripPoint != null ? hand.GripPoint.position : hand.transform.position;
+
+    // The damage multiplier for how far it has flown.
+    public static float DistanceMultiplier(Bound b)
+    {
+        var f = b.Recipe.Flight;
+        float span = Mathf.Max(0.01f, f.DamageFullMeters - f.DamageStartMeters);
+        float t = Mathf.Clamp01((b.Distance - f.DamageStartMeters) / span);
+        return 1f + t * (f.DamageMaxMultiplier - 1f);
+    }
+}

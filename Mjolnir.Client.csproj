@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The client build: shows the skill and the server's flight. It decides nothing. -->
+  <PropertyGroup>
+    <AssemblyName>Mjolnir.Client</AssemblyName>
+    <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\Client\**\*.cs" />
+  </ItemGroup>
+
+</Project>

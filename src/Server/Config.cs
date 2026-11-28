@@ -1,0 +1,92 @@
+using MelonLoader;
+
+namespace Mjolnir;
+
+internal enum RecallFromHolder
+{
+    // Drag whoever is holding the hammer along with it.
+    Pull,
+    // Pull the hammer out of their hand.
+    Rip,
+}
+
+// [Mjolnir] in UserData/MelonPreferences.cfg on the server. Changes apply on the next start.
+internal static class Config
+{
+    private static MelonPreferences_Category _cat;
+    private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone,
+        _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
+        _teleportAfter, _teleportRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindWindow;
+    private static MelonPreferences_Entry<int> _bindStrikes;
+    private static MelonPreferences_Entry<string> _fromHolder;
+    private static MelonPreferences_Entry<bool> _debug;
+
+    public static float ThrowSpeed => _throwSpeed.Value;
+    public static float MaxThrowSpeed => _maxThrowSpeed.Value;
+    public static float RecallHoldSeconds => _recallHold.Value;
+    public static float RecallGrip => _recallGrip.Value;
+    public static float RecallReach => _recallReach.Value;
+    public static float RecallMaxDrop => _recallDrop.Value;
+    public static float CatchRadius => _catchRadius.Value;
+    public static float LockGiveUpSeconds => _lockGiveUp.Value;
+    public static float TeleportAfterSeconds => _teleportAfter.Value;
+    public static float TeleportRadius => _teleportRadius.Value;
+    public static int BindStrikes => _bindStrikes.Value;
+    public static float BindWindowSeconds => _bindWindow.Value;
+    public static RecallFromHolder FromHolder =>
+        _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
+    public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
+
+    public static void Init()
+    {
+        _cat = MelonPreferences.CreateCategory("Mjolnir");
+        _throwSpeed = Entry("ThrowSpeed", 6f, "Release speed (m/s) that counts as a throw. Slower is a normal drop or toss.");
+        _maxThrowSpeed = Entry("MaxThrowSpeed", 25f, "The client reports release speed, so it's capped at this (m/s).");
+        _freeFlight = Entry("FreeFlightMeters", 20f, "How far a throw flies without gravity when it finds no target.");
+        _homingRange = Entry("HomingRangeMeters", 30f, "How far ahead a flying hammer looks for a target.");
+        _homingCone = Entry("HomingConeDegrees", 8f, "Half-angle of the cone ahead of the hammer it looks for targets in.");
+        _lockGiveUp = Entry("LockGiveUpSeconds", 4f, "A hammer that hasn't hit its target by then gives up on it.");
+        _steer = Entry("SteerAcceleration", 40f, "How hard (m/s²) the hammer can turn toward its target.");
+        _minSpeed = Entry("MinFlightSpeed", 10f, "Slowest the hammer flies toward a target (m/s).");
+        _returnSpeed = Entry("ReturnSpeed", 20f, "Top speed (m/s) when called back.");
+        _catchRadius = Entry("CatchRadius", 0.35f, "How close (m) to the hand the hammer is caught.");
+        _recallHold = Entry("RecallHoldSeconds", 0.5f, "How long the grip must be held, arm out and hand empty, to call the hammer.");
+        _recallGrip = Entry("RecallGrip", 0.7f, "How far (0-1) the grip must be squeezed.");
+        _recallReach = Entry("RecallReach", 0.4f, "How far (m) the hand must be from the head sideways or forward.");
+        _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
+        _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer still on its way after this jumps to near the caller.");
+        _teleportRadius = Entry("TeleportRadius", 10f, "How far (m) from the caller it reappears, in clear view of them.");
+        _damageStart = Entry("DamageStartMeters", 5f, "Flight distance (m) before the damage bonus starts.");
+        _damageFull = Entry("DamageFullMeters", 25f, "Flight distance (m) at which the damage bonus is full.");
+        _damageMax = Entry("DamageMaxMultiplier", 2.25f, "Damage multiplier at full distance.");
+        _effFloor = Entry("EffectivenessFloor", 0.6f, "Lowest effectiveness a thrown hit counts as (0-1).");
+        _bindStrikes = _cat.CreateEntry("BindStrikes", 3, null, "Power Strikes on an anvil it takes to bind a hammer.");
+        _bindWindow = Entry("BindWindowSeconds", 60f, "The Power Strikes must all land within this many seconds.");
+        _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
+            "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
+        _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");
+        Apply();
+    }
+
+    private static MelonPreferences_Entry<float> Entry(string name, float value, string description) =>
+        _cat.CreateEntry(name, value, null, description);
+
+    // Copies the flight settings into every recipe. A recipe with its own numbers can skip this later.
+    private static void Apply()
+    {
+        foreach (var recipe in Recipes.All)
+        {
+            var f = recipe.Flight;
+            f.FreeFlightMeters = _freeFlight.Value;
+            f.HomingRangeMeters = _homingRange.Value;
+            f.HomingConeDegrees = _homingCone.Value;
+            f.SteerAcceleration = _steer.Value;
+            f.MinFlightSpeed = _minSpeed.Value;
+            f.ReturnSpeed = _returnSpeed.Value;
+            f.DamageStartMeters = _damageStart.Value;
+            f.DamageFullMeters = _damageFull.Value;
+            f.DamageMaxMultiplier = _damageMax.Value;
+            f.EffectivenessFloor = _effFloor.Value;
+        }
+    }
+}

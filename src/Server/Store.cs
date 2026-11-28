@@ -1,0 +1,258 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using Alta.Chunks;
+using Alta.Crafting;
+using MelonLoader.Utils;
+using UnityEngine;
+
+namespace Mjolnir;
+
+// Where a bound hammer was last seen. The game gives items new ids each time they load, so a hammer is recognised
+// again by owner, recipe, place and wear.
+internal sealed class Fingerprint
+{
+    public int Owner;
+    public string OwnerName;
+    public string Recipe;
+    public Vector3 Position;
+    public float Integrity;
+    public string Chunk;
+}
+
+// Bindings that survive restarts and unloaded chunks, in UserData/Mjolnir/bindings.tsv.
+internal static class Store
+{
+    // How far a loaded hammer may be from where it was last seen and still be the same one.
+    private const float MatchMeters = 3f;
+
+    private static readonly Dictionary<int, Fingerprint> Prints = new();
+    // Loaded hammers to check against parked bindings on the next tick.
+    private static readonly HashSet<CraftingPart> Loaded = new();
+    private static readonly List<CraftingPart> LoadedScratch = new();
+    private static readonly StringBuilder Text = new();
+    private static bool _dirty;
+    private static float _nextRefresh;
+    private static string _file;
+
+    public static int Count => Prints.Count;
+    public static IEnumerable<Fingerprint> AllPrints => Prints.Values;
+
+    public static int Parked
+    {
+        get
+        {
+            int n = 0;
+            foreach (var p in Prints.Values)
+                if (Hammers.OfOwner(p.Owner) == null) n++;
+            return n;
+        }
+    }
+
+    public static Fingerprint Of(int owner) => Prints.TryGetValue(owner, out var p) ? p : null;
+
+    public static void Load()
+    {
+        _file = Path.Combine(MelonEnvironment.UserDataDirectory, "Mjolnir", "bindings.tsv");
+        if (!File.Exists(_file)) return;
+        foreach (var line in File.ReadAllLines(_file))
+        {
+            var f = line.Split('\t');
+            if (f.Length < 8 || line.StartsWith("#")) continue;
+            try
+            {
+                var p = new Fingerprint
+                {
+                    Owner = int.Parse(f[0], CultureInfo.InvariantCulture),
+                    OwnerName = f[1],
+                    Recipe = f[2],
+                    Position = new Vector3(Num(f[3]), Num(f[4]), Num(f[5])),
+                    Integrity = Num(f[6]),
+                    Chunk = f[7],
+                };
+                Prints[p.Owner] = p;
+            }
+            catch (Exception e)
+            {
+                Core.Log.Warning($"Skipped a line of {_file}: {e.Message}");
+            }
+        }
+        Core.Log.Msg($"{Prints.Count} binding(s) to find again as their hammers load.");
+    }
+
+    private static float Num(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+
+    public static void Changed() => _dirty = true;
+
+    public static void Forget(int owner)
+    {
+        if (Prints.Remove(owner)) _dirty = true;
+    }
+
+    // A hammer whose chunk is unloading: remember exactly where, to find it again.
+    public static void Park(Bound b)
+    {
+        Refresh(b);
+        _dirty = true;
+    }
+
+    public static void Track(Bound b) => Refresh(b);
+
+    private static void Refresh(Bound b)
+    {
+        if (b.Trial || b.Entity == null) return;
+        if (!Prints.TryGetValue(b.Owner, out var p))
+        {
+            p = new Fingerprint { Owner = b.Owner };
+            Prints[b.Owner] = p;
+            _dirty = true;
+        }
+        var pos = b.Entity.transform.position;
+        float integrity = Integrity(b.Pickup);
+        string chunk = b.Entity.Chunk?.ChunkIdentifier;
+        if (string.IsNullOrEmpty(chunk)) chunk = p.Chunk ?? "";
+        if ((pos - p.Position).sqrMagnitude > 1f || integrity != p.Integrity || chunk != p.Chunk || p.Recipe != b.Recipe.Name
+            || p.OwnerName != b.OwnerName)
+        {
+            p.Position = pos;
+            p.Integrity = integrity;
+            p.Chunk = chunk;
+            p.Recipe = b.Recipe.Name;
+            p.OwnerName = b.OwnerName;
+            _dirty = true;
+        }
+    }
+
+    public static float Integrity(Pickup pickup) => pickup?.GetComponent<DurabilityModule>()?.Integrity ?? 0f;
+
+    // A part finished loading with its joints: check it on the next tick, once the whole hammer is in.
+    public static void Crafted(CraftingPart part, bool isLoad)
+    {
+        if (isLoad && part != null && Prints.Count > Hammers.Count) Loaded.Add(part);
+    }
+
+    public static void Tick()
+    {
+        if (Loaded.Count > 0) MatchLoaded();
+        if (Time.realtimeSinceStartup >= _nextRefresh)
+        {
+            _nextRefresh = Time.realtimeSinceStartup + 30f;
+            foreach (var b in Hammers.All) Refresh(b);
+        }
+        if (_dirty) Write();
+    }
+
+    private static void MatchLoaded()
+    {
+        LoadedScratch.Clear();
+        LoadedScratch.AddRange(Loaded);
+        Loaded.Clear();
+        foreach (var part in LoadedScratch)
+        {
+            if (part == null) continue;
+            var top = part.GetTopLevel();
+            var pickup = top?.Pickup;
+            if (pickup == null || Hammers.Of(pickup) != null) continue;
+            var recipe = Recipes.Match(pickup);
+            if (recipe == null) continue;
+            var print = Closest(recipe, pickup);
+            if (print == null) continue;
+            Hammers.Bind(print.Owner, print.OwnerName, pickup, recipe, trial: false);
+            Core.Log.Msg($"Found {print.OwnerName}'s bound hammer again.");
+        }
+        LoadedScratch.Clear();
+    }
+
+    private static Fingerprint Closest(HammerRecipe recipe, Pickup pickup)
+    {
+        var pos = pickup.transform.position;
+        float integrity = Integrity(pickup);
+        Fingerprint best = null;
+        float bestScore = float.MaxValue;
+        foreach (var p in Prints.Values)
+        {
+            if (p.Recipe != recipe.Name || Hammers.OfOwner(p.Owner) != null) continue;
+            float d = (p.Position - pos).magnitude;
+            if (d > MatchMeters) continue;
+            // Same place first, then the closest wear.
+            float score = d + Mathf.Abs(p.Integrity - integrity) * 10f;
+            if (score < bestScore)
+            {
+                best = p;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    // Loads the chunk a parked hammer is in, so a recall can reach it. Server only, from the main thread.
+    public static async void LoadChunkOf(int owner)
+    {
+        try
+        {
+            if (!Prints.TryGetValue(owner, out var p)) return;
+            // The chunk it was saved in, or else the one its last position is in.
+            if (string.IsNullOrEmpty(p.Chunk) || !Chunk.ChunksByIdentifier.TryGetValue(p.Chunk, out var chunk))
+                chunk = LocationChunkHelper.GetBestContaining(p.Position);
+            if (chunk == null)
+            {
+                Core.Log.Warning($"No chunk found at {p.Position} for {p.OwnerName}'s hammer.");
+                return;
+            }
+            if (chunk.IsLoaded) return;
+            if (Config.Debug) Core.Log.Msg($"Loading {chunk.ChunkIdentifier} to reach {p.OwnerName}'s hammer.");
+            await chunk.ForceLoad();
+            // Hold it until the hammer has left it, or a minute at most.
+            for (int i = 0; i < 60; i++)
+            {
+                await System.Threading.Tasks.Task.Delay(1000);
+                var b = Hammers.OfOwner(owner);
+                if (b?.Entity != null && b.Entity.Chunk != chunk) break;
+            }
+            chunk.IsForceLoaded = false;
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"Loading a parked hammer's chunk: {e}");
+        }
+    }
+
+    public static void Write()
+    {
+        _dirty = false;
+        if (_file == null) return;
+        try
+        {
+            Text.Clear();
+            Text.Append("# owner\tname\trecipe\tx\ty\tz\tintegrity\tchunk\n");
+            foreach (var p in Prints.Values)
+                Text.Append(p.Owner.ToString(CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(Clean(p.OwnerName)).Append('\t').Append(Clean(p.Recipe)).Append('\t')
+                    .Append(p.Position.x.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(p.Position.y.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(p.Position.z.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(p.Integrity.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(Clean(p.Chunk)).Append('\n');
+            Directory.CreateDirectory(Path.GetDirectoryName(_file));
+            var tmp = _file + ".tmp";
+            File.WriteAllText(tmp, Text.ToString());
+            if (File.Exists(_file)) File.Replace(tmp, _file, null);
+            else File.Move(tmp, _file);
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"Couldn't save bindings: {e.Message}");
+        }
+    }
+
+    // The final save, while the hammers are still where the world save put them.
+    public static void Shutdown()
+    {
+        foreach (var b in Hammers.All) Refresh(b);
+        Write();
+    }
+
+    private static string Clean(string s) => (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
+}
