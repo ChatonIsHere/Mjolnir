@@ -96,6 +96,9 @@ internal static class Store
     {
         Refresh(b);
         _dirty = true;
+        if (Config.Debug && Prints.TryGetValue(b.Owner, out var p))
+            Core.Log.Msg($"Parked {b.OwnerName}'s hammer at {p.Position:F1} in {p.Chunk} (entity chunk {b.Entity?.Chunk?.ChunkIdentifier ?? "none"}, "
+                + $"position chunk {LocationChunkHelper.GetBestContaining(p.Position)?.ChunkIdentifier ?? "none"}).");
     }
 
     public static void Track(Bound b) => Refresh(b);
@@ -193,25 +196,35 @@ internal static class Store
         try
         {
             if (!Prints.TryGetValue(owner, out var p)) return;
-            // The chunk it was saved in, or else the one its last position is in.
-            if (string.IsNullOrEmpty(p.Chunk) || !Chunk.ChunksByIdentifier.TryGetValue(p.Chunk, out var chunk))
-                chunk = LocationChunkHelper.GetBestContaining(p.Position);
-            if (chunk == null)
+            // The chunk it was recorded in and the one its last position is in: a chunk's name isn't always there
+            // while it unloads, so load whichever of the two isn't loaded.
+            Chunk.ChunksByIdentifier.TryGetValue(p.Chunk ?? "", out var named);
+            var placed = LocationChunkHelper.GetBestContaining(p.Position);
+            Chunk first = null, second = null;
+            foreach (var c in new[] { named, placed })
             {
-                Core.Log.Warning($"No chunk found at {p.Position} for {p.OwnerName}'s hammer.");
+                if (c == null || c.IsLoaded) continue;
+                if (Config.Debug) Core.Log.Msg($"Loading {c.ChunkIdentifier} to reach {p.OwnerName}'s hammer.");
+                await c.ForceLoad();
+                if (first == null) first = c;
+                else second = c;
+                if (Hammers.OfOwner(owner) != null) break;
+            }
+            if (first == null)
+            {
+                Core.Log.Warning($"{p.OwnerName}'s hammer wasn't found: {named?.ChunkIdentifier ?? "no recorded chunk"} and "
+                    + $"{placed?.ChunkIdentifier ?? "no chunk"} at {p.Position:F1} are loaded already, or don't exist.");
                 return;
             }
-            if (chunk.IsLoaded) return;
-            if (Config.Debug) Core.Log.Msg($"Loading {chunk.ChunkIdentifier} to reach {p.OwnerName}'s hammer.");
-            await chunk.ForceLoad();
             // Hold it until the hammer has left it, or a minute at most.
             for (int i = 0; i < 60; i++)
             {
                 await System.Threading.Tasks.Task.Delay(1000);
                 var b = Hammers.OfOwner(owner);
-                if (b?.Entity != null && b.Entity.Chunk != chunk) break;
+                if (b?.Entity != null && b.Entity.Chunk != first && b.Entity.Chunk != second) break;
             }
-            chunk.IsForceLoaded = false;
+            first.IsForceLoaded = false;
+            if (second != null) second.IsForceLoaded = false;
         }
         catch (Exception e)
         {

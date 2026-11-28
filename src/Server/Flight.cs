@@ -92,6 +92,9 @@ internal static class Flight
         b.NextScan = 0f;
         b.Body.useGravity = false;
         b.Body.isKinematic = false;
+        // Fast and thin: without this it can pass through terrain between physics steps. Speculative works for
+        // kinematic bodies too, so it can stay on after the flight.
+        b.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         b.Body.WakeUp();
         if (!wasFlying) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, true);
     }
@@ -151,7 +154,8 @@ internal static class Flight
                 break;
 
             case Mode.Homing:
-                Steer(body, b.Lock.Aim, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed), f.SteerAcceleration, dt);
+                SteerAround(b, b.Lock.Aim, b.Lock.Entity.PrefabRoot, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed),
+                    f.SteerAcceleration, dt);
                 break;
 
             case Mode.Returning:
@@ -176,6 +180,7 @@ internal static class Flight
         if (b.CallerHand.Interactor.IsInteracting)
         {
             // Their hand took something else on the way.
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hand took something else; the hammer stops.");
             Stop(b);
             return;
         }
@@ -191,7 +196,8 @@ internal static class Flight
         }
         if (b.Lock != null)
         {
-            Steer(body, b.Lock.Aim, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed), f.SteerAcceleration, dt);
+            SteerAround(b, b.Lock.Aim, b.Lock.Entity.PrefabRoot, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed),
+                f.SteerAcceleration, dt);
             return;
         }
         if (now >= b.NextScan && distance > 2f)
@@ -206,7 +212,7 @@ internal static class Flight
         }
         // Arrive: no faster than it can still stop at the hand.
         float speed = Mathf.Min(f.ReturnSpeed, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
-        Steer(body, hand, speed, f.SteerAcceleration * 1.5f, dt);
+        SteerAround(b, hand, pc.Entity.PrefabRoot, speed, f.SteerAcceleration * 1.5f, dt);
     }
 
     private static void Lock(Bound b, Target t, Mode mode)
@@ -256,12 +262,18 @@ internal static class Flight
         Stop(b);
     });
 
-    private static void Steer(Rigidbody body, Vector3 goal, float speed, float acceleration, float dt)
+    // Toward the goal, around whatever is in the way, slower while it has to turn.
+    private static void SteerAround(Bound b, Vector3 goal, Alta.Networking.NetworkEntity goalRoot, float speed,
+        float acceleration, float dt)
+    {
+        var body = b.Body;
+        var direction = Avoidance.Direction(b, body.position, goal, goalRoot, out float clearance);
+        Steer(body, direction * (speed * Mathf.Lerp(0.4f, 1f, clearance)), acceleration, dt);
+    }
+
+    private static void Steer(Rigidbody body, Vector3 desired, float acceleration, float dt)
     {
         var v = body.velocity;
-        var to = goal - body.position;
-        float d = to.magnitude;
-        var desired = d > 0.001f ? to * (speed / d) : Vector3.zero;
         var dv = desired - v;
         float max = acceleration * dt;
         if (dv.sqrMagnitude > max * max) dv *= max / dv.magnitude;

@@ -129,6 +129,17 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("drop", "Make the player let go of whatever is in their hands, for tests.")]
+    private static string Drop(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        pc.LeftController.Interactor.StopInteract(isFromServer: false, isForced: true);
+        pc.RightController.Interactor.StopInteract(isFromServer: false, isForced: true);
+        return $"{player.UserInfo.Username}'s hands are empty.";
+    }
+
+    [ServerOnly]
     [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
     private static string Tp(Player player, float x, float y, float z)
     {
@@ -184,7 +195,10 @@ public static class Commands
     {
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
-        return Recall.Trigger(player, pc.RightController) ? "Called." : $"{player.UserInfo.Username} has no bound hammer.";
+        var hand = !pc.RightController.Interactor.IsInteracting ? pc.RightController
+            : !pc.LeftController.Interactor.IsInteracting ? pc.LeftController : null;
+        if (hand == null) return $"{player.UserInfo.Username}'s hands are both full.";
+        return Recall.Trigger(player, hand) ? "Called." : $"{player.UserInfo.Username} has no bound hammer.";
     }
 
     [ServerOnly]

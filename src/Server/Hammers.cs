@@ -65,6 +65,8 @@ internal sealed class Bound
     public Target Lock;
     public float LockStarted;
     public float NextScan;
+    public Vector3 Detour;
+    public float DetourUntil;
     public readonly HashSet<uint> Targeted = new();
     public PickupBasedSkill ChargedSkill;
     public float ChargedMultiplier = 1f;
