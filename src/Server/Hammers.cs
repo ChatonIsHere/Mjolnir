@@ -66,6 +66,8 @@ internal sealed class Bound
     public float LockStarted;
     public float NextScan;
     public Vector3 Detour;
+    // From the handle to the head, in the hammer's own space: which way is head first.
+    public Vector3 HeadAxis = Vector3.up;
     public float DetourUntil;
     public readonly HashSet<uint> Targeted = new();
     public PickupBasedSkill ChargedSkill;

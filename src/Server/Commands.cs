@@ -117,7 +117,9 @@ public static class Commands
             flat.y = 0f;
             start = aim - flat.normalized * from + Vector3.up * 1f;
         }
-        var dir = Quaternion.Euler(0f, offsetDegrees, 0f) * (aim - start).normalized;
+        // Thrown with a little arc, as a person would: aimed above the target by a tenth of the distance.
+        var lifted = aim + Vector3.up * (0.1f * Vector3.Distance(aim, start) + 0.5f);
+        var dir = Quaternion.Euler(0f, offsetDegrees, 0f) * (lifted - start).normalized;
         var at = start + dir * 0.8f;
         b.Entity.transform.position = at;
         b.Body.position = at;

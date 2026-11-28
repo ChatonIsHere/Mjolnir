@@ -9,6 +9,11 @@ namespace Mjolnir;
 internal static class Flight
 {
     private const float ScanInterval = 0.1f;
+    // Turning to face its way: how fast it closes the angle (per second), and its top spin (rad/s).
+    private const float TurnGain = 10f;
+    private const float MaxSpin = 25f;
+    // Called back, it turns handle first this close to the hand, so the handle meets the grip.
+    private const float HandleFirstMeters = 5f;
     private static int _mask = -1;
     private static int Mask => _mask != -1 ? _mask : _mask = LayerMask.GetMask("Default", "Terrain");
     private static readonly float[] TeleportYaws = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f, 180f };
@@ -95,6 +100,8 @@ internal static class Flight
         // Fast and thin: without this it can pass through terrain between physics steps. Speculative works for
         // kinematic bodies too, so it can stay on after the flight.
         b.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+        b.Body.maxAngularVelocity = MaxSpin;
+        b.HeadAxis = HeadAxis(b);
         b.Body.WakeUp();
         if (!wasFlying) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, true);
     }
@@ -162,6 +169,38 @@ internal static class Flight
                 Return(b, body, pos, f, now, dt);
                 break;
         }
+        if (b.Flying) Orient(b);
+    }
+
+    // Head first on the way, handle first in the last few metres to the hand.
+    private static void Orient(Bound b)
+    {
+        var body = b.Body;
+        var v = body.velocity;
+        if (v.sqrMagnitude < 1f) return;
+        bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
+            && (Hand(b.CallerHand) - body.position).sqrMagnitude < HandleFirstMeters * HandleFirstMeters;
+        var want = handleFirst ? -v.normalized : v.normalized;
+        var axis = body.rotation * b.HeadAxis;
+        Quaternion.FromToRotation(axis, want).ToAngleAxis(out float angle, out var turn);
+        if (angle > 180f) angle -= 360f;
+        if (float.IsNaN(turn.x) || turn.sqrMagnitude < 0.0001f)
+        {
+            body.angularVelocity = Vector3.zero;
+            return;
+        }
+        float spin = Mathf.Clamp(angle * Mathf.Deg2Rad * TurnGain, -MaxSpin, MaxSpin);
+        body.angularVelocity = turn.normalized * spin;
+    }
+
+    private static Vector3 HeadAxis(Bound b)
+    {
+        if (!Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle)) return b.HeadAxis;
+        // Along the handle, pointing the way the head is from the middle of the hammer.
+        var along = handle.LengthAxis;
+        if (Vector3.Dot(head.transform.position - b.Body.worldCenterOfMass, along) < 0f) along = -along;
+        var local = b.Body.transform.InverseTransformDirection(along);
+        return local.sqrMagnitude > 0.0001f ? local.normalized : b.HeadAxis;
     }
 
     private static void Return(Bound b, Rigidbody body, Vector3 pos, FlightProfile f, float now, float dt)

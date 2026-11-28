@@ -55,6 +55,22 @@ internal static class Recipes
         return null;
     }
 
+    // The head and handle of a matched hammer, whichever is the top part.
+    public static bool Parts(Pickup pickup, HammerRecipe recipe, out CraftingPart head, out CraftingPart handle)
+    {
+        head = handle = null;
+        var top = pickup?.CraftingPart;
+        if (top == null || recipe == null) return false;
+        CraftingPart child = null;
+        foreach (var slot in top.Slots)
+            if (slot.ConnectedPart != null) child = slot.ConnectedPart;
+        if (child == null) return false;
+        bool topIsHead = top.Entity.Prefab.Hash == recipe.HeadPrefab;
+        head = topIsHead ? top : child;
+        handle = topIsHead ? child : top;
+        return true;
+    }
+
     // Prefabs that can be the top part of some recipe, for a quick check before Match.
     public static bool CouldBeTop(uint prefab)
     {
