@@ -6,18 +6,20 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Creatures a hammer can lock onto, kept as they spawn on the server. Gone ones are dropped as the list is scanned.
+// Things a hammer can lock onto, kept as they appear on the server: creatures, and the training dummies (no AI, but
+// worth practising on). Gone ones are dropped as the list is scanned.
 internal static class Targets
 {
     private sealed class Creature
     {
         public int Id;
-        public Agent Agent;
         public NetworkEntity Entity;
         public HealthObject Health;
         public Collider Collider;
     }
 
+    // combat_dummy, Fake Player combat_dummy, Leveling Dummy.
+    private static readonly HashSet<uint> Dummies = new() { 57126, 45454, 44224 };
     private static readonly List<Creature> Creatures = new();
     private static readonly HashSet<int> Known = new();
     private static int _mask = -1;
@@ -27,33 +29,38 @@ internal static class Targets
 
     private static int Mask => _mask != -1 ? _mask : _mask = LayerMask.GetMask("Default", "Terrain");
 
-    public static void Spawned(Agent agent) => Core.Guard("creature spawned", () => Add(agent));
+    public static void Spawned(Agent agent) => Core.Guard("creature spawned", () => Add(agent != null ? agent.HealthObject : null));
 
-    private static void Add(Agent agent)
+    // Postfix on HealthObject.Initialize: a dummy coming into the world.
+    public static void HealthReady(HealthObject health)
     {
-        if (agent == null || !Known.Add(agent.GetInstanceID())) return;
-        var health = agent.HealthObject;
-        if (health == null)
-        {
-            Known.Remove(agent.GetInstanceID());
-            return;
-        }
+        if (IsDummy(health)) Core.Guard("dummy", () => Add(health));
+    }
+
+    private static bool IsDummy(HealthObject health) =>
+        health?.Entity != null && ((health.Entity.PrefabRoot?.Prefab != null && Dummies.Contains(health.Entity.PrefabRoot.Prefab.Hash))
+            || (health.Entity.Prefab != null && Dummies.Contains(health.Entity.Prefab.Hash)));
+
+    private static void Add(HealthObject health)
+    {
+        if (health == null || health.Entity == null || !Known.Add(health.GetInstanceID())) return;
         Creatures.Add(new Creature
         {
-            Id = agent.GetInstanceID(),
-            Agent = agent,
+            Id = health.GetInstanceID(),
             Entity = health.Entity,
             Health = health,
-            Collider = health.GetComponentInChildren<Collider>() ?? agent.GetComponentInChildren<Collider>(),
+            Collider = health.GetComponentInChildren<Collider>() ?? health.Entity.GetComponentInChildren<Collider>(),
         });
     }
 
-    // Creatures spawned before the mod's patch: once, the first time a hammer looks.
+    // Things that appeared before the mod's patches: once, the first time a hammer looks.
     private static void ScanOnce()
     {
         if (_scanned) return;
         _scanned = true;
-        foreach (var agent in Object.FindObjectsOfType<Agent>()) Add(agent);
+        foreach (var agent in Object.FindObjectsOfType<Agent>()) Add(agent.HealthObject);
+        foreach (var health in Object.FindObjectsOfType<HealthObject>())
+            if (IsDummy(health)) Add(health);
     }
 
     // The best target ahead of a flying hammer, or null. Skips anything already targeted this throw.
@@ -66,7 +73,7 @@ internal static class Targets
         for (int i = Creatures.Count - 1; i >= 0; i--)
         {
             var c = Creatures[i];
-            if (c.Agent == null || c.Entity == null || c.Entity.IsBeingDestroyed)
+            if (c.Health == null || c.Entity == null || c.Entity.IsBeingDestroyed)
             {
                 Known.Remove(c.Id);
                 Creatures[i] = Creatures[Creatures.Count - 1];

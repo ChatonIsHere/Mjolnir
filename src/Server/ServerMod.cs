@@ -44,6 +44,8 @@ public class ServerMod : MelonMod
             typeof(Throws), prefix: nameof(Throws.Prefix), postfix: nameof(Throws.Postfix));
         Core.Patch(AccessTools.Method(typeof(Agent), nameof(Agent.InitializeAsServer)), "Creatures",
             typeof(ServerMod), postfix: nameof(AgentSpawned));
+        Core.Patch(AccessTools.Method(typeof(HealthObject), nameof(HealthObject.Initialize)), "Dummies",
+            typeof(ServerMod), postfix: nameof(HealthReady));
         Core.Patch(AccessTools.Method(typeof(CraftingPart), nameof(CraftingPart.Crafted)), "Reloads",
             typeof(ServerMod), postfix: nameof(PartCrafted));
         Alta.Console.CommandService.CommandCollection.Collect(Assembly.GetExecutingAssembly());
@@ -51,6 +53,8 @@ public class ServerMod : MelonMod
     }
 
     private static void AgentSpawned(Agent __instance) => Targets.Spawned(__instance);
+
+    private static void HealthReady(HealthObject __instance) => Targets.HealthReady(__instance);
 
     private static void PartCrafted(CraftingPart __instance, bool isLoad) =>
         Core.Guard("part crafted", () => Store.Crafted(__instance, isLoad));
