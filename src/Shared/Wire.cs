@@ -39,6 +39,20 @@ internal enum WireKind : uint
     Act = 12,
     // Server to client: a line for the admin tablet (what happened, or why not).
     Note = 13,
+    // Server to client: one of Mjolnir's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
+    // or stop it (not On).
+    Sound = 14,
+}
+
+// Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
+internal enum SoundId : uint
+{
+    // From the raise to the sky; the bolt and the binding come BindStrikeSeconds in.
+    Bind = 1,
+    // A called hammer; the catch comes CatchLeadSeconds in.
+    Catch = 2,
+    // Thor's raise; the first bolt comes ChargeStrikeSeconds in.
+    Charge = 3,
 }
 
 internal struct WireMessage
@@ -48,6 +62,7 @@ internal struct WireMessage
     public bool On;
     public string Text;
     public uint Level;
+    public uint Millis;
 }
 
 // Messages on each player's own Player entity, so they need nothing but the game. The game never uses this entity
@@ -90,10 +105,17 @@ internal static class Wire
     }
 
     // Server: to that player's game.
-    public static void Send(Player to, WireKind kind, uint entity, bool on, string text = null, uint level = 0)
+    public static void Send(Player to, WireKind kind, uint entity, bool on, string text = null, uint level = 0, uint millis = 0)
     {
         if (to == null || !Syncs.TryGetValue(to, out var sync)) return;
-        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text, Level = level }));
+        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text, Level = level, Millis = millis }));
+    }
+
+    // Server: start (from millis in) or stop one of Mjolnir's sounds on a hammer, for everyone.
+    public static void Sound(SoundId id, uint entity, bool on, float fromSeconds = 0f)
+    {
+        uint millis = (uint)Math.Min(4095, Math.Max(0, (int)(fromSeconds * 1000f)));
+        foreach (var pair in Syncs) Send(pair.Key, WireKind.Sound, entity, on, level: (uint)id, millis: millis);
     }
 
     // Client: to the server, about our own player.
@@ -118,7 +140,8 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind == WireKind.Overcharged) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind == WireKind.Sound) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)

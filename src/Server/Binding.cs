@@ -21,6 +21,9 @@ internal static class Binding
         public float ChargedAt;
         // Raised under a roof: said once a try.
         public bool ToldNoSky;
+        // Raised in time: the bind sound is playing, and the hammer (this entity) is bound at BindAt.
+        public float BindAt;
+        public uint BindEntity;
     }
 
     private static readonly Dictionary<int, State> States = new();
@@ -56,6 +59,8 @@ internal static class Binding
             }
             Check(player, id, pc, pc.RightController, now);
             Check(player, id, pc, pc.LeftController, now);
+            // Let go before the bolt: no binding, and the sound stops.
+            if (States.TryGetValue(id, out var st) && st.BindAt > 0f && now > st.BindAt + 0.5f) CancelBind(player, st);
         }
     }
 
@@ -78,8 +83,14 @@ internal static class Binding
         }
         if (s.Hammer != hammer)
         {
+            if (s.BindAt > 0f) CancelBind(player, s);
             s.Hammer = hammer;
             s.ChargedAt = 0f;
+        }
+        if (s.BindAt > 0f)
+        {
+            if (now >= s.BindAt) Bind(player, id, s, hammer, input);
+            return;
         }
         if (input == null || !input.IsActive)
         {
@@ -102,8 +113,25 @@ internal static class Binding
             return;
         }
 
-        // Raised to the sky in time: bound. The Heartcall charge is spent on it.
-        input.Reset(isCallingEvent: true);
+        // Raised to the sky in time: the bind sound starts, and the bolt and the binding come with its thunder.
+        s.BindAt = now + Config.BindStrikeSeconds;
+        s.BindEntity = hammer.Entity.Identifier;
+        Wire.Sound(SoundId.Bind, s.BindEntity, true);
+        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} raised a hammer to the sky; the bolt comes in {Config.BindStrikeSeconds:F2} s.");
+    }
+
+    private static void CancelBind(Player player, State s)
+    {
+        Wire.Sound(SoundId.Bind, s.BindEntity, false);
+        s.BindAt = 0f;
+        s.ChargedAt = 0f;
+        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} let go before the bolt: no binding.");
+    }
+
+    // The bolt: bound. The Heartcall charge is spent on it.
+    private static void Bind(Player player, int id, State s, Pickup hammer, ISkillInputMethod input)
+    {
+        input?.Reset(isCallingEvent: true);
         States.Remove(id);
         var b = Hammers.Bind(id, player.UserInfo.Username, hammer, Recipes.Match(hammer), trial: false);
         Hits.Celebrate(player);
@@ -159,6 +187,9 @@ internal static class Binding
 
         if (hand.transform.position.y < pc.Head.position.y + Config.BindAboveHead)
         {
+            // Lowered before the first bolt: nothing comes, and the sound stops.
+            if (b.StrikeAt > 0f) Wire.Sound(SoundId.Charge, b.Entity.Identifier, false);
+            b.StrikeAt = 0f;
             b.Charging = false;
             return;
         }
@@ -166,10 +197,23 @@ internal static class Binding
         bool sky = Sky.Open(b.Pickup.transform.position);
         if (!b.Charging)
         {
-            if (now > b.RaiseUntil || !(Skill.Level(player) >= 2 || Odin.IsOn(player))) return;
-            if (!sky) return;
+            if (b.StrikeAt == 0f)
+            {
+                // Raised in time: the charge sound starts, and the first bolt comes with it.
+                if (now > b.RaiseUntil || !(Skill.Level(player) >= 2 || Odin.IsOn(player)) || !sky) return;
+                b.RaiseUntil = 0f;
+                b.StrikeAt = now + Config.ChargeStrikeSeconds;
+                Wire.Sound(SoundId.Charge, b.Entity.Identifier, true);
+                return;
+            }
+            if (now < b.StrikeAt) return;
+            b.StrikeAt = 0f;
+            if (!sky)
+            {
+                Wire.Sound(SoundId.Charge, b.Entity.Identifier, false);
+                return;
+            }
             b.Charging = true;
-            b.RaiseUntil = 0f;
             b.Overcharge = Mathf.Max(b.Overcharge, Config.OverchargeStart);
             Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
             if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} called lightning down onto {b.OwnerName}'s hammer.");

@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -33,6 +33,9 @@ internal static class Config
     public static float SkyRouteMeters => _skyRoute.Value;
     public static float RecallJumpMeters => _recallJump.Value;
     public static float LeashSeconds => _leash.Value;
+    public static float BindStrikeSeconds => _bindStrike.Value;
+    public static float ChargeStrikeSeconds => _chargeStrike.Value;
+    public static float CatchLeadSeconds => _catchLead.Value;
     public static float OdinConeDegrees => _odinCone.Value;
     public static string[] AdminRoles => (_adminRoles.Value ?? "").Split(new[] { ',', ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
     public static float FlickMeters => _flickMeters.Value;
@@ -92,6 +95,9 @@ internal static class Config
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
         _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
         _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Mjolnir's admin tablet app and Odin mode.");
+        _bindStrike = Entry("BindStrikeSeconds", 0.95f, "Binding: how far into the bind sound the bolt (and the binding) comes.");
+        _chargeStrike = Entry("ChargeStrikeSeconds", 0.6f, "Thor: how far into the charge sound the first bolt comes.");
+        _catchLead = Entry("CatchLeadSeconds", 1.7f, "A call: how far into the catch sound the catch is; it starts that long before the hammer's due.");
         _leash = Entry("LeashSeconds", 120f, "How long (s) after it lands the chunk a hammer is in stays loaded, so it can still fly back when called.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");

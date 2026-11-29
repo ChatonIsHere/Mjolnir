@@ -8,6 +8,9 @@
 
   <ItemGroup>
     <Compile Include="src\Client\**\*.cs" />
+    <!-- Mjolnir's own sounds: raw 16-bit mono PCM at 44.1 kHz, made from assets/sounds/source with ffmpeg
+         (ffmpeg -i bind.mp3 -ac 1 -ar 44100 -f s16le bind.pcm). -->
+    <EmbeddedResource Include="assets\sounds\*.pcm" LogicalName="Mjolnir.Sounds.%(Filename).pcm" />
     <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll from its releases in lib/ as TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />

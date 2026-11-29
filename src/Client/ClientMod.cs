@@ -30,6 +30,7 @@ public class ClientMod : MelonMod
             return;
         }
         Skill.Register();
+        Mixer.Init();
         _tablet = RegisteredMelons.Any(m => m.Info.Name == "TabletUILib");
         Wire.Start();
         Wire.Received += Received;
@@ -95,11 +96,12 @@ public class ClientMod : MelonMod
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
             case WireKind.Bound:
-                if (Lightning.HeadOf(m.Entity) is { } bound)
-                {
-                    Lightning.Strike(bound.position);
-                    Sounds.At(SoundEffect.ShockwaveHit, bound.position, bound.gameObject);
-                }
+                // The bind and Thor sounds started before this and carry the thunder.
+                if (Lightning.HeadOf(m.Entity) is { } bound) Lightning.Strike(bound.position);
+                break;
+            case WireKind.Sound:
+                if (m.On) Mixer.Play((SoundId)m.Level, m.Entity, m.Millis / 1000f);
+                else Mixer.Stop((SoundId)m.Level, m.Entity);
                 break;
             case WireKind.Shock:
                 if (Lightning.HeadOf(m.Entity) is { } hit)
@@ -116,8 +118,9 @@ public class ClientMod : MelonMod
                     Overcharged.Remove(m.Entity);
                     NextBolt.Remove(m.Entity);
                 }
-                if (charged != Overcharged.ContainsKey(m.Entity) && Lightning.HeadOf(m.Entity) is { } held)
-                    Sounds.At(charged ? SoundEffect.HoldUpChargeOff : SoundEffect.HoldUpChargeOn, held.position, held.gameObject);
+                // Charging has its own sound; the charge running out uses the game's.
+                if (charged && !Overcharged.ContainsKey(m.Entity) && Lightning.HeadOf(m.Entity) is { } held)
+                    Sounds.At(SoundEffect.HoldUpChargeOff, held.position, held.gameObject);
                 Sparks(m.Entity);
                 break;
             case WireKind.Admin:
@@ -153,6 +156,12 @@ public class ClientMod : MelonMod
         Hands.Tick();
         Bolts();
         Lightning.Tick();
+        Mixer.Tick();
+    }
+
+    public override void OnApplicationQuit()
+    {
+        if (!IsServer) Mixer.Shutdown();
     }
 
     // Apart, so AdminTablet (and TabletUILib) only load when TabletUILib is installed.
@@ -177,6 +186,7 @@ public class ClientMod : MelonMod
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
         _admin = false;
+        Mixer.Clear();
         if (_tablet) TabletClear();
         FlightView.Clear();
         PullView.Clear();

@@ -90,6 +90,11 @@ internal sealed class Bound
     public float OverchargedUntil;
     public int SentLevel;
     public float ChargeTick;
+    // Thor's raise: the charge sound is playing, and the first bolt comes at this time (0: not waiting).
+    public float StrikeAt;
+    // A call: the catch sound has started (timed to end on the catch), and whether it's being caught now.
+    public bool CatchSounded;
+    public bool Catching;
     // The next impact of a throw lets the charge out as a lightning blast, bigger the more it built.
     public bool Overcharged => Overcharge > 0f;
     public float ChargedMultiplier = 1f;

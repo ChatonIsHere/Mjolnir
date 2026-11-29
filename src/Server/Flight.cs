@@ -14,6 +14,8 @@ internal static class Flight
     private const float MaxSpin = 25f;
     // Called back, it turns handle first this close to the hand, so the handle meets the grip.
     private const float HandleFirstMeters = 5f;
+    // About how late a sound starts for the players after the server sends it (network and audio buffers).
+    private const float SoundLatency = 0.08f;
     // Where a jumping hammer reappears: degrees off the way the caller looks (just outside a headset's view first), and
     // fractions of TeleportRadius, furthest first.
     private static readonly float[] TeleportYaws = { 65f, 80f, 55f, 100f, 125f, 150f, 180f };
@@ -90,6 +92,8 @@ internal static class Flight
         b.RecallStarted = Time.time;
         b.Teleported = false;
         b.Jumps = 0;
+        b.CatchSounded = false;
+        b.Catching = false;
         b.TeleportNow = Vector3.Distance(Hand(hand), b.Body.position) > Config.RecallJumpMeters;
         b.StuckFrom = b.Body.position;
         b.StuckSince = Time.time;
@@ -192,6 +196,10 @@ internal static class Flight
         if (b.Body != null) b.Body.useGravity = true;
         if (b.Entity != null) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, false);
         if (b.Pulled != null && b.Entity != null) Wire.Send(b.Pulled, WireKind.Pull, b.Entity.Identifier, false);
+        // A call that ends without a catch: its sound stops.
+        if (b.CatchSounded && !b.Catching && b.Entity != null) Wire.Sound(SoundId.Catch, b.Entity.Identifier, false);
+        b.CatchSounded = false;
+        b.Catching = false;
         b.Pulled = null;
         b.Lock = null;
         b.Caller = null;
@@ -411,6 +419,19 @@ internal static class Flight
         }
         // Faster over a long way, and no faster than it can still stop at the hand.
         float top = distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
+        // The catch sound, started so its catch lands on the real one (from partway in if it's nearly there).
+        if (!b.CatchSounded && !b.TeleportNow)
+        {
+            // From the nearest part of the hammer, as the catch is; and the sound reaches the players a little late.
+            float gap = (body.ClosestPointOnBounds(hand) - hand).magnitude;
+            float eta = TimeToHand(b, f, gap, Vector3.Dot(body.velocity, toHand / Mathf.Max(0.01f, distance)), now) - SoundLatency;
+            if (eta <= Config.CatchLeadSeconds)
+            {
+                b.CatchSounded = true;
+                Wire.Sound(SoundId.Catch, b.Entity.Identifier, true, Mathf.Max(0f, Config.CatchLeadSeconds - eta));
+                if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer is {eta:F2} s from the hand ({distance:F1} m): catch sound from {Config.CatchLeadSeconds - eta:F2} s in.");
+            }
+        }
         float speed = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
         SteerAround(b, hand, pc.Entity.PrefabRoot, speed, f.SteerAcceleration * 1.5f, dt);
     }
@@ -432,6 +453,27 @@ internal static class Flight
                 .Append(root != null ? root.SafeName : "no entity").Append(") ");
         }
         return s.Length > 0 ? s.ToString().Trim() : "nothing";
+    }
+
+    // How long until the catch, flying straight in by Return's own rules: from its speed toward the hand now, winding
+    // up over the recall's first moment, faster beyond 30 m, slowing to stop at the hand, its speed changing no faster
+    // than it can steer. Stops counting past the lead it's asked about.
+    private static float TimeToHand(Bound b, FlightProfile f, float distance, float speed, float now)
+    {
+        const float Dt = 0.02f;
+        float left = distance - Config.CatchRadius, t = 0f, accel = f.SteerAcceleration * 1.5f;
+        while (left > 0f && t < Config.CatchLeadSeconds + 0.5f)
+        {
+            float since = now + t - b.RecallStarted;
+            float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01(since / Config.RecallRampSeconds);
+            ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
+            float top = left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
+            float want = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * left) + 1f);
+            speed = Mathf.MoveTowards(speed, want, accel * Dt);
+            left -= Mathf.Max(0.1f, speed) * Dt;
+            t += Dt;
+        }
+        return t;
     }
 
     private static void Lock(Bound b, Target t, Mode mode)
@@ -507,6 +549,7 @@ internal static class Flight
     private static void Catch(Bound b)
     {
         var hand = b.CallerHand;
+        b.Catching = true;
         var name = b.Caller?.UserInfo?.Username ?? b.OwnerName;
         Odin.Used(b.Caller, b);
         Stop(b);
