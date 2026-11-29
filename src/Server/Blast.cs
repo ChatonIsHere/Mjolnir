@@ -20,7 +20,8 @@ internal static class Blast
         Binding.EndOvercharge(b);
         if (b.Tool == null) return;
         Wire.SendToAll(WireKind.Explode, b.Entity.Identifier, true);
-        float radius = Mathf.Max(0.5f, Config.BlastRadius * Mathf.Lerp(0.6f, 1f, charge));
+        float radius = Mathf.Max(0.5f, Config.BlastRadius * Mathf.Lerp(0.6f, 1f, charge)
+            * (b.Recipe.Handle.Kind == HandleKind.Metal ? 1.1f : 1f) * (b.Recipe.Head.Kind == HeadKind.Maul ? 1.25f : 1f));
         float damage = b.Tool.Damage * HeadDamage(b) * Config.BlastDamage * Mathf.Lerp(0.4f, 1f, charge);
         int n = Physics.OverlapSphereNonAlloc(at, radius, Found, ~0, QueryTriggerInteraction.Ignore);
         int struck = 0;

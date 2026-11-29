@@ -215,6 +215,20 @@ public static class Commands
         return s.ToString();
     }
 
+    [ServerOnly]
+    [Command("materials", "List the game's physical materials (metals and the rest): damage, durability, density, conductivity.")]
+    private static string Materials(string filter)
+    {
+        var s = new StringBuilder();
+        foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
+        {
+            if (m == null || (filter != "*" && m.name.IndexOf(filter, System.StringComparison.OrdinalIgnoreCase) < 0)) continue;
+            s.Append($"{m.name}: damage x{m.DamageMultiplier:F2}, durability x{m.DurabilityMultiplier:F2}, density {m.Density:F2}, "
+                + $"conducts {m.InternalThermalConductivity:F2}, melts {m.MeltingPoint:F0}, forge x{m.ForgeMultiplier:F2}\n");
+        }
+        return s.Length > 0 ? s.ToString() : "None.";
+    }
+
     // Weight, longest collider extent, the tool's own damage, and each impactor's health damage by channel.
     private static string Stats(NetworkPrefab p)
     {

@@ -241,14 +241,14 @@ internal static class Flight
         switch (b.Mode)
         {
             case Mode.Thrown:
-                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), 150f, dt);
+                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale * b.Speed), 150f, dt);
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
                     var v = body.velocity;
                     if (v.sqrMagnitude > 0.01f && Targets.Find(b, pos, v.normalized, f) is { } t) Lock(b, t, Mode.Homing);
                 }
-                if (b.Mode == Mode.Thrown && now - b.ThrownAt >= f.FreeFlightSeconds) Stop(b);
+                if (b.Mode == Mode.Thrown && now - b.ThrownAt >= f.FreeFlightSeconds && !Boomerang(b)) Stop(b);
                 break;
 
             case Mode.Homing:
@@ -302,10 +302,12 @@ internal static class Flight
             return;
         }
         if (v.sqrMagnitude < 1f) return;
-        if (b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b))
+        // A WarHammer spins end over end on purpose; a rough branch handle tumbles on the way out.
+        bool tumble = b.Recipe.Handle.Kind == HandleKind.Rough && b.Mode is Mode.Thrown or Mode.Homing;
+        if ((b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b)) || tumble)
         {
             var axis = Vector3.Cross(v, Vector3.up);
-            body.angularVelocity = (axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right) * SpinRate;
+            body.angularVelocity = (axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right) * (tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
             return;
         }
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
@@ -445,7 +447,7 @@ internal static class Flight
             }
         }
         // Faster over a long way, and no faster than it can still stop at the hand.
-        float top = distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
+        float top = (distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * b.Speed;
         // The catch sound, started so its catch lands on the real one (from partway in if it's nearly there).
         if (!b.CatchSounded && !b.TeleportNow)
         {
@@ -494,7 +496,7 @@ internal static class Flight
             float since = now + t - b.RecallStarted;
             float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01(since / Config.RecallRampSeconds);
             ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
-            float top = left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
+            float top = (left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * b.Speed;
             float want = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * left) + 1f);
             speed = Mathf.MoveTowards(speed, want, accel * Dt);
             left -= Mathf.Max(0.1f, speed) * Dt;
@@ -547,8 +549,11 @@ internal static class Flight
             case HeadKind.Smith when Rebound(b):
                 return;
         }
-        Stop(b);
+        if (!Boomerang(b)) Stop(b);
     }
+
+    // A Tonfa handle comes back to the thrower on its own when its flight out is over.
+    private static bool Boomerang(Bound b) => b.Recipe.Handle.Boomerang && Rebound(b);
 
     // Off to the nearest other target within 8 m, any direction.
     private static bool Ricochet(Bound b)
@@ -616,6 +621,8 @@ internal static class Flight
             var at = collision.contactCount > 0 ? collision.GetContact(0).point : b.Body.position;
             Blast.Explode(b, at, null);
         }
+        // A Tonfa that hits a wall comes back.
+        if (Boomerang(b)) return;
         if (Config.Debug)
         {
             var c = collision.collider;

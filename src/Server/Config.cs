@@ -138,22 +138,30 @@ internal static class Config
             // Lighter heads fly and turn faster, heavier ones slower, against the standard 5-ingot Hammer Head.
             float ratio = 5f / System.Math.Max(1, recipe.Head.Ingots);
             float speed = (float)System.Math.Pow(ratio, 0.35), turn = (float)System.Math.Pow(ratio, 0.5);
+            // The handle: a long one carries more of the distance bonus but turns slower, a short one is snappier.
+            var handle = recipe.Handle;
+            float reach = handle.Length switch { HandleLength.Long => 1.1f, HandleLength.Short => 0.9f, _ => 1f };
+            float nimble = handle.Length switch { HandleLength.Long => 0.9f, HandleLength.Short => 1.15f, _ => 1f };
+            turn *= nimble;
             f.SpeedScale = speed;
             f.FreeFlightSeconds = _freeFlight.Value;
-            f.HomingRangeMeters = _homingRange.Value;
-            f.HomingConeDegrees = _homingCone.Value;
+            // Hebios wood reaches further; a rough branch tumbles, a little less true.
+            float range = handle.Kind == HandleKind.Hebios ? 5f : 0f;
+            float cone = handle.Kind == HandleKind.Rough ? -2f : 0f;
+            f.HomingRangeMeters = _homingRange.Value + range;
+            f.HomingConeDegrees = System.Math.Max(1f, _homingCone.Value + cone);
             f.HomingVerticalDegrees = _homingVertical.Value;
             f.SteerAcceleration = _steer.Value * turn;
             f.MinFlightSpeed = _minSpeed.Value * speed;
-            f.ReturnSpeed = _returnSpeed.Value * speed;
+            f.ReturnSpeed = _returnSpeed.Value * speed * (handle.Length == HandleLength.Short ? 1.15f : 1f);
             f.DamageStartMeters = _damageStart.Value;
             f.DamageFullMeters = _damageFull.Value;
-            f.DamageMaxMultiplier = 1f + (_damageMax.Value - 1f) * recipe.Head.BonusShare;
+            f.DamageMaxMultiplier = 1f + (_damageMax.Value - 1f) * recipe.Head.BonusShare * reach;
             f.EffectivenessFloor = _effFloor.Value;
-            f.EmpoweredConeDegrees = _l2Cone.Value;
+            f.EmpoweredConeDegrees = System.Math.Max(1f, _l2Cone.Value + cone);
             f.EmpoweredVerticalDegrees = _l2Vertical.Value;
-            f.EmpoweredRangeMeters = _l2Range.Value;
-            f.EmpoweredDamageMaxMultiplier = 1f + (_l2Damage.Value - 1f) * recipe.Head.BonusShare;
+            f.EmpoweredRangeMeters = _l2Range.Value + range;
+            f.EmpoweredDamageMaxMultiplier = 1f + (_l2Damage.Value - 1f) * recipe.Head.BonusShare * reach;
         }
     }
 }

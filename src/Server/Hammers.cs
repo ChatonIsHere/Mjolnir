@@ -77,6 +77,10 @@ internal sealed class Bound
     // Creatures hit this throw (ricochets and pierces get weaker with each), its velocity before the physics step
     // (a pierce carries on with it), and the collider pairs a pass-through switched off until the flight ends.
     public int Hits;
+    // From the head's metal (Metals.cs): how fast Thor's charge builds, and how fast it flies and comes back.
+    public float ChargeRate = 1f;
+    public float Speed = 1f;
+    public string Metal = "";
     public Vector3 LastVelocity;
     public float NextSweep;
     public readonly List<(Collider, Collider)> Ignored = new();
@@ -183,6 +187,7 @@ internal static class Hammers
             Recipe = recipe,
             Trial = trial,
         };
+        Metals.Apply(b);
         ByEntity[b.Entity.Identifier] = b;
         if (!trial) ByOwner[owner] = b;
         b.Entity.DestroyedByScene += Destroyed;

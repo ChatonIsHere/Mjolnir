@@ -55,6 +55,21 @@ internal sealed class HeadType
     public float BonusShare;
 }
 
+internal enum HandleLength { Short, Medium, Long }
+
+// What the handle is made of: rough wood tumbles, metal conducts Thor's lightning, Hebios wood reaches further.
+internal enum HandleKind { Rough, Wood, Metal, Hebios }
+
+internal sealed class HandleType
+{
+    public uint Prefab;
+    public string Name;
+    public HandleLength Length;
+    public HandleKind Kind;
+    // The Tonfa: comes back to the thrower on its own after a hit, a wall, or the end of its flight.
+    public bool Boomerang;
+}
+
 // A head and handle that can be bound.
 internal sealed class HammerRecipe
 {
@@ -62,6 +77,7 @@ internal sealed class HammerRecipe
     public uint HandlePrefab;
     public uint HeadPrefab;
     public HeadType Head;
+    public HandleType Handle;
     public FlightProfile Flight = new();
 }
 
@@ -76,11 +92,18 @@ internal static class Recipes
         new HeadType { Prefab = 9630, Name = "WarHammer", Kind = HeadKind.Maul, Ingots = 13, BonusShare = 0.48f },
     };
 
-    private static readonly (uint Prefab, string Name)[] Handles =
+    public static readonly HandleType[] Handles =
     {
-        (44204, "Rod Medium"), (59588, "Rod Slim 40cm"), (44066, "Rod Long"), (57838, "Handle Tonfa"),
-        (19180, "Handle Medium Straight"), (20300, "Handle Long Straight"), (61856, "Handle Medium Cool"),
-        (25290, "Handle Large Cool"), (61098, "Handle Large Branch"), (24220, "Hebios Handle Naginata"),
+        new HandleType { Prefab = 44204, Name = "Rod Medium", Length = HandleLength.Medium, Kind = HandleKind.Metal },
+        new HandleType { Prefab = 59588, Name = "Rod Slim 40cm", Length = HandleLength.Short, Kind = HandleKind.Metal },
+        new HandleType { Prefab = 44066, Name = "Rod Long", Length = HandleLength.Long, Kind = HandleKind.Metal },
+        new HandleType { Prefab = 57838, Name = "Handle Tonfa", Length = HandleLength.Short, Kind = HandleKind.Metal, Boomerang = true },
+        new HandleType { Prefab = 19180, Name = "Handle Medium Straight", Length = HandleLength.Medium, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 20300, Name = "Handle Long Straight", Length = HandleLength.Long, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 61856, Name = "Handle Medium Cool", Length = HandleLength.Medium, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 25290, Name = "Handle Large Cool", Length = HandleLength.Long, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 61098, Name = "Handle Large Branch", Length = HandleLength.Long, Kind = HandleKind.Rough },
+        new HandleType { Prefab = 24220, Name = "Hebios Handle Naginata", Length = HandleLength.Long, Kind = HandleKind.Hebios },
     };
 
     // Every head on every handle. The first is Hammer Head on Rod Medium (the practice stand-in, and the old name,
@@ -91,8 +114,11 @@ internal static class Recipes
     {
         var all = new List<HammerRecipe>();
         foreach (var head in Heads)
-            foreach (var (prefab, name) in Handles)
-                all.Add(new HammerRecipe { Name = $"{head.Name} on {name}", HandlePrefab = prefab, HeadPrefab = head.Prefab, Head = head });
+            foreach (var handle in Handles)
+                all.Add(new HammerRecipe
+                {
+                    Name = $"{head.Name} on {handle.Name}", HandlePrefab = handle.Prefab, HeadPrefab = head.Prefab, Head = head, Handle = handle,
+                });
         return all;
     }
 
