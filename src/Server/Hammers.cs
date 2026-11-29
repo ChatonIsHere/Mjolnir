@@ -118,6 +118,9 @@ internal sealed class Bound
     public ImpactTool.OnCollidedHit Collided;
 
     public bool Flying => Mode != Mode.Idle;
+
+    // Never hurts its owner, nor whoever threw or called it.
+    public bool Spares(int player) => player == Owner || (Thrower?.UserInfo != null && Thrower.UserInfo.Identifier == player);
 }
 
 // The live bindings: at most one hammer per owner, found by entity or by owner.
@@ -181,6 +184,7 @@ internal static class Hammers
         Weight.Release(b);
         Binding.Disempower(b);
         Leash.Release(b);
+        Odin.Forget(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
         if (ByOwner.TryGetValue(b.Owner, out var current) && current == b) ByOwner.Remove(b.Owner);
         if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;

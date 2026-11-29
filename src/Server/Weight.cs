@@ -7,7 +7,7 @@ internal static class Weight
     public static void Tick(Bound b)
     {
         var pickup = b.Pickup;
-        bool pin = pickup.IsInteractedWith && !HeldBy(b, b.Owner) && b.Mode != Mode.Returning;
+        bool pin = pickup.IsInteractedWith && !HeldBy(b, b.Owner) && Odin.AdminHolding(b) == null && b.Mode != Mode.Returning;
         if (pin && !b.Pinned)
         {
             b.Pinned = true;
@@ -31,7 +31,7 @@ internal static class Weight
         var dock = b.Pickup.Dock;
         if (dock == null) return;
         var body = dock.GetComponentInParent<PlayerController>();
-        if (body?.NetworkPlayer?.UserInfo == null || body.NetworkPlayer.UserInfo.Identifier == b.Owner) return;
+        if (body?.NetworkPlayer?.UserInfo == null || Odin.Wields(b, body.NetworkPlayer)) return;
         if (Config.Debug) Core.Log.Msg($"{body.NetworkPlayer.UserInfo.Username} docked {b.OwnerName}'s hammer; undocking it.");
         b.Pickup.Undock(null, isScalingBack: true, 1);
     }

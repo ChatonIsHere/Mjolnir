@@ -33,7 +33,7 @@ internal static class Blast
             if (detector == null || !detector.HasHealth) continue;
             var health = detector.HealthTarget;
             if (health == null || !health.enabled || health.Health <= 0f) continue;
-            if (health is PlayerHealth ph && ph.Player?.NetworkPlayer?.UserInfo?.Identifier == b.Owner) continue;
+            if (health is PlayerHealth ph && ph.Player?.NetworkPlayer?.UserInfo is { } victim && b.Spares(victim.Identifier)) continue;
             if (!Done.Add(health)) continue;
             float t = Mathf.Clamp01(Vector3.Distance(c.bounds.ClosestPoint(at), at) / radius);
             float effectiveness = Mathf.Lerp(1f, Mathf.Clamp01(Config.BlastEdge), t);

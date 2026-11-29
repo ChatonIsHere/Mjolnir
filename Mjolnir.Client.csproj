@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <Compile Include="src\Client\**\*.cs" />
+    <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll from its releases in lib/ as TabletUILib.dll. -->
+    <Reference Include="TabletUILib" HintPath="lib\TabletUILib.dll" Private="false" />
   </ItemGroup>
 
 </Project>

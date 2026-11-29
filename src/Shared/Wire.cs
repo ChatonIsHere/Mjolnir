@@ -8,6 +8,7 @@ namespace Mjolnir;
 
 internal enum WireKind : uint
 {
+    // Server to client.
     // The hammer is flying under the server's control: no gravity, follow the server at once.
     Flight = 1,
     // You are holding a hammer being called back: follow it.
@@ -20,10 +21,24 @@ internal enum WireKind : uint
     Overcharged = 5,
     // An overcharged hammer's impact: lightning from the sky and a blast.
     Explode = 6,
-    // Client to server, the one kind that way: which of your hands are holding something (Entity: 1 left, 2 right).
-    // The bank, the shrines and other world things are held only on the client, so the server can't see them; this
-    // only switches off that player's own gestures, so a client can't gain anything by lying.
+
+    // Client to server: which of your hands are holding something (Entity: 1 left, 2 right). The bank, the shrines
+    // and other world things are held only on the client, so the server can't see them; this only switches off that
+    // player's own gestures, so a client can't gain anything by lying.
     HandsBusy = 7,
+
+    // Server to client: you are an admin here (On), or not any more. The admin tablet app shows only then.
+    Admin = 8,
+    // Both ways: client asks for Odin mode on or off (On); the server says what it is now.
+    Odin = 9,
+    // Client asks for the list of bound hammers; the server answers with List (Entity: how many rows) then the Rows.
+    List = 10,
+    // Server to client: one bound hammer, as tab-separated fields (the row format in Odin.cs).
+    Row = 11,
+    // Client to server: do this (Text) to the hammer bound to this owner (Entity). Admins only.
+    Act = 12,
+    // Server to client: a line for the admin tablet (what happened, or why not).
+    Note = 13,
 }
 
 internal struct WireMessage
@@ -31,23 +46,29 @@ internal struct WireMessage
     public uint Kind;
     public uint Entity;
     public bool On;
+    public string Text;
 }
 
-// Server-to-client messages, sent on each player's own Player entity so they need nothing but the game. The game
-// never uses this entity message type; a client without the mod logs "Unsupported message type" and carries on.
-// Clients send only HandsBusy, about themselves: the server refuses anything else.
+// Messages on each player's own Player entity, so they need nothing but the game. The game never uses this entity
+// message type; a client without the mod logs "Unsupported message type" and carries on. The server takes only the
+// client kinds, and only from the player whose entity it is; everything they ask for is checked there.
 internal static class Wire
 {
     public const EntityMessageType Type = (EntityMessageType)104;
 
     private static readonly Dictionary<Player, MethodSyncStruct<WireMessage>> Syncs = new();
 
-    // Client: a message for this game.
+    // Client: a message from the server.
     public static event Action<WireMessage> Received;
-    // Server: a player's client says which of their hands are busy.
-    public static event Action<Player, uint> HandsBusy;
+    // Server: a message from a player's own client.
+    public static event Action<Player, WireMessage> FromClient;
 
     public static int Count => Syncs.Count;
+
+    private static bool IsFromClient(WireKind kind) =>
+        kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act;
+
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note;
 
     public static void Start()
     {
@@ -67,17 +88,18 @@ internal static class Wire
         if (player != null) Syncs.Remove(player);
     }
 
-    public static void Send(Player to, WireKind kind, uint entity, bool on)
+    // Server: to that player's game.
+    public static void Send(Player to, WireKind kind, uint entity, bool on, string text = null)
     {
         if (to == null || !Syncs.TryGetValue(to, out var sync)) return;
-        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on }));
+        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
     }
 
-    // Client: tell the server about our own player.
-    public static void SendToServer(Player me, WireKind kind, uint entity, bool on)
+    // Client: to the server, about our own player.
+    public static void SendToServer(Player me, WireKind kind, uint entity, bool on, string text = null)
     {
         if (me == null || !Syncs.TryGetValue(me, out var sync)) return;
-        Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on }));
+        Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
     }
 
     public static void SendToAll(WireKind kind, uint entity, bool on)
@@ -90,18 +112,25 @@ internal static class Wire
         stream.SerializeBits(ref message.Kind, 4);
         stream.SerializeUnsignedInt(ref message.Entity);
         stream.SerializeBool(ref message.On);
+        if (HasText((WireKind)message.Kind))
+        {
+            message.Text ??= "";
+            stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
+        }
         if (!stream.IsReading) return;
+        var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)
         {
-            if ((WireKind)message.Kind != WireKind.HandsBusy || !ReferenceEquals(sender, owner))
+            if (!IsFromClient(kind) || !ReferenceEquals(sender, owner))
             {
                 StreamAuthorityHelper.LogUnauthorizedMessage(sender);
                 return;
             }
-            var busy = HandsBusy;
-            if (busy != null) Core.Guard("hands busy", () => busy(owner, message.Entity & 3u));
+            var from = FromClient;
+            if (from != null) Core.Guard("wire from client", () => from(owner, message));
             return;
         }
+        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act) return;
         var received = Received;
         if (received != null) Core.Guard("wire receive", () => received(message));
     }

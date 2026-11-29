@@ -99,7 +99,7 @@ internal static class Targets
         {
             foreach (var p in Player.AllPlayers)
             {
-                if (p is not Player player || player.UserInfo == null || player.UserInfo.Identifier == b.Owner) continue;
+                if (p is not Player player || player.UserInfo == null || b.Spares(player.UserInfo.Identifier)) continue;
                 var pc = player.PlayerController;
                 if (pc == null || !pc.IsAlive || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
                 var aim = pc.Head.position - Vector3.up * 0.4f;

@@ -65,7 +65,7 @@ internal static class Binding
         if (Hammers.Of(hammer) is { Trial: false } bound)
         {
             // Someone else's hammer can't be bound out from under them.
-            if (bound.Owner == id) Charge(bound, player, heartcall, input, now);
+            if (Odin.Wields(bound, player)) Charge(bound, player, heartcall, input, now);
             return;
         }
         if (!States.TryGetValue(id, out var s))

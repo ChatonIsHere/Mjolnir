@@ -49,13 +49,20 @@ internal static class Flight
             + (charged != null ? $", with {charged.name} charged (x{chargedMultiplier:F2})." : "."));
     }
 
-    // Called back to a hand. Keeps any target list from the throw it's still on.
-    public static void Recall(Bound b, Player caller, Controller hand)
+    // Called back to a hand. Keeps any target list from the throw it's still on. False if it won't come: the caller
+    // holds it already, or an admin in Odin mode does (then it sparks).
+    public static bool Recall(Bound b, Player caller, Controller hand)
     {
         var pickup = b.Pickup;
         if (pickup.IsInteractedWith)
         {
-            if (Weight.HeldBy(b, b.Owner)) return;
+            if (Weight.HeldBy(b, caller.UserInfo.Identifier)) return false;
+            if (Odin.AdminHolding(b) is { } admin)
+            {
+                Odin.Spark(b);
+                if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called {b.OwnerName}'s hammer from {admin.UserInfo.Username}'s hand: it sparks.");
+                return false;
+            }
             var holder = Weight.Holder(b);
             if (Config.FromHolder == RecallFromHolder.Rip || holder == null)
             {
@@ -86,7 +93,8 @@ internal static class Flight
         b.StuckSince = Time.time;
         PlanSkyRoute(b, caller);
         Begin(b, Mode.Returning);
-        if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called their hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
+        if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called {(caller.UserInfo.Identifier == b.Owner ? "their" : b.OwnerName + "'s")} hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
+        return true;
     }
 
     // From more than SkyRouteMeters away, with open sky over both the hammer and the caller: up first, then down.
@@ -473,7 +481,8 @@ internal static class Flight
     private static void Catch(Bound b)
     {
         var hand = b.CallerHand;
-        var name = b.OwnerName;
+        var name = b.Caller?.UserInfo?.Username ?? b.OwnerName;
+        Odin.Used(b.Caller, b);
         Stop(b);
         try
         {
@@ -483,7 +492,7 @@ internal static class Flight
         {
             Core.Log.Warning($"Couldn't put the hammer in {name}'s hand: {e.Message}");
         }
-        if (Config.Debug) Core.Log.Msg($"{name} caught their hammer.");
+        if (Config.Debug) Core.Log.Msg($"{name} caught {(name == b.OwnerName ? "their" : b.OwnerName + "'s")} hammer.");
     }
 
     // Too long on the way: jump to somewhere near the caller they can see, and fly the rest.

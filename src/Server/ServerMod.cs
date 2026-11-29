@@ -57,6 +57,7 @@ public class ServerMod : MelonMod
         Skill.Register();
         Wire.Start();
         Recall.Start();
+        Odin.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
@@ -103,11 +104,13 @@ public class ServerMod : MelonMod
         Core.Guard("store", Store.Tick);
         if (!_heart && Skill.Instance != null) Core.Guard("heart", MoveHeart);
         Core.Guard("binding", Binding.Tick);
+        Core.Guard("odin", Odin.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
     {
         Recall.Left(player);
+        Odin.Left(player);
         Binding.Left(player);
         foreach (var b in Hammers.Snapshot())
         {
@@ -214,7 +217,8 @@ internal static class Throws
                 if (recipe == null) return;
                 b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
             }
-            else if (b.Owner != id || !Skill.Has(player)) return;
+            else if (!Odin.IsOn(id) && (b.Owner != id || !Skill.Has(player))) return;
+            Odin.Used(player, b);
             Binding.Released(b);
             Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);
             if (b.Trial && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);

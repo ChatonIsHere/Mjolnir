@@ -15,7 +15,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Odin.Count} admin states, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}. Debug {(Config.Debug ? "on" : "off")}.");
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
@@ -187,6 +187,10 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("odin", "Turn Odin mode on or off for a player, admin or not (the console is), for tests.")]
+    private static string OdinCmd(Player player, bool on) => Odin.Force(player, on);
+
+    [ServerOnly]
     [Command("hover", "Make the player's bound hammer hover, as a flick up would, for tests.")]
     private static string HoverCmd(Player player)
     {
@@ -279,7 +283,10 @@ public static class Commands
             return $"{name}: grip {Recall.Grip(c):F2}, out {new Vector2(d.x, d.z).magnitude:F2} m, down {-d.y:F2} m, "
                 + $"{(c.Interactor.IsInteracting ? "holding " + c.Interactor.InteractingWith.name : "empty")}";
         }
-        return Hand("Left", pc.LeftController) + "\n" + Hand("Right", pc.RightController);
+        var aimed = Odin.IsOn(player) ? Odin.Aimed(pc, pc.RightController) : null;
+        return Hand("Left", pc.LeftController) + "\n" + Hand("Right", pc.RightController)
+            + $"\nState {player.StateManager?.CurrentStateType}{(Recall.Playing(player) ? "" : " (no gestures)")}"
+            + (Odin.IsOn(player) ? $", Odin mode: the right arm points at {(aimed != null ? aimed.OwnerName + "'s hammer" : "no hammer")}" : "");
     }
 
     private static bool Join(Alta.Crafting.CraftingPart into, Alta.Crafting.CraftingPart part)

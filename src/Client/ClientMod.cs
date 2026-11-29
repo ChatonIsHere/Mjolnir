@@ -9,11 +9,13 @@ using UnityEngine;
 [assembly: MelonInfo(typeof(Mjolnir.ClientMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
 [assembly: MelonGame("Alta", "A Township Tale")]
 [assembly: MelonAdditionalDependencies("CustomSkillsAPI")]
+[assembly: MelonOptionalDependencies("TabletUILib")]
 
 namespace Mjolnir;
 
-// The client build. It shows the skill in the tree and the server's flight as the server flies it. It decides
-// nothing and tells the server nothing.
+// The client build. It shows the skill in the tree and the server's flight as the server flies it, and the admin app
+// when the server says so. It decides nothing; it tells the server only which hands hold something, and an admin's
+// tablet presses.
 public class ClientMod : MelonMod
 {
     private static bool IsServer { get; } =
@@ -28,6 +30,7 @@ public class ClientMod : MelonMod
             return;
         }
         Skill.Register();
+        _tablet = RegisteredMelons.Any(m => m.Info.Name == "TabletUILib");
         Wire.Start();
         Wire.Received += Received;
         Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
@@ -35,7 +38,7 @@ public class ClientMod : MelonMod
         LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
     }
 
-    private static bool _seenFlight, _seenPull;
+    private static bool _seenFlight, _seenPull, _tablet, _admin;
     private static readonly HashSet<uint> Overcharged = new();
 
     // Arcs crackle on a hammer while it flies or while it's overcharged.
@@ -70,6 +73,19 @@ public class ClientMod : MelonMod
                 else Overcharged.Remove(m.Entity);
                 Sparks(m.Entity);
                 break;
+            case WireKind.Admin:
+                if (m.On == _admin) break;
+                _admin = m.On;
+                Core.Log.Msg(m.On ? (_tablet ? "You're a Mjolnir admin here: the Mjolnir app is on your tablet." : "You're a Mjolnir admin here; install TabletUILib for the admin app.")
+                    : "You're not a Mjolnir admin here.");
+                if (_tablet) TabletAdmin(m.On);
+                break;
+            case WireKind.Odin:
+            case WireKind.List:
+            case WireKind.Row:
+            case WireKind.Note:
+                if (_tablet) TabletMessage(m);
+                break;
             case WireKind.Explode:
                 if (Lightning.HeadOf(m.Entity) is { } blast)
                 {
@@ -89,8 +105,29 @@ public class ClientMod : MelonMod
         Lightning.Tick();
     }
 
+    // Apart, so AdminTablet (and TabletUILib) only load when TabletUILib is installed.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void TabletAdmin(bool on) => AdminTablet.Admin(on);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void TabletMessage(WireMessage m)
+    {
+        switch ((WireKind)m.Kind)
+        {
+            case WireKind.Odin: AdminTablet.Odin(m.On); break;
+            case WireKind.List: AdminTablet.List((int)m.Entity); break;
+            case WireKind.Row: AdminTablet.Add(m.Text); break;
+            case WireKind.Note: AdminTablet.Note(m.Text); break;
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void TabletClear() => AdminTablet.Clear();
+
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {
+        _admin = false;
+        if (_tablet) TabletClear();
         FlightView.Clear();
         PullView.Clear();
         Lightning.Clear();

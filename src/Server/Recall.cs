@@ -42,9 +42,10 @@ internal static class Recall
     // Which hands each player's client says hold something, while any do.
     private static readonly Dictionary<int, uint> BusyHands = new();
 
-    public static void Start() => Wire.HandsBusy += (player, busy) =>
+    public static void Start() => Wire.FromClient += (player, m) =>
     {
-        if (player?.UserInfo == null) return;
+        if ((WireKind)m.Kind != WireKind.HandsBusy || player?.UserInfo == null) return;
+        uint busy = m.Entity & 3u;
         if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username}'s client says busy hands: {(busy == 0 ? "none" : busy == 1 ? "left" : busy == 2 ? "right" : "both")}.");
         if (busy == 0) BusyHands.Remove(player.UserInfo.Identifier);
         else BusyHands[player.UserInfo.Identifier] = busy;
@@ -67,7 +68,7 @@ internal static class Recall
         {
             if (p is not Player player || player.UserInfo == null) continue;
             int id = player.UserInfo.Identifier;
-            if (Hammers.OfOwner(id) == null && Store.Of(id) == null)
+            if (Hammers.OfOwner(id) == null && Store.Of(id) == null && !Odin.IsOn(id))
             {
                 States.Remove(id);
                 continue;
@@ -85,7 +86,7 @@ internal static class Recall
         }
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
-        bool able = pc != null && pc.IsAlive && Playing(player) && Skill.Has(player);
+        bool able = pc != null && pc.IsAlive && Playing(player) && (Skill.Has(player) || Odin.IsOn(id));
         bool forced = Time.time < s.ForcedUntil;
         // Once it grips, that hand is followed while it grips, wherever it goes.
         var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
@@ -115,7 +116,7 @@ internal static class Recall
             s.Latched = true;
             Trigger(player, id, hand, s);
         }
-        else if (s.Latched && s.Waiting && Hammers.OfOwner(id) is { } b)
+        else if (s.Latched && s.Waiting && !Odin.IsOn(id) && Hammers.OfOwner(id) is { } b)
         {
             // The chunk it was in has loaded and the hammer was found again.
             s.Waiting = false;
@@ -137,6 +138,14 @@ internal static class Recall
 
     private static bool Trigger(Player player, int id, Controller hand, State s)
     {
+        // In Odin mode the call goes to whichever hammer the arm points at, and their own stays put unless it's that one.
+        if (Odin.IsOn(id))
+        {
+            if (player.PlayerController == null || Odin.Aimed(player.PlayerController, hand) is not { } aimed) return false;
+            if (aimed.Mode == Mode.Returning && aimed.Caller == player) return true;
+            if (Flight.Recall(aimed, player, hand)) Odin.Used(player, aimed);
+            return true;
+        }
         var b = Hammers.OfOwner(id);
         if (b == null)
         {
@@ -170,16 +179,18 @@ internal static class Recall
         if (move.magnitude < Config.FlickMeters) return false;
         s.Latched = true;
         s.Flicked = true;
-        if (Hammers.OfOwner(id) is not { } b) return true;
+        if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.OfOwner(id)) is not { } b) return true;
         var way = move.normalized;
         if (way.y > 0.7f) Flight.Hover(b, player);
         else Flight.Dash(b, player, way);
         return true;
     }
 
+    // The calling hand let go before it arrived: whatever it called drops where it is.
     private static void Released(int id)
     {
-        if (Hammers.OfOwner(id) is { } b) Flight.CancelRecall(b);
+        foreach (var b in Hammers.Snapshot())
+            if (b.Mode == Mode.Returning && b.Caller?.UserInfo != null && b.Caller.UserInfo.Identifier == id) Flight.CancelRecall(b);
     }
 
     // An empty gripping hand, or null; one held out first, as that one may be calling.

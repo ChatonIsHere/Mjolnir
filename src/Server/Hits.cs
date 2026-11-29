@@ -44,7 +44,7 @@ internal static class Hits
     {
         var health = detector.HealthTarget;
         if (health == null) return true;
-        if (health is PlayerHealth ph && ph.Player?.NetworkPlayer?.UserInfo?.Identifier == b.Owner) return false;
+        if (health is PlayerHealth ph && ph.Player?.NetworkPlayer?.UserInfo is { } victim && b.Spares(victim.Identifier)) return false;
         // Once per throw: a creature it has already hit (or given up on) only gets bumped, not hit again.
         var struck = health.Entity?.PrefabRoot ?? health.Entity;
         if (struck != null && b.Targeted.Contains(struck.Identifier)) return false;

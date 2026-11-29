@@ -16,8 +16,8 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
-    private static MelonPreferences_Entry<string> _fromHolder;
+        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+    private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
     public static float ThrowSpeed => _throwSpeed.Value;
@@ -33,6 +33,8 @@ internal static class Config
     public static float SkyRouteMeters => _skyRoute.Value;
     public static float RecallJumpMeters => _recallJump.Value;
     public static float LeashSeconds => _leash.Value;
+    public static float OdinConeDegrees => _odinCone.Value;
+    public static string[] AdminRoles => (_adminRoles.Value ?? "").Split(new[] { ',', ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
     public static float FlickMeters => _flickMeters.Value;
     public static float FlickSeconds => _flickSeconds.Value;
     public static float HoverSeconds => _hoverSeconds.Value;
@@ -86,6 +88,8 @@ internal static class Config
         _dashConeSeconds = Entry("DashConeSeconds", 2f, "A flick sideways: how long the wide cone lasts.");
         _skyRoute = Entry("SkyRouteMeters", 50f, "Called from further than this, with open sky over it and the caller, it climbs and arcs down.");
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
+        _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
+        _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Mjolnir's admin tablet app and Odin mode.");
         _leash = Entry("LeashSeconds", 120f, "How long (s) after it lands the chunk a hammer is in stays loaded, so it can still fly back when called.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
