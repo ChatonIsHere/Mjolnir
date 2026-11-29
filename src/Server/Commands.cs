@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using Alta.Console;
 using Alta.Networking;
@@ -183,6 +184,67 @@ public static class Commands
             s.Append(e != null ? e.SafeName + " " : "");
         }
         return $"Spawned {s.ToString().Trim()}.";
+    }
+
+    [ServerOnly]
+    [Command("hammerparts", "List every part with a hammer-type joint insert, and every part with a slot that takes one: hash, mass, length and impact values, for designing recipes.")]
+    private static string HammerParts(string insertFilter = "Hammer")
+    {
+        var heads = new List<(NetworkPrefab Prefab, Alta.Crafting.JointInsert Insert)>();
+        var all = new List<NetworkPrefab>(PrefabManager.AllPrefabs);
+        foreach (var p in all)
+        {
+            if (p?.Entity == null) continue;
+            foreach (var insert in p.Entity.GetComponentsInChildren<Alta.Crafting.JointInsert>(true))
+                if (insert.Type != null && insert.Type.name.IndexOf(insertFilter, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    heads.Add((p, insert));
+        }
+        var s = new StringBuilder($"{heads.Count} part(s) with a '{insertFilter}' insert:\n");
+        foreach (var (p, insert) in heads)
+            s.Append($"  {p.Entity.name} ({p.Hash}): insert {insert.Type.name}, {Stats(p)}\n");
+        s.Append("Parts with a slot that takes one:\n");
+        foreach (var p in all)
+        {
+            if (p?.Entity == null) continue;
+            var takes = new List<string>();
+            foreach (var slot in p.Entity.GetComponentsInChildren<Alta.Crafting.JointSlot>(true))
+                foreach (var (head, insert) in heads)
+                    if (slot.Supports(insert.Type) && !takes.Contains(head.Entity.name)) takes.Add(head.Entity.name);
+            if (takes.Count > 0) s.Append($"  {p.Entity.name} ({p.Hash}): takes {string.Join(", ", takes)}; {Stats(p)}\n");
+        }
+        return s.ToString();
+    }
+
+    // Weight, longest collider extent, the tool's own damage, and each impactor's health damage by channel.
+    private static string Stats(NetworkPrefab p)
+    {
+        var e = p.Entity;
+        var pickup = e.GetComponentInChildren<Pickup>(true);
+        float length = 0f;
+        foreach (var c in e.GetComponentsInChildren<Collider>(true))
+        {
+            if (c.isTrigger) continue;
+            var scale = c.transform.lossyScale;
+            Vector3 size = c switch
+            {
+                BoxCollider box => box.size,
+                CapsuleCollider cap => new Vector3(cap.radius * 2f, cap.height, cap.radius * 2f),
+                SphereCollider sph => Vector3.one * sph.radius * 2f,
+                MeshCollider mesh when mesh.sharedMesh != null => mesh.sharedMesh.bounds.size,
+                _ => Vector3.zero,
+            };
+            size = Vector3.Scale(size, scale);
+            length = Mathf.Max(length, size.x, size.y, size.z);
+        }
+        var tool = e.GetComponentInChildren<Alta.Impact.ImpactTool>(true);
+        var impacts = new List<string>();
+        foreach (var g in e.GetComponentsInChildren<Alta.Impact.ImpactGenerator>(true))
+        {
+            var channels = g.Channels == null ? "?" : string.Join("/", System.Linq.Enumerable.Select(g.Channels, ch => ch != null ? ch.name : "?"));
+            impacts.Add($"{channels} {g.HealthDamageModifier:F2}");
+        }
+        return $"item weight {(pickup?.Item != null ? pickup.Item.Weight : 0f):F2}, longest collider {length:F2} m"
+            + (tool != null ? $", tool damage {tool.Damage:F2}" : "") + (impacts.Count > 0 ? $", impactors {string.Join("; ", impacts)}" : "");
     }
 
     [ServerOnly]

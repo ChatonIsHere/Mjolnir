@@ -7,11 +7,15 @@ namespace Mjolnir;
 // Lightning, drawn here only: a bolt from the sky when a hammer is bound, arcs crackling round a flying hammer's head,
 // and a burst of sparks where it hits. Line renderers with jagged points redrawn every few frames, and a short light.
 // Every effect ends on its own (or when its flight does) and is destroyed, so nothing builds up.
+// Kept cheap for VR: a full (per-pixel) light redraws everything in its range, so only one strike at a time has one;
+// crackles and sparks get per-vertex lights. At most MaxStrikes strikes at once, and a crackle is retuned in place
+// as its charge grows instead of being rebuilt.
 internal static class Lightning
 {
     private static readonly Color Core = new(0.85f, 0.95f, 1f, 1f);
     private static readonly Color Glow = new(0.45f, 0.75f, 1f, 1f);
     private const float Rejag = 0.06f;
+    private const int MaxStrikes = 3;
 
     private sealed class Bolt
     {
@@ -31,6 +35,7 @@ internal static class Lightning
         public Transform Follow;  // the hammer head a crackle stays on
         public uint Entity;
         public float Reach = 0.45f;  // how far a crackle's arcs jump out
+        public bool Strike;
     }
 
     private static readonly List<Effect> Effects = new();
@@ -50,7 +55,19 @@ internal static class Lightning
     // A forked bolt from high above onto the point.
     public static void Strike(Vector3 at)
     {
-        var e = New("Mjolnir strike", at, 9f, 18f, 0.5f);
+        // Too many at once: the oldest goes. Only the first live strike lights the scene fully.
+        int strikes = 0, oldest = -1;
+        bool lit = false;
+        for (int i = 0; i < Effects.Count; i++)
+        {
+            if (!Effects[i].Strike) continue;
+            strikes++;
+            if (oldest < 0) oldest = i;
+            lit |= Effects[i].Light != null && Effects[i].Light.renderMode != LightRenderMode.ForceVertex;
+        }
+        if (strikes >= MaxStrikes && oldest >= 0) End(oldest);
+        var e = New("Mjolnir strike", at, 9f, 14f, 0.5f, perPixel: !lit);
+        e.Strike = true;
         var top = at + Vector3.up * 30f + Random.insideUnitSphere * 3f;
         AddBolt(e, top, at, 1.6f, 0.18f, 24);
         for (int i = 0; i < 3; i++)
@@ -64,7 +81,7 @@ internal static class Lightning
     // A burst of short sparks out from the point.
     public static void Shock(Vector3 at)
     {
-        var e = New("Mjolnir shock", at, 5f, 6f, 0.3f);
+        var e = New("Mjolnir shock", at, 5f, 6f, 0.3f, perPixel: false);
         for (int i = 0; i < 6; i++)
             AddBolt(e, at, at + Random.onUnitSphere * Random.Range(0.6f, 1.3f), 0.25f, 0.05f, 6);
         Effects.Add(e);
@@ -73,14 +90,35 @@ internal static class Lightning
     // Arcs round the head of a flying or charged hammer until Stop: more, brighter and reaching further with charge (0-1).
     public static void Crackle(uint entity, Transform head, float charge = 0f)
     {
-        Stop(entity);
-        var e = New("Mjolnir crackle", head.position, 1.5f + 6f * charge, 3f + 5f * charge, 0f);
-        e.Follow = head;
-        e.Entity = entity;
+        Effect e = null;
+        foreach (var x in Effects)
+            if (x.Entity == entity && x.Follow == head && x.Root != null) e = x;
+        if (e == null)
+        {
+            Stop(entity);
+            e = New("Mjolnir crackle", head.position, 1f, 1f, 0f, perPixel: false);
+            e.Follow = head;
+            e.Entity = entity;
+            Effects.Add(e);
+        }
+        // Retuned in place: more arcs, brighter and reaching further with charge.
+        e.Intensity = 1.5f + 6f * charge;
+        e.Light.range = 3f + 5f * charge;
         e.Reach = 0.45f + 0.6f * charge;
         int arcs = 3 + Mathf.RoundToInt(7f * charge);
-        for (int i = 0; i < arcs; i++) AddBolt(e, head.position, head.position, 0.08f + 0.1f * charge, 0.025f + 0.02f * charge, 6);
-        Effects.Add(e);
+        while (e.Bolts.Count > arcs)
+        {
+            var last = e.Bolts[e.Bolts.Count - 1];
+            e.Bolts.RemoveAt(e.Bolts.Count - 1);
+            if (last.Line != null) Object.Destroy(last.Line.gameObject);
+        }
+        while (e.Bolts.Count < arcs) AddBolt(e, head.position, head.position, 0.08f, 0.025f, 6);
+        foreach (var b in e.Bolts)
+        {
+            b.Spread = 0.08f + 0.1f * charge;
+            b.Line.startWidth = 0.025f + 0.02f * charge;
+            b.Line.endWidth = b.Line.startWidth * 0.3f;
+        }
     }
 
     public static void Stop(uint entity)
@@ -123,7 +161,7 @@ internal static class Lightning
         Effects.RemoveAt(i);
     }
 
-    private static Effect New(string name, Vector3 at, float intensity, float range, float seconds)
+    private static Effect New(string name, Vector3 at, float intensity, float range, float seconds, bool perPixel)
     {
         var root = new GameObject(name);
         root.transform.position = at;
@@ -132,6 +170,8 @@ internal static class Lightning
         light.color = Glow;
         light.range = range;
         light.intensity = intensity;
+        light.shadows = LightShadows.None;
+        light.renderMode = perPixel ? LightRenderMode.Auto : LightRenderMode.ForceVertex;
         return new Effect { Root = root, Light = light, Intensity = intensity, Ends = seconds > 0f ? Time.time + seconds : 0f };
     }
 
