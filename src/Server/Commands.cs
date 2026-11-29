@@ -247,6 +247,22 @@ public static class Commands
             + (tool != null ? $", tool damage {tool.Damage:F2}" : "") + (impacts.Count > 0 ? $", impactors {string.Join("; ", impacts)}" : "");
     }
 
+    // For other mods (Heimdall ends its teleports with one): looks only, no damage, nothing changed. Lightning comes
+    // from the sky, so not under a roof. Games without Mjolnir's client see nothing.
+    [ServerOnly]
+    [Command("strike", "Drop a Mjolnir lightning bolt from the sky onto the player's feet, for everyone with Mjolnir to see and hear. Looks only: nothing is hurt or changed.")]
+    private static string Strike(Player player)
+    {
+        var pc = player.PlayerController;
+        if (pc == null || pc.Head == null) return $"{player.UserInfo.Username} has no body.";
+        var head = pc.Head.position;
+        if (!Sky.Open(head)) return $"No sky over {player.UserInfo.Username}: no lightning.";
+        var feet = Physics.Raycast(head, Vector3.down, out var ground, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            && ground.collider.GetComponentInParent<PlayerController>() == null ? ground.point : head - Vector3.up * 1.6f;
+        Wire.Strike(feet, Config.BindStrikeSeconds);
+        return $"Struck {player.UserInfo.Username}.";
+    }
+
     [ServerOnly]
     [Command("odin", "Turn Odin mode on or off for a player, admin or not (the console is), for tests.")]
     private static string OdinCmd(Player player, bool on) => Odin.Force(player, on);

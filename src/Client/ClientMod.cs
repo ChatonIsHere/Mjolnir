@@ -99,6 +99,13 @@ public class ClientMod : MelonMod
                 // The bind and Thor sounds started before this and carry the thunder.
                 if (Lightning.HeadOf(m.Entity) is { } bound) Lightning.Strike(bound.position);
                 break;
+            case WireKind.Strike:
+                if (Strikes.Parse(m.Text, out var at))
+                {
+                    Lightning.Strike(at);
+                    Mixer.PlayAt(SoundId.Bind, at, m.Millis / 1000f);
+                }
+                break;
             case WireKind.Sound:
                 if (m.On) Mixer.Play((SoundId)m.Level, m.Entity, m.Millis / 1000f);
                 else Mixer.Stop((SoundId)m.Level, m.Entity);
@@ -193,6 +200,20 @@ public class ClientMod : MelonMod
         Lightning.Clear();
         Overcharged.Clear();
         NextBolt.Clear();
+    }
+}
+
+internal static class Strikes
+{
+    public static bool Parse(string text, out Vector3 at)
+    {
+        at = default;
+        var f = (text ?? "").Split(' ');
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        if (f.Length != 3 || !float.TryParse(f[0], System.Globalization.NumberStyles.Float, inv, out at.x)
+            || !float.TryParse(f[1], System.Globalization.NumberStyles.Float, inv, out at.y)
+            || !float.TryParse(f[2], System.Globalization.NumberStyles.Float, inv, out at.z)) return false;
+        return true;
     }
 }
 

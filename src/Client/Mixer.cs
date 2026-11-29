@@ -26,6 +26,9 @@ internal static class Mixer
         public short[] Samples;
         public int Cursor;
         public Transform Follow;
+        // Or a fixed point.
+        public bool Fixed;
+        public Vector3 At;
         // Set on the main thread each frame, read by the mixer.
         public volatile float Left, Right;
         public volatile bool Stopped;
@@ -69,12 +72,33 @@ internal static class Mixer
                 if (other.Id == id && other.Entity == entity) other.Stopped = true;
             Voices.Add(v);
         }
-        if (_thread == null)
+        Start();
+    }
+
+    // At a fixed point instead of on a hammer.
+    public static void PlayAt(SoundId id, Vector3 at, float offsetSeconds)
+    {
+        if (_off || _volume == null || _volume.Value <= 0f) return;
+        if (ApplicationManager.IsHeadless)
         {
-            _running = true;
-            _thread = new Thread(Run) { IsBackground = true, Name = "Mjolnir sound" };
-            _thread.Start();
+            _off = true;
+            return;
         }
+        var samples = Clip(id);
+        if (samples == null) return;
+        var v = new Voice { Id = id, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Fixed = true, At = at };
+        if (v.Cursor >= samples.Length) return;
+        Place(v, Listener());
+        lock (Gate) Voices.Add(v);
+        Start();
+    }
+
+    private static void Start()
+    {
+        if (_thread != null) return;
+        _running = true;
+        _thread = new Thread(Run) { IsBackground = true, Name = "Mjolnir sound" };
+        _thread.Start();
     }
 
     public static void Stop(SoundId id, uint entity)
@@ -115,12 +139,12 @@ internal static class Mixer
     private static void Place(Voice v, Transform listener)
     {
         float volume = Mathf.Clamp01(_volume?.Value ?? 0f);
-        if (listener == null || v.Follow == null)
+        if (listener == null || (v.Follow == null && !v.Fixed))
         {
             v.Left = v.Right = volume * 0.707f;
             return;
         }
-        var to = v.Follow.position - listener.position;
+        var to = (v.Fixed ? v.At : v.Follow.position) - listener.position;
         float d = to.magnitude;
         float fade = d <= NearMeters ? 1f : Mathf.Clamp01(1f - (d - NearMeters) / (FarMeters - NearMeters));
         fade *= fade;
