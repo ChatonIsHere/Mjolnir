@@ -6,3 +6,5 @@ Local.props
 __pycache__/
 HOST.md
 lib/TabletUILib.dll
+lib/Runeworks.Client.dll
+lib/Runeworks.Server.dll

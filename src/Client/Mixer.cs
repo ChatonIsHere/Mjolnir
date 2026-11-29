@@ -26,10 +26,6 @@ internal static class Mixer
         public short[] Samples;
         public int Cursor;
         public Transform Follow;
-        // Or a fixed point.
-        public bool Fixed;
-        public Vector3 At;
-        public float Started;
         // Set on the main thread each frame, read by the mixer.
         public volatile float Left, Right;
         public volatile bool Stopped;
@@ -64,37 +60,13 @@ internal static class Mixer
         }
         var samples = Clip(id);
         if (samples == null) return;
-        var v = new Voice { Id = id, Entity = entity, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Follow = Lightning.HeadOf(entity) };
+        var v = new Voice { Id = id, Entity = entity, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Follow = Heads.Of(entity) };
         if (v.Cursor >= samples.Length) return;
         Place(v, Listener());
         lock (Gate)
         {
             foreach (var other in Voices)
                 if (other.Id == id && other.Entity == entity) other.Stopped = true;
-            Voices.Add(v);
-        }
-        Start();
-    }
-
-    // At a fixed point instead of on a hammer.
-    public static void PlayAt(SoundId id, Vector3 at, float offsetSeconds)
-    {
-        if (_off || _volume == null || _volume.Value <= 0f) return;
-        if (ApplicationManager.IsHeadless)
-        {
-            _off = true;
-            return;
-        }
-        var samples = Clip(id);
-        if (samples == null) return;
-        var v = new Voice { Id = id, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Fixed = true, At = at, Started = Time.time };
-        if (v.Cursor >= samples.Length) return;
-        Place(v, Listener());
-        lock (Gate)
-        {
-            // Several at once in one place (a group teleport): one thunder, not a stack of them.
-            foreach (var other in Voices)
-                if (other.Fixed && other.Id == id && Time.time - other.Started < 0.25f && (other.At - at).sqrMagnitude < 36f) return;
             Voices.Add(v);
         }
         Start();
@@ -146,12 +118,12 @@ internal static class Mixer
     private static void Place(Voice v, Transform listener)
     {
         float volume = Mathf.Clamp01(_volume?.Value ?? 0f);
-        if (listener == null || (v.Follow == null && !v.Fixed))
+        if (listener == null || v.Follow == null)
         {
             v.Left = v.Right = volume * 0.707f;
             return;
         }
-        var to = (v.Fixed ? v.At : v.Follow.position) - listener.position;
+        var to = v.Follow.position - listener.position;
         float d = to.magnitude;
         float fade = d <= NearMeters ? 1f : Mathf.Clamp01(1f - (d - NearMeters) / (FarMeters - NearMeters));
         fade *= fade;

@@ -8,7 +8,7 @@ using UnityEngine;
 
 [assembly: MelonInfo(typeof(Mjolnir.ClientMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
 [assembly: MelonGame("Alta", "A Township Tale")]
-[assembly: MelonAdditionalDependencies("CustomSkillsAPI")]
+[assembly: MelonAdditionalDependencies("CustomSkillsAPI", "Runeworks.Client")]
 [assembly: MelonOptionalDependencies("TabletUILib")]
 
 namespace Mjolnir;
@@ -50,7 +50,7 @@ public class ClientMod : MelonMod
     {
         Overcharged.TryGetValue(entity, out float charge);
         if (!FlightView.IsFlying(entity) && charge <= 0f) Lightning.Stop(entity);
-        else if (Lightning.HeadOf(entity) is { } head) Lightning.Crackle(entity, head, charge);
+        else if (Heads.Of(entity) is { } head) Lightning.Crackle(entity, head, charge);
     }
 
     // Past half charged, lightning comes down onto the hammer every so often, more often the more charge.
@@ -66,7 +66,7 @@ public class ClientMod : MelonMod
             if (charge < 0.5f) continue;
             if (NextBolt.TryGetValue(entity, out float next) && now < next) continue;
             NextBolt[entity] = now + Mathf.Lerp(2.5f, 0.8f, (charge - 0.5f) * 2f) * UnityEngine.Random.Range(0.7f, 1.3f);
-            if (Lightning.HeadOf(entity) is { } head)
+            if (Heads.Of(entity) is { } head)
             {
                 // From the sky: none under a roof.
                 if (Sky.Open(head.position)) Lightning.Strike(head.position);
@@ -92,26 +92,19 @@ public class ClientMod : MelonMod
                 bool was = FlightView.IsFlying(m.Entity);
                 FlightView.Set(m.Entity, m.On);
                 Sparks(m.Entity);
-                if (m.On && !was && Lightning.HeadOf(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
+                if (m.On && !was && Heads.Of(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
             case WireKind.Bound:
                 // The bind and Thor sounds started before this and carry the thunder.
-                if (Lightning.HeadOf(m.Entity) is { } bound) Lightning.Strike(bound.position);
-                break;
-            case WireKind.Strike:
-                if (Strikes.Parse(m.Text, out var at))
-                {
-                    Lightning.Strike(at);
-                    Mixer.PlayAt(SoundId.Bind, at, m.Millis / 1000f);
-                }
+                if (Heads.Of(m.Entity) is { } bound) Lightning.Strike(bound.position);
                 break;
             case WireKind.Sound:
                 if (m.On) Mixer.Play((SoundId)m.Level, m.Entity, m.Millis / 1000f);
                 else Mixer.Stop((SoundId)m.Level, m.Entity);
                 break;
             case WireKind.Shock:
-                if (Lightning.HeadOf(m.Entity) is { } hit)
+                if (Heads.Of(m.Entity) is { } hit)
                 {
                     Lightning.Shock(hit.position);
                     Sounds.At(SoundEffect.StingerCast, hit.position, hit.gameObject);
@@ -126,7 +119,7 @@ public class ClientMod : MelonMod
                     NextBolt.Remove(m.Entity);
                 }
                 // Charging has its own sound; the charge running out uses the game's.
-                if (charged && !Overcharged.ContainsKey(m.Entity) && Lightning.HeadOf(m.Entity) is { } held)
+                if (charged && !Overcharged.ContainsKey(m.Entity) && Heads.Of(m.Entity) is { } held)
                     Sounds.At(SoundEffect.HoldUpChargeOff, held.position, held.gameObject);
                 Sparks(m.Entity);
                 break;
@@ -144,7 +137,7 @@ public class ClientMod : MelonMod
                 if (_tablet) TabletMessage(m);
                 break;
             case WireKind.Explode:
-                if (Lightning.HeadOf(m.Entity) is { } blast)
+                if (Heads.Of(m.Entity) is { } blast)
                 {
                     // The bolt from the sky only where there's sky; the blast's sparks anywhere.
                     if (Sky.Open(blast.position)) Lightning.Strike(blast.position);
@@ -162,7 +155,6 @@ public class ClientMod : MelonMod
         PullView.Tick();
         Hands.Tick();
         Bolts();
-        Lightning.Tick();
         Mixer.Tick();
     }
 
@@ -197,23 +189,8 @@ public class ClientMod : MelonMod
         if (_tablet) TabletClear();
         FlightView.Clear();
         PullView.Clear();
-        Lightning.Clear();
         Overcharged.Clear();
         NextBolt.Clear();
-    }
-}
-
-internal static class Strikes
-{
-    public static bool Parse(string text, out Vector3 at)
-    {
-        at = default;
-        var f = (text ?? "").Split(' ');
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        if (f.Length != 3 || !float.TryParse(f[0], System.Globalization.NumberStyles.Float, inv, out at.x)
-            || !float.TryParse(f[1], System.Globalization.NumberStyles.Float, inv, out at.y)
-            || !float.TryParse(f[2], System.Globalization.NumberStyles.Float, inv, out at.z)) return false;
-        return true;
     }
 }
 

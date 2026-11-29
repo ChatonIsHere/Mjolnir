@@ -14,6 +14,8 @@
     <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll from its releases in lib/ as TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
+    <!-- Runeworks, the shared effects library (required): Mjolnir's lightning and the open-sky check. -->
+    <Reference Include="Runeworks.Client" HintPath="lib\Runeworks.Client.dll" Private="false" />
     <Reference Include="TabletUILib" HintPath="lib\TabletUILib.dll" Private="false" />
   </ItemGroup>
 

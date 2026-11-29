@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <Compile Include="src\Server\**\*.cs" />
+    <!-- Runeworks, the shared effects library (required): the open-sky check. -->
+    <Reference Include="Runeworks.Server" HintPath="lib\Runeworks.Server.dll" Private="false" />
   </ItemGroup>
 
 </Project>

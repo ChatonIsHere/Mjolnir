@@ -11,7 +11,7 @@ using UnityEngine;
 
 [assembly: MelonInfo(typeof(Mjolnir.ServerMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
 [assembly: MelonGame("Alta", "A Township Tale")]
-[assembly: MelonAdditionalDependencies("CustomSkillsAPI")]
+[assembly: MelonAdditionalDependencies("CustomSkillsAPI", "Runeworks.Server")]
 
 namespace Mjolnir;
 

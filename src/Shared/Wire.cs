@@ -42,9 +42,6 @@ internal enum WireKind : uint
     // Server to client: one of Mjolnir's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
     // or stop it (not On).
     Sound = 14,
-    // Server to client: a bolt from the sky onto a point (Text: "x y z"), with the bind sound's thunder from Millis
-    // into it. Only looks: nothing is hurt or changed. The last kind the 4 bits hold.
-    Strike = 15,
 }
 
 // Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
@@ -87,7 +84,7 @@ internal static class Wire
     private static bool IsFromClient(WireKind kind) =>
         kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act;
 
-    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Strike;
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note;
 
     public static void Start()
     {
@@ -128,14 +125,6 @@ internal static class Wire
         Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
     }
 
-    // Server: a bolt onto that point for everyone, with the thunder from that far into the bind sound.
-    public static void Strike(UnityEngine.Vector3 at, float fromSeconds)
-    {
-        string text = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F2} {1:F2} {2:F2}", at.x, at.y, at.z);
-        uint millis = (uint)Math.Min(4095, Math.Max(0, (int)(fromSeconds * 1000f)));
-        foreach (var pair in Syncs) Send(pair.Key, WireKind.Strike, 0, true, text, millis: millis);
-    }
-
     public static void SendToAll(WireKind kind, uint entity, bool on, uint level = 0)
     {
         foreach (var pair in Syncs) Send(pair.Key, kind, entity, on, level: level);
@@ -152,7 +141,7 @@ internal static class Wire
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
         if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound) stream.SerializeBits(ref message.Level, 7);
-        if ((WireKind)message.Kind is WireKind.Sound or WireKind.Strike) stream.SerializeBits(ref message.Millis, 12);
+        if ((WireKind)message.Kind == WireKind.Sound) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)
