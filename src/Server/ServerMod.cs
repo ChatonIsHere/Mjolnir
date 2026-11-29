@@ -68,6 +68,10 @@ public class ServerMod : MelonMod
             typeof(ServerMod), postfix: nameof(HealthReady));
         Core.Patch(AccessTools.Method(typeof(CraftingPart), nameof(CraftingPart.Crafted)), "Reloads",
             typeof(ServerMod), postfix: nameof(PartCrafted));
+        Core.Patch(AccessTools.Method(typeof(Chunker), nameof(Chunker.EvaluateChunk)), "Leash",
+            typeof(Leash), prefix: nameof(Leash.Evaluate));
+        Core.Patch(AccessTools.Method(typeof(Pickup), nameof(Pickup.DockInto)), "Docks",
+            typeof(ServerMod), prefix: nameof(Docking));
         Alta.Console.CommandService.CommandCollection.Collect(Assembly.GetExecutingAssembly());
         LoggerInstance.Msg($"Mjolnir {Core.Version} (server).");
     }
@@ -75,6 +79,14 @@ public class ServerMod : MelonMod
     private static void AgentSpawned(Agent __instance) => Targets.Spawned(__instance);
 
     private static void HealthReady(HealthObject __instance) => Targets.HealthReady(__instance);
+
+    // A flying hammer isn't docked: an automatic dock area (a shop's slots) would take it straight back as it leaves.
+    private static bool Docking(Pickup __instance, ref Alta.Inventory.PickupDock.AllowedResult __result)
+    {
+        if (Hammers.Count == 0 || Hammers.Of(__instance) is not { Flying: true }) return true;
+        __result = Alta.Inventory.PickupDock.AllowedResult.Disabled;
+        return false;
+    }
 
     private static void PartCrafted(CraftingPart __instance, bool isLoad) =>
         Core.Guard("part crafted", () => Store.Crafted(__instance, isLoad));
@@ -122,6 +134,7 @@ public class ServerMod : MelonMod
                 Weight.Tick(b);
                 Binding.TickHammer(b);
                 Flight.Tick(b, dt);
+                Leash.Tick(b);
             }
             catch (Exception e)
             {

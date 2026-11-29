@@ -216,15 +216,15 @@ internal static class Store
                     + $"{placed?.ChunkIdentifier ?? "no chunk"} at {p.Position:F1} are loaded already, or don't exist.");
                 return;
             }
-            // Hold it until the hammer has left it, or a minute at most.
-            for (int i = 0; i < 60; i++)
+            // Once it's found, its leash holds them (and lets them go when it has left); not found, they go now.
+            for (int i = 0; i < 50 && Hammers.OfOwner(owner) == null; i++) await System.Threading.Tasks.Task.Delay(100);
+            var b = Hammers.OfOwner(owner);
+            foreach (var c in new[] { first, second })
             {
-                await System.Threading.Tasks.Task.Delay(1000);
-                var b = Hammers.OfOwner(owner);
-                if (b?.Entity != null && b.Entity.Chunk != first && b.Entity.Chunk != second) break;
+                if (c == null) continue;
+                if (b != null) Leash.Adopt(b, c);
+                else c.IsForceLoaded = false;
             }
-            first.IsForceLoaded = false;
-            if (second != null) second.IsForceLoaded = false;
         }
         catch (Exception e)
         {

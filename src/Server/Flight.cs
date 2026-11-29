@@ -31,7 +31,11 @@ internal static class Flight
             body.velocity = v;
             speed = Config.MaxThrowSpeed;
         }
-        if (speed < Config.ThrowSpeed) return;
+        if (speed < Config.ThrowSpeed)
+        {
+            if (Config.Debug && speed >= 2f) Core.Log.Msg($"{thrower.UserInfo.Username} let go of their hammer at {speed:F1} m/s: not a throw.");
+            return;
+        }
         b.Targeted.Clear();
         b.Lock = null;
         b.Caller = null;
@@ -46,8 +50,7 @@ internal static class Flight
     }
 
     // Called back to a hand. Keeps any target list from the throw it's still on.
-    // farAway: it was in a chunk no player has loaded, so it jumps to the caller at once instead of flying there.
-    public static void Recall(Bound b, Player caller, Controller hand, bool farAway = false)
+    public static void Recall(Bound b, Player caller, Controller hand)
     {
         var pickup = b.Pickup;
         if (pickup.IsInteractedWith)
@@ -78,7 +81,7 @@ internal static class Flight
         b.Thrower = caller;
         b.RecallStarted = Time.time;
         b.Teleported = false;
-        b.TeleportNow = farAway;
+        b.TeleportNow = Vector3.Distance(Hand(hand), b.Body.position) > Config.RecallJumpMeters;
         b.StuckFrom = b.Body.position;
         b.StuckSince = Time.time;
         PlanSkyRoute(b, caller);
@@ -197,7 +200,7 @@ internal static class Flight
     {
         if (!b.Flying) return;
         var body = b.Body;
-        if (body == null || b.Pickup.IsDocked)
+        if (body == null || b.Pickup.IsDocked || (b.Pickup.IsInteractedWith && b.Pulled == null))
         {
             Stop(b);
             return;

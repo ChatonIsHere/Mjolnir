@@ -93,7 +93,7 @@ internal sealed class Bound
     public Controller CallerHand;
     public float RecallStarted;
     public bool Teleported;
-    // The jump to the caller comes now (the hammer was in a chunk nobody had loaded).
+    // The jump to the caller comes now: it's too far to fly there inside the hard limit.
     public bool TeleportNow;
     // Where it was when it last made a metre's progress, and when: stuck for long enough, it jumps.
     public Vector3 StuckFrom;
@@ -108,6 +108,10 @@ internal sealed class Bound
     // A flick up: hovering until then.
     public float HoverUntil;
     public Player Pulled;
+    // Chunks kept loaded for it while it flies and for a while after (Leash), until then.
+    public readonly List<Alta.Chunks.Chunk> Leashed = new();
+    public float LeashUntil;
+    public float NextLeash;
 
     // Made kinematic because only other players hold it.
     public bool Pinned;
@@ -128,6 +132,8 @@ internal static class Hammers
 
     public static Bound Of(Pickup pickup) =>
         pickup?.Entity != null && ByEntity.TryGetValue(pickup.Entity.Identifier, out var b) ? b : null;
+
+    public static Bound OfEntity(uint id) => ByEntity.TryGetValue(id, out var b) ? b : null;
 
     public static Bound OfOwner(int owner) => ByOwner.TryGetValue(owner, out var b) ? b : null;
 
@@ -174,6 +180,7 @@ internal static class Hammers
         Flight.Stop(b, endTrial: false);
         Weight.Release(b);
         Binding.Disempower(b);
+        Leash.Release(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
         if (ByOwner.TryGetValue(b.Owner, out var current) && current == b) ByOwner.Remove(b.Owner);
         if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;

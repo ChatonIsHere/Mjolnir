@@ -5,13 +5,16 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Calling the hammer back, read on the server from each player's synced hands: an empty hand held out, gripping,
-// for half a second. Letting go before it arrives drops it where it is.
+// for half a second. Letting go before it arrives drops it where it is. A quick flick of a gripping hand in the first
+// half second of the grip, anywhere (held out or not), hovers the hammer or sends it off instead.
 internal static class Recall
 {
     private sealed class State
     {
         public Controller Hand;
+        // When the grip started, and since when the hand has been held out with it (-1: not held out).
         public float Since = -1f;
+        public float OutSince = -1f;
         public bool Latched;
         public bool Waiting;
         // A command holds the hand out until then.
@@ -64,13 +67,14 @@ internal static class Recall
         var pc = player.PlayerController;
         bool able = pc != null && pc.IsAlive && Skill.Has(player);
         bool forced = Time.time < s.ForcedUntil;
-        // Once started, that hand is followed while it grips, wherever it goes (a flick can swing it in).
-        var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand)) ? s.Hand : Calling(pc);
+        // Once it grips, that hand is followed while it grips, wherever it goes.
+        var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand)) ? s.Hand : Gripping(pc);
         if (hand == null || (s.Hand != null && hand != s.Hand))
         {
             if (s.Latched && !s.Flicked) Released(id);
             s.Hand = null;
             s.Since = -1f;
+            s.OutSince = -1f;
             s.Latched = false;
             s.Waiting = false;
             s.Flicked = false;
@@ -83,8 +87,10 @@ internal static class Recall
             s.Hand = hand;
             s.Since = now;
         }
-        if (!s.Latched && !forced && Flick(player, id, pc, hand, s, now)) return;
-        if (!s.Latched && now - s.Since >= Config.RecallHoldSeconds)
+        if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
+        if (!Out(hand, pc.Head.position)) s.OutSince = -1f;
+        else if (s.OutSince < 0f) s.OutSince = now;
+        if (!s.Latched && s.OutSince >= 0f && now - s.Since >= Config.RecallHoldSeconds && now - s.OutSince >= Config.RecallHoldSeconds)
         {
             s.Latched = true;
             Trigger(player, id, hand, s);
@@ -93,7 +99,7 @@ internal static class Recall
         {
             // The chunk it was in has loaded and the hammer was found again.
             s.Waiting = false;
-            Flight.Recall(b, player, hand, farAway: true);
+            Flight.Recall(b, player, hand);
         }
     }
 
@@ -156,22 +162,26 @@ internal static class Recall
         if (Hammers.OfOwner(id) is { } b) Flight.CancelRecall(b);
     }
 
-    // The hand that's calling, or null: empty, gripping, held out from the body.
-    private static Controller Calling(PlayerController pc)
+    // An empty gripping hand, or null; one held out first, as that one may be calling.
+    private static Controller Gripping(PlayerController pc)
     {
         var head = pc.Head.position;
-        if (Calls(pc.RightController, head)) return pc.RightController;
-        if (Calls(pc.LeftController, head)) return pc.LeftController;
-        return null;
+        Controller r = pc.RightController, l = pc.LeftController;
+        bool rg = Grips(r), lg = Grips(l);
+        if (rg && Out(r, head)) return r;
+        if (lg && Out(l, head)) return l;
+        return rg ? r : lg ? l : null;
     }
 
     private static bool Holding(Controller c) =>
         c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip * 0.8f;
 
-    private static bool Calls(Controller c, Vector3 head)
+    private static bool Grips(Controller c) =>
+        c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip;
+
+    // Held out from the body, at least RecallReach sideways and not dropped below the head by more than RecallMaxDrop.
+    private static bool Out(Controller c, Vector3 head)
     {
-        if (c == null || c.Interactor == null || c.Interactor.IsInteracting) return false;
-        if (Grip(c) < Config.RecallGrip) return false;
         var hand = c.transform.position;
         var out_ = hand - head;
         float sideways = new Vector2(out_.x, out_.z).magnitude;
