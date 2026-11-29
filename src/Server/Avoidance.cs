@@ -25,6 +25,9 @@ internal static class Avoidance
         return m;
     }
 
+    // What this hammer would collide with.
+    public static int SolidFor(Bound b) => Mask(b.Pickup.gameObject.layer);
+
     private static int Mask(int layer)
     {
         if (Masks[layer] != -1) return Masks[layer];

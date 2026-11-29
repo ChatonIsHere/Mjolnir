@@ -76,11 +76,32 @@ internal static class Flight
         b.Caller = caller;
         b.CallerHand = hand;
         b.Thrower = caller;
-        b.RecallStarted = farAway ? Time.time - Config.TeleportAfterSeconds - 1f : Time.time;
+        b.RecallStarted = Time.time;
         b.Teleported = false;
+        b.TeleportNow = farAway;
+        b.StuckFrom = b.Body.position;
+        b.StuckSince = Time.time;
+        PlanSkyRoute(b, caller);
         Begin(b, Mode.Returning);
         if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called their hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
     }
+
+    // From more than SkyRouteMeters away, with open sky over both the hammer and the caller: up first, then down.
+    private static void PlanSkyRoute(Bound b, Player caller)
+    {
+        b.SkyRoute = false;
+        var head = caller.PlayerController?.Head;
+        if (b.TeleportNow || head == null) return;
+        var pos = b.Body.position;
+        float distance = Vector3.Distance(pos, head.position);
+        if (distance < Config.SkyRouteMeters || !OpenSky(b, pos) || !OpenSky(b, head.position)) return;
+        b.SkyRoute = true;
+        b.SkyHeight = Mathf.Max(pos.y, head.position.y) + Mathf.Clamp(distance * 0.3f, 20f, 60f);
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer takes the sky route: up to {b.SkyHeight:F0} m, then down.");
+    }
+
+    private static bool OpenSky(Bound b, Vector3 from) =>
+        !Physics.Raycast(from + Vector3.up, Vector3.up, 150f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
 
     public static void CancelRecall(Bound b)
     {
@@ -223,15 +244,43 @@ internal static class Flight
             Stop(b);
             return;
         }
-        if (distance <= Config.CatchRadius)
+        // Caught when the hand is that close to any part of the hammer, not just its middle.
+        if ((body.ClosestPointOnBounds(hand) - hand).sqrMagnitude <= Config.CatchRadius * Config.CatchRadius)
         {
             Catch(b);
             return;
         }
-        if (!b.Teleported && now - b.RecallStarted > Config.TeleportAfterSeconds)
+        if (!b.Teleported)
         {
-            Teleport(b, pc, hand);
-            return;
+            // A metre's progress resets the stuck clock; stuck too long, or out too long altogether, it jumps.
+            if ((pos - b.StuckFrom).sqrMagnitude > 1f)
+            {
+                b.StuckFrom = pos;
+                b.StuckSince = now;
+            }
+            if (b.TeleportNow || now - b.StuckSince > Config.TeleportAfterSeconds || now - b.RecallStarted > Config.RecallHardSeconds)
+            {
+                b.TeleportNow = false;
+                b.SkyRoute = false;
+                Teleport(b, pc, hand);
+                return;
+            }
+        }
+        // Winds up over the first moment of the recall (braking first if it was flying away).
+        float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01((now - b.RecallStarted) / Config.RecallRampSeconds);
+        ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
+        if (b.SkyRoute)
+        {
+            if (pos.y < b.SkyHeight)
+            {
+                // Climbing, leaning a little toward the caller.
+                var flat = toHand;
+                flat.y = 0f;
+                var up = (Vector3.up + (flat.sqrMagnitude > 0.01f ? flat.normalized * 0.35f : Vector3.zero)).normalized;
+                SteerAround(b, pos + up * 10f, null, f.ReturnSpeed * 1.5f * ramp, f.SteerAcceleration * 1.5f, dt);
+                return;
+            }
+            b.SkyRoute = false;
         }
         if (b.Lock != null)
         {
@@ -249,11 +298,9 @@ internal static class Flight
                 return;
             }
         }
-        // Winds up over the first moment of the recall (braking first if it was flying away), then no faster than it
-        // can still stop at the hand.
-        float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01((now - b.RecallStarted) / Config.RecallRampSeconds);
-        ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
-        float speed = Mathf.Min(f.ReturnSpeed * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
+        // Faster over a long way, and no faster than it can still stop at the hand.
+        float top = distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
+        float speed = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
         SteerAround(b, hand, pc.Entity.PrefabRoot, speed, f.SteerAcceleration * 1.5f, dt);
     }
 

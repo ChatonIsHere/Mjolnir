@@ -91,6 +91,14 @@ internal sealed class Bound
     public Controller CallerHand;
     public float RecallStarted;
     public bool Teleported;
+    // The jump to the caller comes now (the hammer was in a chunk nobody had loaded).
+    public bool TeleportNow;
+    // Where it was when it last made a metre's progress, and when: stuck for long enough, it jumps.
+    public Vector3 StuckFrom;
+    public float StuckSince;
+    // Called from far off under open sky: it climbs to this height first, then arcs down to the caller.
+    public bool SkyRoute;
+    public float SkyHeight;
     public Player Pulled;
 
     // Made kinematic because only other players hold it.

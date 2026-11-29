@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _recallHard, _skyRoute, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -29,6 +29,8 @@ internal static class Config
     public static float CatchRadius => _catchRadius.Value;
     public static float LockGiveUpSeconds => _lockGiveUp.Value;
     public static float TeleportAfterSeconds => _teleportAfter.Value;
+    public static float RecallHardSeconds => _recallHard.Value;
+    public static float SkyRouteMeters => _skyRoute.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
     public static float EmpowerSeconds => _empower.Value;
     public static float OverchargeFactor => _overcharge.Value;
@@ -62,7 +64,9 @@ internal static class Config
         _recallGrip = Entry("RecallGrip", 0.7f, "How far (0-1) the grip must be squeezed.");
         _recallReach = Entry("RecallReach", 0.4f, "How far (m) the hand must be from the head sideways or forward.");
         _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
-        _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer still on its way after this jumps to near the caller.");
+        _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer that hasn't moved a metre in this long jumps to near the caller.");
+        _recallHard = Entry("RecallHardSeconds", 15f, "A called hammer still on its way after this long jumps to near the caller, however it's doing.");
+        _skyRoute = Entry("SkyRouteMeters", 50f, "Called from further than this, with open sky over it and the caller, it climbs and arcs down.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
         _heartRaise = Entry("HeartRaise", 0.12f, "Moves Heartcall's heart spot up by this much (m), for everyone on the server.");
