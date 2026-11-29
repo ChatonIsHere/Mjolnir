@@ -88,23 +88,36 @@ public class ClientMod : MelonMod
         switch ((WireKind)m.Kind)
         {
             case WireKind.Flight:
+                bool was = FlightView.IsFlying(m.Entity);
                 FlightView.Set(m.Entity, m.On);
                 Sparks(m.Entity);
+                if (m.On && !was && Lightning.HeadOf(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
             case WireKind.Bound:
-                if (Lightning.HeadOf(m.Entity) is { } bound) Lightning.Strike(bound.position);
+                if (Lightning.HeadOf(m.Entity) is { } bound)
+                {
+                    Lightning.Strike(bound.position);
+                    Sounds.At(SoundEffect.ShockwaveHit, bound.position, bound.gameObject);
+                }
                 break;
             case WireKind.Shock:
-                if (Lightning.HeadOf(m.Entity) is { } hit) Lightning.Shock(hit.position);
+                if (Lightning.HeadOf(m.Entity) is { } hit)
+                {
+                    Lightning.Shock(hit.position);
+                    Sounds.At(SoundEffect.StingerCast, hit.position, hit.gameObject);
+                }
                 break;
             case WireKind.Overcharged:
+                bool charged = Overcharged.ContainsKey(m.Entity);
                 if (m.On && m.Level > 0) Overcharged[m.Entity] = Mathf.Clamp01(m.Level / 100f);
                 else
                 {
                     Overcharged.Remove(m.Entity);
                     NextBolt.Remove(m.Entity);
                 }
+                if (charged != Overcharged.ContainsKey(m.Entity) && Lightning.HeadOf(m.Entity) is { } held)
+                    Sounds.At(charged ? SoundEffect.HoldUpChargeOff : SoundEffect.HoldUpChargeOn, held.position, held.gameObject);
                 Sparks(m.Entity);
                 break;
             case WireKind.Admin:
@@ -126,6 +139,7 @@ public class ClientMod : MelonMod
                     // The bolt from the sky only where there's sky; the blast's sparks anywhere.
                     if (Sky.Open(blast.position)) Lightning.Strike(blast.position);
                     Lightning.Shock(blast.position);
+                    Sounds.At(SoundEffect.HugeExplosion, blast.position, blast.gameObject);
                 }
                 break;
         }
