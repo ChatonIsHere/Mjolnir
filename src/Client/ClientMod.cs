@@ -85,6 +85,7 @@ public class ClientMod : MelonMod
         if (IsServer) return;
         FlightView.Tick();
         PullView.Tick();
+        Hands.Tick();
         Lightning.Tick();
     }
 
@@ -95,6 +96,32 @@ public class ClientMod : MelonMod
         Lightning.Clear();
         Overcharged.Clear();
     }
+}
+
+// Tells the server when our hands hold something it can't see (the bank, a shrine), so it doesn't read the grip as
+// a call or a flick.
+internal static class Hands
+{
+    private static Player _me;
+    private static uint _sent = uint.MaxValue;
+
+    public static void Tick()
+    {
+        var pc = PlayerController.Current;
+        var me = pc != null ? pc.NetworkPlayer : null;
+        if (me == null) return;
+        if (!ReferenceEquals(me, _me))
+        {
+            _me = me;
+            _sent = uint.MaxValue;
+        }
+        uint busy = (Busy(pc.LeftController) ? 1u : 0u) | (Busy(pc.RightController) ? 2u : 0u);
+        if (busy == _sent) return;
+        _sent = busy;
+        Wire.SendToServer(me, WireKind.HandsBusy, busy, busy != 0);
+    }
+
+    private static bool Busy(Controller c) => c != null && c.Interactor != null && c.Interactor.IsInteracting;
 }
 
 // A hammer the server is flying: no gravity here either, and follow the server at once instead of the usual second

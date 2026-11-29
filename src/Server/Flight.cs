@@ -324,7 +324,7 @@ internal static class Flight
     {
         var caller = b.Caller;
         var pc = caller?.PlayerController;
-        if (pc == null || !pc.IsAlive || b.CallerHand == null)
+        if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(caller) || b.CallerHand == null)
         {
             Stop(b);
             return;

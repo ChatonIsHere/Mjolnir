@@ -25,6 +25,8 @@ internal static class Recall
         public int TrailNext, TrailCount;
         // A flick was made on this grip, so it doesn't also call the hammer.
         public bool Flicked;
+        // Which hands the client says hold something (1 left, 2 right).
+        public uint Busy;
     }
 
     private static readonly Dictionary<int, State> States = new();
@@ -37,9 +39,26 @@ internal static class Recall
 
     public static int Count => States.Count;
 
+    // Which hands each player's client says hold something, while any do.
+    private static readonly Dictionary<int, uint> BusyHands = new();
+
+    public static void Start() => Wire.HandsBusy += (player, busy) =>
+    {
+        if (player?.UserInfo == null) return;
+        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username}'s client says busy hands: {(busy == 0 ? "none" : busy == 1 ? "left" : busy == 2 ? "right" : "both")}.");
+        if (busy == 0) BusyHands.Remove(player.UserInfo.Identifier);
+        else BusyHands[player.UserInfo.Identifier] = busy;
+    };
+
+    // Up and about: not dead, a spirit, downed, or in the character screen.
+    public static bool Playing(Player player) =>
+        player?.StateManager?.CurrentStateType is Alta.PlayerStates.PlayerStateType.Playing or Alta.PlayerStates.PlayerStateType.Combat;
+
     public static void Left(Player player)
     {
-        if (player?.UserInfo != null) States.Remove(player.UserInfo.Identifier);
+        if (player?.UserInfo == null) return;
+        States.Remove(player.UserInfo.Identifier);
+        BusyHands.Remove(player.UserInfo.Identifier);
     }
 
     public static void Tick()
@@ -65,10 +84,11 @@ internal static class Recall
             States[id] = s;
         }
         var pc = player.PlayerController;
-        bool able = pc != null && pc.IsAlive && Skill.Has(player);
+        s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
+        bool able = pc != null && pc.IsAlive && Playing(player) && Skill.Has(player);
         bool forced = Time.time < s.ForcedUntil;
         // Once it grips, that hand is followed while it grips, wherever it goes.
-        var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand)) ? s.Hand : Gripping(pc);
+        var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
         if (hand == null || (s.Hand != null && hand != s.Hand))
         {
             if (s.Latched && !s.Flicked) Released(id);
@@ -163,21 +183,24 @@ internal static class Recall
     }
 
     // An empty gripping hand, or null; one held out first, as that one may be calling.
-    private static Controller Gripping(PlayerController pc)
+    private static Controller Gripping(PlayerController pc, State s)
     {
         var head = pc.Head.position;
         Controller r = pc.RightController, l = pc.LeftController;
-        bool rg = Grips(r), lg = Grips(l);
+        bool rg = Grips(r, pc, s), lg = Grips(l, pc, s);
         if (rg && Out(r, head)) return r;
         if (lg && Out(l, head)) return l;
         return rg ? r : lg ? l : null;
     }
 
-    private static bool Holding(Controller c) =>
-        c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip * 0.8f;
+    private static bool Holding(Controller c, PlayerController pc, State s) => Empty(c, pc, s) && Grip(c) >= Config.RecallGrip * 0.8f;
 
-    private static bool Grips(Controller c) =>
-        c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip;
+    private static bool Grips(Controller c, PlayerController pc, State s) => Empty(c, pc, s) && Grip(c) >= Config.RecallGrip;
+
+    // Holding nothing the server knows of, and nothing the client says it holds.
+    private static bool Empty(Controller c, PlayerController pc, State s) =>
+        c != null && c.Interactor != null && !c.Interactor.IsInteracting
+        && (s.Busy & (c == pc.LeftController ? 1u : c == pc.RightController ? 2u : 0u)) == 0;
 
     // Held out from the body, at least RecallReach sideways and not dropped below the head by more than RecallMaxDrop.
     private static bool Out(Controller c, Vector3 head)

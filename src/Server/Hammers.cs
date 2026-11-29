@@ -205,7 +205,7 @@ internal static class Hammers
         if (isUnload && !b.Trial)
         {
             Store.Park(b);
-            Unbind(b, "its chunk unloaded", forget: false);
+            Unbind(b, "its chunk unloaded (parked, still bound: found again when it loads)", forget: false);
         }
         else Unbind(b, "it was destroyed", forget: true);
     });

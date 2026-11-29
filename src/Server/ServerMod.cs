@@ -56,6 +56,7 @@ public class ServerMod : MelonMod
         Config.Init();
         Skill.Register();
         Wire.Start();
+        Recall.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
