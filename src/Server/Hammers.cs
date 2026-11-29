@@ -102,6 +102,10 @@ internal sealed class Bound
     public float ChargeTick;
     // Thor's raise: the charge sound is playing, and the first bolt comes at this time (0: not waiting).
     public float StrikeAt;
+    // The handle's collider: its middle is where a hand takes it. Found when it's bound.
+    public Collider Grip;
+    // In the last metre to the hand since then (0: not), for the catch that can't wait any longer.
+    public float UprightSince;
     // A call: the catch sound has started (timed to end on the catch), and whether it's being caught now.
     public bool CatchSounded;
     public bool Catching;
@@ -188,6 +192,7 @@ internal static class Hammers
             Trial = trial,
         };
         Metals.Apply(b);
+        b.Grip = Flight.FindGrip(b);
         ByEntity[b.Entity.Identifier] = b;
         if (!trial) ByOwner[owner] = b;
         b.Entity.DestroyedByScene += Destroyed;

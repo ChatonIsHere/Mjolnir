@@ -14,6 +14,10 @@ internal static class Flight
     private const float MaxSpin = 25f;
     // Called back, it turns handle first this close to the hand, so the handle meets the grip.
     private const float HandleFirstMeters = 5f;
+    // In the last metre it stands upright, head up, handle down, the handle's middle coming to the hand.
+    private const float UprightMeters = 1f;
+    // Hanging in that last metre longer than this, it's caught as it is.
+    private const float UprightCatchSeconds = 0.6f;
     // About how late a sound starts for the players after the server sends it (network and audio buffers).
     private const float SoundLatency = 0.08f;
     // Where a jumping hammer reappears: degrees off the way the caller looks (just outside a headset's view first), and
@@ -301,6 +305,11 @@ internal static class Flight
             Face(body, body.rotation * b.HeadAxis, Vector3.up, Vector3.up * Config.HoverSpin);
             return;
         }
+        if (Upright(b))
+        {
+            Face(body, body.rotation * b.HeadAxis, Vector3.up, Vector3.zero);
+            return;
+        }
         if (v.sqrMagnitude < 1f) return;
         // A WarHammer spins end over end on purpose; a rough branch handle tumbles on the way out.
         bool tumble = b.Recipe.Handle.Kind == HandleKind.Rough && b.Mode is Mode.Thrown or Mode.Homing;
@@ -314,6 +323,33 @@ internal static class Flight
             && (Hand(b.CallerHand) - body.position).sqrMagnitude < HandleFirstMeters * HandleFirstMeters;
         var want = handleFirst ? -v.normalized : v.normalized;
         Face(body, body.rotation * b.HeadAxis, want, Vector3.zero);
+    }
+
+    // Called back, in the last metre to the hand (by the handle).
+    private static bool Upright(Bound b) =>
+        b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
+        && (GripPoint(b) - Hand(b.CallerHand)).sqrMagnitude < UprightMeters * UprightMeters;
+
+    // Where a hand takes it: the middle of the handle (the middle of the hammer if the handle can't be found).
+    private static Vector3 GripPoint(Bound b) => b.Grip != null ? b.Grip.bounds.center : b.Body.worldCenterOfMass;
+
+    // The handle's biggest solid collider.
+    public static Collider FindGrip(Bound b)
+    {
+        if (!Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle)) return null;
+        Collider best = null;
+        float size = 0f;
+        foreach (var c in handle.GetComponentsInChildren<Collider>())
+        {
+            if (c == null || c.isTrigger) continue;
+            float s = c.bounds.size.sqrMagnitude;
+            if (s > size)
+            {
+                best = c;
+                size = s;
+            }
+        }
+        return best;
     }
 
     // Turns the head axis toward the wanted way, plus any extra spin.
@@ -384,9 +420,20 @@ internal static class Flight
             Stop(b);
             return;
         }
-        // Caught when the hand is that close to any part of the hammer, not just its middle.
-        if ((body.ClosestPointOnBounds(hand) - hand).sqrMagnitude <= Config.CatchRadius * Config.CatchRadius)
+        // Caught when the handle's middle reaches the hand (it comes in upright for that), or when it has hung in
+        // the last metre too long.
+        var grip = GripPoint(b);
+        float gripGap = (grip - hand).magnitude;
+        if (gripGap > UprightMeters || b.Lock != null) b.UprightSince = 0f;
+        else if (b.UprightSince == 0f)
         {
+            b.UprightSince = now;
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer is within a metre of the hand ({distance:F2} m from its middle), turning upright.");
+        }
+        if (gripGap <= Config.CatchRadius || (b.UprightSince > 0f && now - b.UprightSince > UprightCatchSeconds))
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer caught by {(gripGap <= Config.CatchRadius ? "the handle" : "waiting")}: handle {gripGap:F2} m from the hand"
+                + $"{(b.UprightSince > 0f ? $", {now - b.UprightSince:F2} s upright" : "")}.");
             Catch(b);
             return;
         }
@@ -451,8 +498,8 @@ internal static class Flight
         // The catch sound, started so its catch lands on the real one (from partway in if it's nearly there).
         if (!b.CatchSounded && !b.TeleportNow)
         {
-            // From the nearest part of the hammer, as the catch is; and the sound reaches the players a little late.
-            float gap = (body.ClosestPointOnBounds(hand) - hand).magnitude;
+            // From the handle's middle, as the catch is; and the sound reaches the players a little late.
+            float gap = gripGap;
             float eta = TimeToHand(b, f, gap, Vector3.Dot(body.velocity, toHand / Mathf.Max(0.01f, distance)), now) - SoundLatency;
             if (eta <= Config.CatchLeadSeconds)
             {
@@ -462,7 +509,10 @@ internal static class Flight
             }
         }
         float speed = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
-        SteerAround(b, hand, pc.Entity.PrefabRoot, speed, f.SteerAcceleration * 1.5f, dt);
+        // Close in, it aims to put the handle's middle in the hand, not its own middle.
+        var goal = distance < HandleFirstMeters ? hand + (pos - grip) : hand;
+        SteerAround(b, goal, pc.Entity.PrefabRoot, Mathf.Min(speed, Mathf.Sqrt(2f * f.SteerAcceleration * gripGap) + 1f),
+            f.SteerAcceleration * 1.5f, dt);
     }
 
     private static readonly Collider[] Near = new Collider[16];
