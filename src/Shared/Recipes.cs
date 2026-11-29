@@ -22,6 +22,8 @@ internal sealed class FlightProfile
     public float EmpoweredVerticalDegrees = 25f;
     public float EmpoweredRangeMeters = 40f;
     public float EmpoweredDamageMaxMultiplier = 2.6f;
+    // The head's speed against the standard Hammer Head's (dashes use it too).
+    public float SpeedScale = 1f;
 
     public float Cone(bool empowered) => empowered ? EmpoweredConeDegrees : HomingConeDegrees;
     public float Vertical(bool empowered) => empowered ? EmpoweredVerticalDegrees : HomingVerticalDegrees;
@@ -29,21 +31,70 @@ internal sealed class FlightProfile
     public float DamageMax(bool empowered) => empowered ? EmpoweredDamageMaxMultiplier : DamageMaxMultiplier;
 }
 
-// A head and handle that can be bound. Add an entry to make another build bindable.
+// What a hammer does after it hits something alive in flight.
+internal enum HeadKind
+{
+    // Hammer Head Small: quick, light, ricochets to the next target (twice, at 70% each time).
+    Nimble,
+    // Hammer Head: the standard; springs back to the thrower's empty hand.
+    Smith,
+    // Metal Hammer Head: goes through (twice, at 80% each time).
+    Breaker,
+    // WarHammer: slow and heavy, spins end over end and hits everything it passes.
+    Maul,
+}
+
+internal sealed class HeadType
+{
+    public uint Prefab;
+    public string Name;
+    public HeadKind Kind;
+    // Ingots to forge it (3, 5, 8, 13): speed and turning scale from this.
+    public int Ingots;
+    // How much of the distance bonus it gets (heavy heads hit hard already).
+    public float BonusShare;
+}
+
+// A head and handle that can be bound.
 internal sealed class HammerRecipe
 {
     public string Name;
     public uint HandlePrefab;
     public uint HeadPrefab;
+    public HeadType Head;
     public FlightProfile Flight = new();
 }
 
 internal static class Recipes
 {
-    public static readonly List<HammerRecipe> All = new()
+    // The game's hammer heads (from `mjolnir hammerparts Hammer`), and the handles with a slot that takes them.
+    public static readonly HeadType[] Heads =
     {
-        new HammerRecipe { Name = "Hammer Head on Rod Medium", HandlePrefab = 44204, HeadPrefab = 43146 },
+        new HeadType { Prefab = 43146, Name = "Hammer Head", Kind = HeadKind.Smith, Ingots = 5, BonusShare = 1f },
+        new HeadType { Prefab = 15476, Name = "Hammer Head Small", Kind = HeadKind.Nimble, Ingots = 3, BonusShare = 1f },
+        new HeadType { Prefab = 22876, Name = "Metal Hammer Head", Kind = HeadKind.Breaker, Ingots = 8, BonusShare = 0.8f },
+        new HeadType { Prefab = 9630, Name = "WarHammer", Kind = HeadKind.Maul, Ingots = 13, BonusShare = 0.48f },
     };
+
+    private static readonly (uint Prefab, string Name)[] Handles =
+    {
+        (44204, "Rod Medium"), (59588, "Rod Slim 40cm"), (44066, "Rod Long"), (57838, "Handle Tonfa"),
+        (19180, "Handle Medium Straight"), (20300, "Handle Long Straight"), (61856, "Handle Medium Cool"),
+        (25290, "Handle Large Cool"), (61098, "Handle Large Branch"), (24220, "Hebios Handle Naginata"),
+    };
+
+    // Every head on every handle. The first is Hammer Head on Rod Medium (the practice stand-in, and the old name,
+    // so saved bindings still match).
+    public static readonly List<HammerRecipe> All = Build();
+
+    private static List<HammerRecipe> Build()
+    {
+        var all = new List<HammerRecipe>();
+        foreach (var head in Heads)
+            foreach (var (prefab, name) in Handles)
+                all.Add(new HammerRecipe { Name = $"{head.Name} on {name}", HandlePrefab = prefab, HeadPrefab = head.Prefab, Head = head });
+        return all;
+    }
 
     // The recipe this pickup is, or null: a top-level part with exactly one other part on it, the two being a
     // recipe's head and handle (whichever of them the game makes the top).

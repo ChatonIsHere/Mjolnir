@@ -64,12 +64,15 @@ internal static class Targets
     }
 
     // The best target ahead of a flying hammer, or null. Skips anything already targeted this throw.
-    public static Target Find(Bound b, Vector3 from, Vector3 direction, FlightProfile profile)
+    // rangeOverride and coneOverride (degrees either way, both axes) replace the profile's when above 0.
+    public static Target Find(Bound b, Vector3 from, Vector3 direction, FlightProfile profile, float rangeOverride = 0f,
+        float coneOverride = 0f)
     {
         ScanOnce();
-        float range = profile.Range(b.Empowered);
+        float range = rangeOverride > 0f ? rangeOverride : profile.Range(b.Empowered);
         float cone = profile.Cone(b.Empowered), vertical = profile.Vertical(b.Empowered);
         if (Time.time < b.WideConeUntil) cone = vertical = Config.DashConeDegrees;
+        if (coneOverride > 0f) cone = vertical = coneOverride;
         Target best = null;
         float bestDistance = float.MaxValue;
         for (int i = Creatures.Count - 1; i >= 0; i--)

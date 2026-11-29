@@ -40,6 +40,7 @@ internal static class Flight
             return;
         }
         b.Targeted.Clear();
+        b.Hits = 0;
         b.Lock = null;
         b.Caller = null;
         b.Distance = 0f;
@@ -138,6 +139,7 @@ internal static class Flight
         // From rest (or a hover) it's a new flight; mid-throw, the distance flown so far still counts.
         if (b.Mode is Mode.Idle or Mode.Hover) b.Distance = 0f;
         b.Targeted.Clear();
+        b.Hits = 0;
         b.Lock = null;
         b.Caller = null;
         b.Thrower = owner;
@@ -205,6 +207,8 @@ internal static class Flight
         b.Caller = null;
         b.CallerHand = null;
         b.Targeted.Clear();
+        b.Hits = 0;
+        Unignore(b);
         b.ChargedSkill = null;
         b.ChargedMultiplier = 1f;
         b.Thrower = null;
@@ -237,7 +241,7 @@ internal static class Flight
         switch (b.Mode)
         {
             case Mode.Thrown:
-                if (now < b.DashUntil) Steer(body, b.DashDirection * Config.DashSpeed, 150f, dt);
+                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), 150f, dt);
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
@@ -267,8 +271,25 @@ internal static class Flight
                 Steer(body, d > 0.01f ? (at - pos) * (Mathf.Min(6f, Mathf.Sqrt(2f * 20f * d)) / d) : Vector3.zero, 25f, dt);
                 break;
         }
-        if (b.Flying) Orient(b);
+        if (!b.Flying) return;
+        // A WarHammer hits everything it passes, out and back (not in the last few metres to the hand).
+        if (b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b) && now >= b.NextSweep)
+        {
+            b.NextSweep = now + 0.05f;
+            Blast.Sweep(b, body.worldCenterOfMass, SweepMeters);
+            if (!b.Flying) return;
+        }
+        Orient(b);
+        b.LastVelocity = body.velocity;
     }
+
+    private const float SweepMeters = 1.6f;
+    private const float SpinRate = 16f;
+
+    // Spinning end over end: a WarHammer on its way, until it's close enough to the hand to turn handle first.
+    private static bool Spinning(Bound b) =>
+        b.Mode is Mode.Thrown or Mode.Homing
+        || (b.Mode == Mode.Returning && (b.CallerHand == null || (Hand(b.CallerHand) - b.Body.position).sqrMagnitude > HandleFirstMeters * HandleFirstMeters));
 
     // Head first on the way, handle first in the last few metres to the hand.
     private static void Orient(Bound b)
@@ -281,6 +302,12 @@ internal static class Flight
             return;
         }
         if (v.sqrMagnitude < 1f) return;
+        if (b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b))
+        {
+            var axis = Vector3.Cross(v, Vector3.up);
+            body.angularVelocity = (axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right) * SpinRate;
+            return;
+        }
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
             && (Hand(b.CallerHand) - body.position).sqrMagnitude < HandleFirstMeters * HandleFirstMeters;
         var want = handleFirst ? -v.normalized : v.normalized;
@@ -492,12 +519,88 @@ internal static class Flight
         if (b.Mode == Mode.Homing) Stop(b);
     }
 
-    // A hit through the damage hook on a living thing.
-    public static void Struck(Bound b, uint target)
+    // Ricochets and pierces get weaker with each creature already hit this throw.
+    public static float ChainMultiplier(Bound b) => b.Hits == 0 ? 1f : b.Recipe.Head.Kind switch
     {
-        b.Targeted.Add(target);
-        if (b.Lock != null && b.Lock.Id == target) b.Lock = null;
-        if (b.Mode is Mode.Thrown or Mode.Homing) Stop(b);
+        HeadKind.Nimble => Mathf.Pow(0.7f, b.Hits),
+        HeadKind.Breaker => Mathf.Pow(0.8f, b.Hits),
+        _ => 1f,
+    };
+
+    // A living thing was hit (directly, or by a WarHammer's sweep). On the way out, what happens next is the head's:
+    // a small one ricochets to the next target, a standard one springs back to the thrower, a metal one goes through,
+    // a WarHammer spins on through. Called back, it carries on to the hand.
+    public static void Struck(Bound b, Alta.Networking.NetworkEntity target)
+    {
+        b.Targeted.Add(target.Identifier);
+        if (b.Lock != null && b.Lock.Id == target.Identifier) b.Lock = null;
+        b.Hits++;
+        if (b.Mode is not (Mode.Thrown or Mode.Homing)) return;
+        switch (b.Recipe.Head.Kind)
+        {
+            case HeadKind.Nimble when b.Hits <= 2 && Ricochet(b):
+                return;
+            case HeadKind.Breaker when b.Hits <= 2:
+            case HeadKind.Maul:
+                PassThrough(b, target);
+                return;
+            case HeadKind.Smith when Rebound(b):
+                return;
+        }
+        Stop(b);
+    }
+
+    // Off to the nearest other target within 8 m, any direction.
+    private static bool Ricochet(Bound b)
+    {
+        var pos = b.Body.position;
+        var t = Targets.Find(b, pos, b.LastVelocity.sqrMagnitude > 0.01f ? b.LastVelocity.normalized : Vector3.up, b.Recipe.Flight, 8f, 180f);
+        if (t == null) return false;
+        float speed = Mathf.Max(b.LastVelocity.magnitude, b.Recipe.Flight.MinFlightSpeed);
+        b.Body.velocity = (t.Aim - pos).normalized * speed;
+        Lock(b, t, Mode.Homing);
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer ricocheted to {t.Entity.SafeName} ({b.Hits} hit so far).");
+        return true;
+    }
+
+    // Through it and on: the same way, no longer colliding with it, free to find the next.
+    private static void PassThrough(Bound b, Alta.Networking.NetworkEntity target)
+    {
+        var mine = b.Pickup.GetComponentsInChildren<Collider>();
+        foreach (var theirs in target.GetComponentsInChildren<Collider>())
+        {
+            if (theirs == null || theirs.isTrigger) continue;
+            foreach (var c in mine)
+            {
+                if (c == null || c.isTrigger) continue;
+                Physics.IgnoreCollision(c, theirs, true);
+                b.Ignored.Add((c, theirs));
+            }
+        }
+        if (b.LastVelocity.sqrMagnitude > 0.01f) b.Body.velocity = b.LastVelocity;
+        b.Lock = null;
+        b.Mode = Mode.Thrown;
+        b.NextScan = 0f;
+    }
+
+    private static void Unignore(Bound b)
+    {
+        foreach (var (a, c) in b.Ignored)
+            if (a != null && c != null) Physics.IgnoreCollision(a, c, false);
+        b.Ignored.Clear();
+    }
+
+    // Back to the thrower's empty hand, if they have one and are up and about.
+    private static bool Rebound(Bound b)
+    {
+        var thrower = b.Thrower;
+        var pc = thrower?.PlayerController;
+        if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(thrower)) return false;
+        Controller hand = !pc.RightController.Interactor.IsInteracting ? pc.RightController
+            : !pc.LeftController.Interactor.IsInteracting ? pc.LeftController : null;
+        if (hand == null) return false;
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer springs back to {thrower.UserInfo.Username}.");
+        return Recall(b, thrower, hand);
     }
 
     // Hitting the world on an unlocked throw ends the flight. Locked on, or on the way back, it keeps going: the

@@ -135,21 +135,25 @@ internal static class Config
         foreach (var recipe in Recipes.All)
         {
             var f = recipe.Flight;
+            // Lighter heads fly and turn faster, heavier ones slower, against the standard 5-ingot Hammer Head.
+            float ratio = 5f / System.Math.Max(1, recipe.Head.Ingots);
+            float speed = (float)System.Math.Pow(ratio, 0.35), turn = (float)System.Math.Pow(ratio, 0.5);
+            f.SpeedScale = speed;
             f.FreeFlightSeconds = _freeFlight.Value;
             f.HomingRangeMeters = _homingRange.Value;
             f.HomingConeDegrees = _homingCone.Value;
             f.HomingVerticalDegrees = _homingVertical.Value;
-            f.SteerAcceleration = _steer.Value;
-            f.MinFlightSpeed = _minSpeed.Value;
-            f.ReturnSpeed = _returnSpeed.Value;
+            f.SteerAcceleration = _steer.Value * turn;
+            f.MinFlightSpeed = _minSpeed.Value * speed;
+            f.ReturnSpeed = _returnSpeed.Value * speed;
             f.DamageStartMeters = _damageStart.Value;
             f.DamageFullMeters = _damageFull.Value;
-            f.DamageMaxMultiplier = _damageMax.Value;
+            f.DamageMaxMultiplier = 1f + (_damageMax.Value - 1f) * recipe.Head.BonusShare;
             f.EffectivenessFloor = _effFloor.Value;
             f.EmpoweredConeDegrees = _l2Cone.Value;
             f.EmpoweredVerticalDegrees = _l2Vertical.Value;
             f.EmpoweredRangeMeters = _l2Range.Value;
-            f.EmpoweredDamageMaxMultiplier = _l2Damage.Value;
+            f.EmpoweredDamageMaxMultiplier = 1f + (_l2Damage.Value - 1f) * recipe.Head.BonusShare;
         }
     }
 }

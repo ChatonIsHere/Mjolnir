@@ -74,6 +74,12 @@ internal sealed class Bound
     public Vector3 HeadAxis = Vector3.up;
     public float DetourUntil;
     public readonly HashSet<uint> Targeted = new();
+    // Creatures hit this throw (ricochets and pierces get weaker with each), its velocity before the physics step
+    // (a pierce carries on with it), and the collider pairs a pass-through switched off until the flight ends.
+    public int Hits;
+    public Vector3 LastVelocity;
+    public float NextSweep;
+    public readonly List<(Collider, Collider)> Ignored = new();
     public PickupBasedSkill ChargedSkill;
     // Empowered by Heartcall until then: the wider cone, more range, higher damage cap, and Heartcall's glow.
     public float EmpoweredUntil;
