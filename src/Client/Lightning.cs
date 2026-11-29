@@ -30,6 +30,7 @@ internal static class Lightning
         public float NextJag;
         public Transform Follow;  // the hammer head a crackle stays on
         public uint Entity;
+        public float Reach = 0.45f;  // how far a crackle's arcs jump out
     }
 
     private static readonly List<Effect> Effects = new();
@@ -69,14 +70,16 @@ internal static class Lightning
         Effects.Add(e);
     }
 
-    // Arcs round the head of a flying hammer until Stop.
-    public static void Crackle(uint entity, Transform head)
+    // Arcs round the head of a flying or charged hammer until Stop: more, brighter and reaching further with charge (0-1).
+    public static void Crackle(uint entity, Transform head, float charge = 0f)
     {
         Stop(entity);
-        var e = New("Mjolnir crackle", head.position, 1.5f, 3f, 0f);
+        var e = New("Mjolnir crackle", head.position, 1.5f + 6f * charge, 3f + 5f * charge, 0f);
         e.Follow = head;
         e.Entity = entity;
-        for (int i = 0; i < 3; i++) AddBolt(e, head.position, head.position, 0.08f, 0.025f, 6);
+        e.Reach = 0.45f + 0.6f * charge;
+        int arcs = 3 + Mathf.RoundToInt(7f * charge);
+        for (int i = 0; i < arcs; i++) AddBolt(e, head.position, head.position, 0.08f + 0.1f * charge, 0.025f + 0.02f * charge, 6);
         Effects.Add(e);
     }
 
@@ -179,7 +182,7 @@ internal static class Lightning
         foreach (var b in e.Bolts)
         {
             b.From = at + Random.insideUnitSphere * 0.12f;
-            b.To = at + Random.onUnitSphere * Random.Range(0.25f, 0.45f);
+            b.To = at + Random.onUnitSphere * Random.Range(0.25f, e.Reach);
         }
     }
 

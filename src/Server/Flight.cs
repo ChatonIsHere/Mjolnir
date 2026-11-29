@@ -14,9 +14,10 @@ internal static class Flight
     private const float MaxSpin = 25f;
     // Called back, it turns handle first this close to the hand, so the handle meets the grip.
     private const float HandleFirstMeters = 5f;
-    private static int _mask = -1;
-    private static int Mask => _mask != -1 ? _mask : _mask = LayerMask.GetMask("Default", "Terrain");
-    private static readonly float[] TeleportYaws = { 0f, 35f, -35f, 70f, -70f, 110f, -110f, 150f, -150f, 180f };
+    // Where a jumping hammer reappears: degrees off the way the caller looks (just outside a headset's view first), and
+    // fractions of TeleportRadius, furthest first.
+    private static readonly float[] TeleportYaws = { 65f, 80f, 55f, 100f, 125f, 150f, 180f };
+    private static readonly float[] TeleportReach = { 1f, 0.75f, 0.5f, 0.3f };
 
     // A thrown release by its owner. charged is the Power Strike or Power Hit they had charged as they let go.
     public static void Thrown(Bound b, Player thrower, PickupBasedSkill charged, float chargedMultiplier)
@@ -88,6 +89,7 @@ internal static class Flight
         b.Thrower = caller;
         b.RecallStarted = Time.time;
         b.Teleported = false;
+        b.Jumps = 0;
         b.TeleportNow = Vector3.Distance(Hand(hand), b.Body.position) > Config.RecallJumpMeters;
         b.StuckFrom = b.Body.position;
         b.StuckSince = Time.time;
@@ -105,14 +107,11 @@ internal static class Flight
         if (b.TeleportNow || head == null) return;
         var pos = b.Body.position;
         float distance = Vector3.Distance(pos, head.position);
-        if (distance < Config.SkyRouteMeters || !OpenSky(b, pos) || !OpenSky(b, head.position)) return;
+        if (distance < Config.SkyRouteMeters || !Sky.Open(pos) || !Sky.Open(head.position)) return;
         b.SkyRoute = true;
         b.SkyHeight = Mathf.Max(pos.y, head.position.y) + Mathf.Clamp(distance * 0.3f, 20f, 60f);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer takes the sky route: up to {b.SkyHeight:F0} m, then down.");
     }
-
-    private static bool OpenSky(Bound b, Vector3 from) =>
-        !Physics.Raycast(from + Vector3.up, Vector3.up, 150f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
 
     // A flick up: rise to grabbing height where it is and hang there a while, handle down.
     public static void Hover(Bound b, Player owner)
@@ -354,21 +353,29 @@ internal static class Flight
             Catch(b);
             return;
         }
-        if (!b.Teleported)
+        // A metre's progress resets the stuck clock. Stuck too long, it jumps (again, if it gets stuck after a jump),
+        // or right by the hand, it's simply caught; out too long altogether, it jumps once.
+        if ((pos - b.StuckFrom).sqrMagnitude > 1f)
         {
-            // A metre's progress resets the stuck clock; stuck too long, or out too long altogether, it jumps.
-            if ((pos - b.StuckFrom).sqrMagnitude > 1f)
-            {
-                b.StuckFrom = pos;
-                b.StuckSince = now;
-            }
-            if (b.TeleportNow || now - b.StuckSince > Config.TeleportAfterSeconds || now - b.RecallStarted > Config.RecallHardSeconds)
-            {
-                b.TeleportNow = false;
-                b.SkyRoute = false;
-                Teleport(b, pc, hand);
-                return;
-            }
+            b.StuckFrom = pos;
+            b.StuckSince = now;
+        }
+        bool stuck = now - b.StuckSince > Config.TeleportAfterSeconds;
+        if (stuck && distance < 3f)
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer was stuck {distance:F1} m from the hand: caught.");
+            Catch(b);
+            return;
+        }
+        if (b.TeleportNow || stuck || (!b.Teleported && now - b.RecallStarted > Config.RecallHardSeconds))
+        {
+            if (stuck && Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer was stuck at {pos:F1}, touching {Touching(b, pos)}.");
+            b.TeleportNow = false;
+            b.SkyRoute = false;
+            Teleport(b, pc, hand);
+            b.StuckFrom = b.Body.position;
+            b.StuckSince = now;
+            return;
         }
         // Winds up over the first moment of the recall (braking first if it was flying away).
         float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01((now - b.RecallStarted) / Config.RecallRampSeconds);
@@ -406,6 +413,25 @@ internal static class Flight
         float top = distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed;
         float speed = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
         SteerAround(b, hand, pc.Entity.PrefabRoot, speed, f.SteerAcceleration * 1.5f, dt);
+    }
+
+    private static readonly Collider[] Near = new Collider[16];
+
+    // For the log: what's within half a metre of a stuck hammer, besides itself.
+    private static string Touching(Bound b, Vector3 pos)
+    {
+        int n = Physics.OverlapSphereNonAlloc(pos, 0.5f, Near, ~0, QueryTriggerInteraction.Ignore);
+        var s = new System.Text.StringBuilder();
+        for (int i = 0; i < n; i++)
+        {
+            var c = Near[i];
+            Near[i] = null;
+            if (c == null || (c.attachedRigidbody != null && c.attachedRigidbody == b.Body)) continue;
+            var root = c.GetComponentInParent<Alta.Networking.NetworkEntity>()?.PrefabRoot;
+            s.Append(c.name).Append(" (").Append(LayerMask.LayerToName(c.gameObject.layer)).Append(", ")
+                .Append(root != null ? root.SafeName : "no entity").Append(") ");
+        }
+        return s.Length > 0 ? s.ToString().Trim() : "nothing";
     }
 
     private static void Lock(Bound b, Target t, Mode mode)
@@ -495,28 +521,64 @@ internal static class Flight
         if (Config.Debug) Core.Log.Msg($"{name} caught {(name == b.OwnerName ? "their" : b.OwnerName + "'s")} hammer.");
     }
 
-    // Too long on the way: jump to somewhere near the caller they can see, and fly the rest.
+    // Too long on the way, or too far to fly in time: it reappears as far off as it can (up to TeleportRadius), where
+    // the caller can see it but just outside where they're looking, on the side it really is, already flying in. It
+    // looks as if it came all the way.
     private static void Teleport(Bound b, PlayerController pc, Vector3 hand)
     {
         b.Teleported = true;
+        int first = Mathf.Min(b.Jumps++, TeleportReach.Length - 1);
+        int solid = Avoidance.SolidFor(b);
         var head = pc.Head.position;
-        var away = b.Body.position - head;
-        away.y = 0f;
-        if (away.sqrMagnitude < 0.01f) away = pc.Head.forward;
-        away.y = 0f;
-        away.Normalize();
-        float radius = Mathf.Max(2f, Config.TeleportRadius * 0.8f);
-        foreach (float yaw in TeleportYaws)
+        var forward = pc.Head.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+        forward.Normalize();
+        var toHammer = b.Body.position - head;
+        float side = Vector3.Dot(toHammer, Vector3.Cross(Vector3.up, forward)) >= 0f ? 1f : -1f;
+        float far = Mathf.Max(8f, Config.TeleportRadius);
+        for (int r = first; r < TeleportReach.Length; r++)
         {
-            var point = head + Quaternion.Euler(0f, yaw, 0f) * away * radius + Vector3.up * 1.5f;
-            if (Physics.CheckSphere(point, 0.4f, Mask, QueryTriggerInteraction.Ignore)) continue;
-            if (Physics.Linecast(point, hand, Mask, QueryTriggerInteraction.Ignore)) continue;
-            MoveTo(b, point, (hand - point).normalized * b.Recipe.Flight.MinFlightSpeed);
-            if (b.Pulled?.PlayerController != null) b.Pulled.PlayerController.ForceTeleportTo(point - Vector3.up * 1.2f);
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer jumped to {Vector3.Distance(point, head):F1} m from them.");
-            return;
+            float distance = Mathf.Max(6f, far * TeleportReach[r]);
+            foreach (float yaw in TeleportYaws)
+                for (int k = 0; k < 2; k++)
+                {
+                    float sign = k == 0 ? side : -side;
+                    var point = head + Quaternion.Euler(0f, yaw * sign, 0f) * forward * distance + Vector3.up * (1.5f + distance * 0.1f);
+                    if (Physics.CheckSphere(point, 0.4f, solid, QueryTriggerInteraction.Ignore)) continue;
+                    // In the caller's sight, and a clear flight to their hand.
+                    if (!Sees(point, head, solid) || !Sees(point, hand, solid)) continue;
+                    MoveTo(b, point, (hand - point).normalized * b.Recipe.Flight.ReturnSpeed);
+                    if (b.Pulled?.PlayerController != null)
+                        b.Pulled.PlayerController.ForceTeleportTo(Physics.Raycast(point, Vector3.down, out var ground, 50f, solid, QueryTriggerInteraction.Ignore)
+                            ? ground.point : point - Vector3.up * 1.2f);
+                    if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer jumped to {Vector3.Distance(point, head):F1} m from its caller, {yaw:F0} degrees off their view.");
+                    return;
+                }
         }
-        if (Config.Debug) Core.Log.Msg($"No clear spot near {b.OwnerName}; the hammer keeps flying.");
+        if (Config.Debug) Core.Log.Msg($"No clear spot near {b.OwnerName}'s caller; the hammer keeps flying.");
+    }
+
+    private static readonly RaycastHit[] SightHits = new RaycastHit[16];
+
+    // Nothing the hammer would hit between the two points; players and items don't count (the caller's own body is
+    // at one end).
+    private static bool Sees(Vector3 from, Vector3 to, int mask)
+    {
+        var way = to - from;
+        float length = way.magnitude;
+        if (length < 0.01f) return true;
+        int n = Physics.RaycastNonAlloc(from, way / length, SightHits, length, mask, QueryTriggerInteraction.Ignore);
+        bool clear = true;
+        for (int i = 0; i < n; i++)
+        {
+            var c = SightHits[i].collider;
+            SightHits[i] = default;
+            if (!clear || c == null) continue;
+            if (c.GetComponentInParent<PlayerController>() != null || c.GetComponentInParent<Pickup>() != null) continue;
+            clear = false;
+        }
+        return clear;
     }
 
     private static void MoveTo(Bound b, Vector3 point, Vector3 velocity)

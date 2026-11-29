@@ -20,8 +20,8 @@ public static class Commands
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
-                + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? ", overcharged" : "")}, "
-                + $"at {b.Body.position:F1}.");
+                + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
+                + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}.");
         return s.ToString();
     }
 
@@ -144,15 +144,14 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("overcharge", "Empower and overcharge the player's bound hammer, as Heartcall held twice as long would, for tests.")]
-    private static string Overcharge(Player player)
+    [Command("overcharge", "Empower the player's bound hammer and charge it with lightning (0-1, default full), as Thor's raise to the sky would, for tests.")]
+    private static string Overcharge(Player player, float level = 1f)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
-        b.Overcharged = true;
-        Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, true);
-        return $"{player.UserInfo.Username}'s hammer is empowered and overcharged for {Config.EmpowerSeconds:F0} s.";
+        Binding.SetOvercharge(b, level);
+        return $"{player.UserInfo.Username}'s hammer is empowered for {Config.EmpowerSeconds:F0} s and {b.Overcharge:P0} charged.";
     }
 
     [ServerOnly]

@@ -3,9 +3,10 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Heartcall and the hammer. Unbound: with Mjolnir owned and a valid hammer in hand, charge Heartcall (hold the hammer
-// to your heart), then raise it above your head quickly to bind it. Already yours: charging Heartcall on it empowers
-// it for a while. Read on the server from the player's Heartcall input and synced hands.
+// Heartcall and the hammer. Unbound: with Mjolnir (Worthy) owned and a valid hammer in hand, charge Heartcall (hold the
+// hammer to your heart), then raise it above your head quickly to bind it. Already yours: charging Heartcall on it
+// empowers it for a while, and with Thor the same raise calls lightning down onto it, building while it's held up.
+// Read on the server from the player's Heartcall input and synced hands.
 internal static class Binding
 {
     private const float CheckInterval = 0.1f;
@@ -18,6 +19,8 @@ internal static class Binding
         public Pickup Hammer;
         // When Heartcall was first seen charged on this hammer; 0 when it isn't.
         public float ChargedAt;
+        // Raised under a roof: said once a try.
+        public bool ToldNoSky;
     }
 
     private static readonly Dictionary<int, State> States = new();
@@ -65,7 +68,7 @@ internal static class Binding
         if (Hammers.Of(hammer) is { Trial: false } bound)
         {
             // Someone else's hammer can't be bound out from under them.
-            if (Odin.Wields(bound, player)) Charge(bound, player, heartcall, input, now);
+            if (Odin.Wields(bound, player)) Charge(bound, player, pc, hand, heartcall, input, now);
             return;
         }
         if (!States.TryGetValue(id, out var s))
@@ -81,6 +84,7 @@ internal static class Binding
         if (input == null || !input.IsActive)
         {
             s.ChargedAt = 0f;
+            s.ToldNoSky = false;
             return;
         }
         if (s.ChargedAt == 0f)
@@ -90,6 +94,13 @@ internal static class Binding
         }
         if (now - s.ChargedAt > Config.BindRaiseSeconds) return;
         if (hand.transform.position.y < pc.Head.position.y + Config.BindAboveHead) return;
+        // The lightning that binds it comes from the sky, so it has to see the sky.
+        if (!Sky.Open(hammer.transform.position))
+        {
+            if (Config.Debug && !s.ToldNoSky) Core.Log.Msg($"{player.UserInfo.Username} raised a hammer under a roof: no lightning, no binding.");
+            s.ToldNoSky = true;
+            return;
+        }
 
         // Raised to the sky in time: bound. The Heartcall charge is spent on it.
         input.Reset(isCallingEvent: true);
@@ -129,29 +140,60 @@ internal static class Binding
         s.PracticeWasActive = active;
     }
 
-    // Heartcall on your own bound hammer. The moment it charges, the hammer is empowered; held at the heart for twice
-    // Heartcall's time, it's overcharged. Heartcall itself carries on as normal, forging bonus and all.
-    private static void Charge(Bound b, Player player, PickupBasedSkill heartcall, ISkillInputMethod input, float now)
+    // Heartcall on a bound hammer you wield. The moment it charges, the hammer is empowered (Heartcall itself carries
+    // on as normal, forging bonus and all). With Thor, raising it above your head soon after, the binding gesture,
+    // brings lightning down onto it (no level-up this time), and it builds the longer it's held up.
+    private static void Charge(Bound b, Player player, PlayerController pc, Controller hand, PickupBasedSkill heartcall,
+        ISkillInputMethod input, float now)
     {
+        // Held in both hands, it's seen twice a look.
+        if (b.ChargeTick == now) return;
+        b.ChargeTick = now;
         bool active = input != null && input.IsActive;
-        if (active && !b.HeartcallWasActive) Empower(b, player, heartcall);
+        if (active && !b.HeartcallWasActive)
+        {
+            Empower(b, player, heartcall);
+            b.RaiseUntil = now + Config.BindRaiseSeconds;
+        }
         b.HeartcallWasActive = active;
 
-        var structure = heartcall?.InputStructure as HandPositionStructure;
-        var helper = player.GetComponent<PlayerToolBasedSkillHelper>();
-        bool atHeart = structure != null && helper != null && helper.HeldInteractables.TryGetValue(b.Pickup, out var handler)
-            && structure.IsInPosition(handler);
-        if (!atHeart)
+        if (hand.transform.position.y < pc.Head.position.y + Config.BindAboveHead)
         {
-            b.AtHeartSince = 0f;
+            b.Charging = false;
             return;
         }
-        if (b.AtHeartSince == 0f) b.AtHeartSince = now;
-        if (b.Overcharged || !b.Empowered || now - b.AtHeartSince < structure.TimeInPositionToActivate * Config.OverchargeFactor) return;
-        b.Overcharged = true;
-        Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, true);
-        Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
-        if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} overcharged their hammer.");
+        // Lightning comes from the sky: under a roof nothing starts, and a charge already building holds where it is.
+        bool sky = Sky.Open(b.Pickup.transform.position);
+        if (!b.Charging)
+        {
+            if (now > b.RaiseUntil || !(Skill.Level(player) >= 2 || Odin.IsOn(player))) return;
+            if (!sky) return;
+            b.Charging = true;
+            b.RaiseUntil = 0f;
+            b.Overcharge = Mathf.Max(b.Overcharge, Config.OverchargeStart);
+            Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
+            if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} called lightning down onto {b.OwnerName}'s hammer.");
+        }
+        else if (sky) b.Overcharge = Mathf.Min(1f, b.Overcharge + CheckInterval / Mathf.Max(0.1f, Config.OverchargeBuildSeconds));
+        b.OverchargedUntil = now + Config.OverchargeSeconds;
+        SendCharge(b);
+    }
+
+    // The console's way in, for tests.
+    public static void SetOvercharge(Bound b, float level)
+    {
+        b.Overcharge = Mathf.Clamp01(level);
+        b.OverchargedUntil = Time.time + Config.OverchargeSeconds;
+        SendCharge(b);
+    }
+
+    // Clients draw the charge in tenths, so a new tenth is worth telling them.
+    private static void SendCharge(Bound b)
+    {
+        int level = Mathf.CeilToInt(b.Overcharge * 10f) * 10;
+        if (level == b.SentLevel || b.Entity == null) return;
+        b.SentLevel = level;
+        Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, level > 0, level: (uint)level);
     }
 
     // Empowered for a while. Heartcall's glow is put on the hammer itself, so it stays on in flight (the game drops
@@ -176,16 +218,16 @@ internal static class Binding
         b.EmpowerSkill = null;
         b.EmpowerPlayer = null;
         b.EmpoweredUntil = 0f;
-        EndOvercharge(b);
         if (player != null && b.Pickup != null)
             Core.Guard("end empower", () => skill.SetEffectActive(b.Pickup, player, isEffectActive: false));
     }
 
     public static void EndOvercharge(Bound b)
     {
+        b.Charging = false;
         if (!b.Overcharged) return;
-        b.Overcharged = false;
-        if (b.Entity != null) Wire.SendToAll(WireKind.Overcharged, b.Entity.Identifier, false);
+        b.Overcharge = 0f;
+        SendCharge(b);
     }
 
     // After its owner lets go: Heartcall's glow back on an empowered hammer.
@@ -195,10 +237,12 @@ internal static class Binding
             Core.Guard("empower glow", () => b.EmpowerSkill.SetEffectActive(b.Pickup, b.EmpowerPlayer, isEffectActive: true));
     }
 
-    // Each physics step for a bound hammer: an empowerment ends on time.
+    // Each physics step for a bound hammer: an empowerment ends on time, and a charge left too long fades (not mid-throw).
     public static void TickHammer(Bound b)
     {
-        if (b.EmpowerSkill != null && Time.time >= b.EmpoweredUntil) Disempower(b);
+        float now = Time.time;
+        if (b.EmpowerSkill != null && now >= b.EmpoweredUntil) Disempower(b);
+        if (b.Overcharged && !b.Charging && !b.Flying && now >= b.OverchargedUntil) EndOvercharge(b);
     }
 
     // The player's Heartcall input on that hammer, if they have Heartcall.

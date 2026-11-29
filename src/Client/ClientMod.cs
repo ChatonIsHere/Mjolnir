@@ -39,13 +39,43 @@ public class ClientMod : MelonMod
     }
 
     private static bool _seenFlight, _seenPull, _tablet, _admin;
-    private static readonly HashSet<uint> Overcharged = new();
+    // Each charged hammer's charge (0-1), and when it next draws a bolt down.
+    private static readonly Dictionary<uint, float> Overcharged = new();
+    private static readonly Dictionary<uint, float> NextBolt = new();
+    private static readonly List<uint> Scratch = new();
 
-    // Arcs crackle on a hammer while it flies or while it's overcharged.
+    // Arcs crackle on a hammer while it flies or while it's charged, more of them the more charge.
     private static void Sparks(uint entity)
     {
-        if (!FlightView.IsFlying(entity) && !Overcharged.Contains(entity)) Lightning.Stop(entity);
-        else if (Lightning.HeadOf(entity) is { } head) Lightning.Crackle(entity, head);
+        Overcharged.TryGetValue(entity, out float charge);
+        if (!FlightView.IsFlying(entity) && charge <= 0f) Lightning.Stop(entity);
+        else if (Lightning.HeadOf(entity) is { } head) Lightning.Crackle(entity, head, charge);
+    }
+
+    // Past half charged, lightning comes down onto the hammer every so often, more often the more charge.
+    private static void Bolts()
+    {
+        if (Overcharged.Count == 0) return;
+        float now = Time.time;
+        Scratch.Clear();
+        Scratch.AddRange(Overcharged.Keys);
+        foreach (var entity in Scratch)
+        {
+            float charge = Overcharged[entity];
+            if (charge < 0.5f) continue;
+            if (NextBolt.TryGetValue(entity, out float next) && now < next) continue;
+            NextBolt[entity] = now + Mathf.Lerp(2.5f, 0.8f, (charge - 0.5f) * 2f) * UnityEngine.Random.Range(0.7f, 1.3f);
+            if (Lightning.HeadOf(entity) is { } head)
+            {
+                // From the sky: none under a roof.
+                if (Sky.Open(head.position)) Lightning.Strike(head.position);
+            }
+            else
+            {
+                Overcharged.Remove(entity);
+                NextBolt.Remove(entity);
+            }
+        }
     }
 
     private static void Received(WireMessage m)
@@ -69,8 +99,12 @@ public class ClientMod : MelonMod
                 if (Lightning.HeadOf(m.Entity) is { } hit) Lightning.Shock(hit.position);
                 break;
             case WireKind.Overcharged:
-                if (m.On) Overcharged.Add(m.Entity);
-                else Overcharged.Remove(m.Entity);
+                if (m.On && m.Level > 0) Overcharged[m.Entity] = Mathf.Clamp01(m.Level / 100f);
+                else
+                {
+                    Overcharged.Remove(m.Entity);
+                    NextBolt.Remove(m.Entity);
+                }
                 Sparks(m.Entity);
                 break;
             case WireKind.Admin:
@@ -89,7 +123,8 @@ public class ClientMod : MelonMod
             case WireKind.Explode:
                 if (Lightning.HeadOf(m.Entity) is { } blast)
                 {
-                    Lightning.Strike(blast.position);
+                    // The bolt from the sky only where there's sky; the blast's sparks anywhere.
+                    if (Sky.Open(blast.position)) Lightning.Strike(blast.position);
                     Lightning.Shock(blast.position);
                 }
                 break;
@@ -102,6 +137,7 @@ public class ClientMod : MelonMod
         FlightView.Tick();
         PullView.Tick();
         Hands.Tick();
+        Bolts();
         Lightning.Tick();
     }
 
@@ -132,6 +168,7 @@ public class ClientMod : MelonMod
         PullView.Clear();
         Lightning.Clear();
         Overcharged.Clear();
+        NextBolt.Clear();
     }
 }
 

@@ -17,7 +17,7 @@ internal enum WireKind : uint
     Bound = 3,
     // The flying hammer just hit something: a burst of sparks.
     Shock = 4,
-    // Overcharged (On) or not any more: arcs crackle on the hammer, held or flying.
+    // How charged with lightning the hammer is (Level 0-100; 0 and On false: not at all): arcs crackle on it.
     Overcharged = 5,
     // An overcharged hammer's impact: lightning from the sky and a blast.
     Explode = 6,
@@ -47,6 +47,7 @@ internal struct WireMessage
     public uint Entity;
     public bool On;
     public string Text;
+    public uint Level;
 }
 
 // Messages on each player's own Player entity, so they need nothing but the game. The game never uses this entity
@@ -89,10 +90,10 @@ internal static class Wire
     }
 
     // Server: to that player's game.
-    public static void Send(Player to, WireKind kind, uint entity, bool on, string text = null)
+    public static void Send(Player to, WireKind kind, uint entity, bool on, string text = null, uint level = 0)
     {
         if (to == null || !Syncs.TryGetValue(to, out var sync)) return;
-        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
+        Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text, Level = level }));
     }
 
     // Client: to the server, about our own player.
@@ -102,9 +103,9 @@ internal static class Wire
         Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
     }
 
-    public static void SendToAll(WireKind kind, uint entity, bool on)
+    public static void SendToAll(WireKind kind, uint entity, bool on, uint level = 0)
     {
-        foreach (var pair in Syncs) Send(pair.Key, kind, entity, on);
+        foreach (var pair in Syncs) Send(pair.Key, kind, entity, on, level: level);
     }
 
     private static void Handle(Player owner, IPlayer sender, Stream stream, WireMessage message)
@@ -117,6 +118,7 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
+        if ((WireKind)message.Kind == WireKind.Overcharged) stream.SerializeBits(ref message.Level, 7);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)

@@ -114,16 +114,30 @@ internal static class Avoidance
         return Vector3.up;
     }
 
-    // Nothing but the hammer itself, its goal or the player it's flying to within that distance.
+    private const float BackOff = 0.3f;
+    private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+    // Nothing but the hammer itself, its goal or the player it's flying to within that distance. The cast starts a
+    // little behind the hammer: one that starts against a wall doesn't see the wall, and the hammer would push into it.
     private static bool Clear(Bound b, Vector3 pos, Vector3 direction, float distance, int mask, NetworkEntity goalRoot,
         out float blocked)
     {
         blocked = distance;
-        if (!Physics.SphereCast(pos, Radius, direction, out var hit, distance, mask, QueryTriggerInteraction.Ignore)) return true;
-        blocked = hit.distance;
-        if (hit.rigidbody != null && hit.rigidbody == b.Body) return true;
-        var entity = hit.collider.GetComponentInParent<NetworkEntity>();
-        var root = entity != null ? entity.PrefabRoot : null;
-        return root != null && goalRoot != null && root == goalRoot;
+        int n = Physics.SphereCastNonAlloc(pos - direction * BackOff, Radius, direction, Hits, distance + BackOff, mask,
+            QueryTriggerInteraction.Ignore);
+        bool clear = true;
+        for (int i = 0; i < n; i++)
+        {
+            var hit = Hits[i];
+            Hits[i] = default;
+            if (hit.collider == null || (hit.rigidbody != null && hit.rigidbody == b.Body)) continue;
+            var entity = hit.collider.GetComponentInParent<NetworkEntity>();
+            var root = entity != null ? entity.PrefabRoot : null;
+            if (root != null && goalRoot != null && root == goalRoot) continue;
+            float at = Mathf.Max(0f, hit.distance - BackOff);
+            if (at < blocked) blocked = at;
+            clear = false;
+        }
+        return clear;
     }
 }

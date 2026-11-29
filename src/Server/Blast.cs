@@ -5,7 +5,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// An overcharged hammer's impact: an Explosive blast round the point, credited to the thrower, through each target's
+// An overcharged hammer's impact: an Explosive blast round the point, wider and harder the more charge it built (at a
+// full charge, BlastRadius and BlastDamage), credited to the thrower, through each target's
 // own DetectImpact (type multipliers, armour, and PvP rules for players), the way the game's area skills do it. Never
 // the owner. Fixed buffers, so it allocates nothing it keeps.
 internal static class Blast
@@ -15,11 +16,12 @@ internal static class Blast
 
     public static void Explode(Bound b, Vector3 at, HealthObject direct)
     {
+        float charge = b.Overcharge;
         Binding.EndOvercharge(b);
         if (b.Tool == null) return;
         Wire.SendToAll(WireKind.Explode, b.Entity.Identifier, true);
-        float radius = Mathf.Max(0.5f, Config.BlastRadius);
-        float damage = b.Tool.Damage * HeadDamage(b) * Config.BlastDamage;
+        float radius = Mathf.Max(0.5f, Config.BlastRadius * Mathf.Lerp(0.6f, 1f, charge));
+        float damage = b.Tool.Damage * HeadDamage(b) * Config.BlastDamage * Mathf.Lerp(0.4f, 1f, charge);
         int n = Physics.OverlapSphereNonAlloc(at, radius, Found, ~0, QueryTriggerInteraction.Ignore);
         int struck = 0;
         Done.Clear();
@@ -49,7 +51,7 @@ internal static class Blast
             }
         }
         Done.Clear();
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s overcharged hammer exploded: {damage:F2} at the centre, {struck} hit within {radius:F0} m.");
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s overcharged hammer exploded ({charge:P0} charged): {damage:F2} at the centre, {struck} hit within {radius:F1} m.");
     }
 
     // The head's own combat damage (with its material), the best Combat impactor on the hammer.

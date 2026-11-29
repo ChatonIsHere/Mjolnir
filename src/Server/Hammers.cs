@@ -82,10 +82,16 @@ internal sealed class Bound
     public bool Empowered => Time.time < EmpoweredUntil;
     // Heartcall's charge as last seen, to empower on the moment it charges.
     public bool HeartcallWasActive;
-    // Held at the heart since then (0: not at the heart); twice Heartcall's time overcharges it.
-    public float AtHeartSince;
-    // The next impact of a throw lets out a lightning blast.
-    public bool Overcharged;
+    // Thor: raised to the sky before this (after Heartcall charges), lightning comes down onto it.
+    public float RaiseUntil;
+    // Held up with lightning building on it; the charge (0-1), and until when it lasts once lowered.
+    public bool Charging;
+    public float Overcharge;
+    public float OverchargedUntil;
+    public int SentLevel;
+    public float ChargeTick;
+    // The next impact of a throw lets the charge out as a lightning blast, bigger the more it built.
+    public bool Overcharged => Overcharge > 0f;
     public float ChargedMultiplier = 1f;
     public Player Thrower;
 
@@ -93,6 +99,8 @@ internal sealed class Bound
     public Controller CallerHand;
     public float RecallStarted;
     public bool Teleported;
+    // Jumps this call: each one after the first lands closer.
+    public int Jumps;
     // The jump to the caller comes now: it's too far to fly there inside the hard limit.
     public bool TeleportNow;
     // Where it was when it last made a metre's progress, and when: stuck for long enough, it jumps.
