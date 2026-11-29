@@ -5,3 +5,4 @@ obj/
 Local.props
 __pycache__/
 HOST.md
+lib/TabletUILib.dll
