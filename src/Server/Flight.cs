@@ -39,6 +39,7 @@ internal static class Flight
         b.ChargedSkill = charged;
         b.ChargedMultiplier = chargedMultiplier;
         b.Thrower = thrower;
+        b.ThrownAt = Time.time;
         Begin(b, Mode.Thrown);
         if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} threw their hammer at {speed:F1} m/s"
             + (charged != null ? $", with {charged.name} charged (x{chargedMultiplier:F2})." : "."));
@@ -156,7 +157,7 @@ internal static class Flight
                     var v = body.velocity;
                     if (v.sqrMagnitude > 0.01f && Targets.Find(b, pos, v.normalized, f) is { } t) Lock(b, t, Mode.Homing);
                 }
-                if (b.Mode == Mode.Thrown && b.Distance >= f.FreeFlightMeters) Stop(b);
+                if (b.Mode == Mode.Thrown && now - b.ThrownAt >= f.FreeFlightSeconds) Stop(b);
                 break;
 
             case Mode.Homing:

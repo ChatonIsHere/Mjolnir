@@ -62,6 +62,8 @@ internal sealed class Bound
     public Mode Mode;
     public Vector3 LastPosition;
     public float Distance;
+    // When it was thrown: an unlocked throw flies without gravity for FreeFlightSeconds.
+    public float ThrownAt;
     public Target Lock;
     public float LockStarted;
     public float NextScan;

@@ -49,7 +49,7 @@ internal static class Config
         _cat = MelonPreferences.CreateCategory("Mjolnir");
         _throwSpeed = Entry("ThrowSpeed", 6f, "Release speed (m/s) that counts as a throw. Slower is a normal drop or toss.");
         _maxThrowSpeed = Entry("MaxThrowSpeed", 25f, "The client reports release speed, so it's capped at this (m/s).");
-        _freeFlight = Entry("FreeFlightMeters", 20f, "How far a throw flies without gravity when it finds no target.");
+        _freeFlight = Entry("FreeFlightSeconds", 10f, "How long (s) a throw flies without gravity when it finds no target.");
         _homingRange = Entry("HomingRangeMeters", 30f, "How far ahead a flying hammer looks for a target.");
         _homingCone = Entry("HomingConeDegrees", 8f, "How far to either side (degrees) of its flight a target can be and still be locked onto.");
         _homingVertical = Entry("HomingVerticalDegrees", 20f, "How far above or below (degrees) its flight a target can be, so a throw with an arc still finds it.");
@@ -97,7 +97,7 @@ internal static class Config
         foreach (var recipe in Recipes.All)
         {
             var f = recipe.Flight;
-            f.FreeFlightMeters = _freeFlight.Value;
+            f.FreeFlightSeconds = _freeFlight.Value;
             f.HomingRangeMeters = _homingRange.Value;
             f.HomingConeDegrees = _homingCone.Value;
             f.HomingVerticalDegrees = _homingVertical.Value;

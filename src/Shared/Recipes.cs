@@ -6,7 +6,7 @@ namespace Mjolnir;
 // How a bound hammer of one build flies and hits. Each recipe can have its own.
 internal sealed class FlightProfile
 {
-    public float FreeFlightMeters = 20f;
+    public float FreeFlightSeconds = 10f;
     public float HomingRangeMeters = 30f;
     public float HomingConeDegrees = 8f;
     public float HomingVerticalDegrees = 20f;
