@@ -15,7 +15,8 @@ internal static class Lightning
     private static readonly Color Core = new(0.85f, 0.95f, 1f, 1f);
     private static readonly Color Glow = new(0.45f, 0.75f, 1f, 1f);
     private const float Rejag = 0.06f;
-    private const int MaxStrikes = 3;
+    // A group teleport strikes each player at once; past this the oldest goes. Only one has a per-pixel light.
+    private const int MaxStrikes = 8;
 
     private sealed class Bolt
     {

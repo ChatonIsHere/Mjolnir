@@ -29,6 +29,7 @@ internal static class Mixer
         // Or a fixed point.
         public bool Fixed;
         public Vector3 At;
+        public float Started;
         // Set on the main thread each frame, read by the mixer.
         public volatile float Left, Right;
         public volatile bool Stopped;
@@ -86,10 +87,16 @@ internal static class Mixer
         }
         var samples = Clip(id);
         if (samples == null) return;
-        var v = new Voice { Id = id, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Fixed = true, At = at };
+        var v = new Voice { Id = id, Samples = samples, Cursor = Mathf.Max(0, (int)(offsetSeconds * Rate)), Fixed = true, At = at, Started = Time.time };
         if (v.Cursor >= samples.Length) return;
         Place(v, Listener());
-        lock (Gate) Voices.Add(v);
+        lock (Gate)
+        {
+            // Several at once in one place (a group teleport): one thunder, not a stack of them.
+            foreach (var other in Voices)
+                if (other.Fixed && other.Id == id && Time.time - other.Started < 0.25f && (other.At - at).sqrMagnitude < 36f) return;
+            Voices.Add(v);
+        }
         Start();
     }
 
