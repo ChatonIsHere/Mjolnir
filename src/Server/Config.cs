@@ -16,7 +16,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _recallHard, _skyRoute, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _recallHard, _skyRoute, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overcharge, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
     private static MelonPreferences_Entry<string> _fromHolder;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -31,6 +31,14 @@ internal static class Config
     public static float TeleportAfterSeconds => _teleportAfter.Value;
     public static float RecallHardSeconds => _recallHard.Value;
     public static float SkyRouteMeters => _skyRoute.Value;
+    public static float FlickMeters => _flickMeters.Value;
+    public static float FlickSeconds => _flickSeconds.Value;
+    public static float HoverSeconds => _hoverSeconds.Value;
+    public static float HoverHeight => _hoverHeight.Value;
+    public static float HoverSpin => _hoverSpin.Value;
+    public static float DashSpeed => _dashSpeed.Value;
+    public static float DashConeDegrees => _dashCone.Value;
+    public static float DashConeSeconds => _dashConeSeconds.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
     public static float EmpowerSeconds => _empower.Value;
     public static float OverchargeFactor => _overcharge.Value;
@@ -66,6 +74,14 @@ internal static class Config
         _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer that hasn't moved a metre in this long jumps to near the caller.");
         _recallHard = Entry("RecallHardSeconds", 15f, "A called hammer still on its way after this long jumps to near the caller, however it's doing.");
+        _flickMeters = Entry("FlickMeters", 0.25f, "How far (m) the gripping hand must move, quickly, to flick the hammer.");
+        _flickSeconds = Entry("FlickSeconds", 0.15f, "How quickly (s) that move must be made.");
+        _hoverSeconds = Entry("HoverSeconds", 15f, "A flick up: how long the hammer hovers.");
+        _hoverHeight = Entry("HoverHeight", 1.2f, "A flick up: how high (m) above the ground it hovers.");
+        _hoverSpin = Entry("HoverSpin", 0.6f, "A flick up: how fast (rad/s) it turns while hovering.");
+        _dashSpeed = Entry("DashSpeed", 20f, "A flick sideways: how fast (m/s) the hammer goes off.");
+        _dashCone = Entry("DashConeDegrees", 90f, "A flick sideways: its lock-on cone (degrees either side) for a moment.");
+        _dashConeSeconds = Entry("DashConeSeconds", 2f, "A flick sideways: how long the wide cone lasts.");
         _skyRoute = Entry("SkyRouteMeters", 50f, "Called from further than this, with open sky over it and the caller, it climbs and arcs down.");
         _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");

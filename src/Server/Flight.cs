@@ -103,6 +103,53 @@ internal static class Flight
     private static bool OpenSky(Bound b, Vector3 from) =>
         !Physics.Raycast(from + Vector3.up, Vector3.up, 150f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
 
+    // A flick up: rise to grabbing height where it is and hang there a while, handle down.
+    public static void Hover(Bound b, Player owner)
+    {
+        if (!Free(b)) return;
+        b.Lock = null;
+        b.Caller = null;
+        b.HoverUntil = Time.time + Config.HoverSeconds;
+        b.Distance = 0f;
+        Begin(b, Mode.Hover);
+        if (Config.Debug) Core.Log.Msg($"{owner.UserInfo.Username} flicked their hammer up: it hovers for {Config.HoverSeconds:F0} s.");
+    }
+
+    // A flick any other way: off it goes that way, from the ground or the air, with a wide lock-on cone for a moment.
+    // A fresh throw: every creature can be hit again, and it flies its full time.
+    public static void Dash(Bound b, Player owner, Vector3 direction)
+    {
+        if (!Free(b)) return;
+        float now = Time.time;
+        // From rest (or a hover) it's a new flight; mid-throw, the distance flown so far still counts.
+        if (b.Mode is Mode.Idle or Mode.Hover) b.Distance = 0f;
+        b.Targeted.Clear();
+        b.Lock = null;
+        b.Caller = null;
+        b.Thrower = owner;
+        b.ThrownAt = now;
+        b.DashDirection = direction.normalized;
+        // Lying on the ground, it lifts a little as it goes, so it doesn't plough into it.
+        if (Ground(b, b.Body.position, 1f, out _) && b.DashDirection.y < 0.3f)
+            b.DashDirection = (b.DashDirection + Vector3.up * 0.35f).normalized;
+        b.DashUntil = now + 0.3f;
+        b.WideConeUntil = now + Config.DashConeSeconds;
+        b.NextScan = 0f;
+        Begin(b, Mode.Thrown);
+        if (Config.Debug) Core.Log.Msg($"{owner.UserInfo.Username} flicked their hammer {Describe(b.DashDirection)}.");
+    }
+
+    // Not in anyone's hand; out of any dock.
+    private static bool Free(Bound b)
+    {
+        if (b.Pickup.IsInteractedWith) return false;
+        if (b.Pickup.IsDocked) b.Pickup.Undock(null, isScalingBack: true, 1);
+        return true;
+    }
+
+    private static string Describe(Vector3 d) =>
+        Mathf.Abs(d.y) > 0.7f ? (d.y > 0 ? "up" : "down") : $"along ({d.x:F1}, {d.y:F1}, {d.z:F1})";
+
     public static void CancelRecall(Bound b)
     {
         if (b.Mode != Mode.Returning) return;
@@ -172,6 +219,7 @@ internal static class Flight
         switch (b.Mode)
         {
             case Mode.Thrown:
+                if (now < b.DashUntil) Steer(body, b.DashDirection * Config.DashSpeed, 150f, dt);
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
@@ -189,6 +237,17 @@ internal static class Flight
             case Mode.Returning:
                 Return(b, body, pos, f, now, dt);
                 break;
+
+            case Mode.Hover:
+                if (now >= b.HoverUntil)
+                {
+                    Stop(b);
+                    return;
+                }
+                var at = HoverPoint(b, pos);
+                float d = (at - pos).magnitude;
+                Steer(body, d > 0.01f ? (at - pos) * (Mathf.Min(6f, Mathf.Sqrt(2f * 20f * d)) / d) : Vector3.zero, 25f, dt);
+                break;
         }
         if (b.Flying) Orient(b);
     }
@@ -198,20 +257,54 @@ internal static class Flight
     {
         var body = b.Body;
         var v = body.velocity;
+        if (b.Mode == Mode.Hover)
+        {
+            Face(body, body.rotation * b.HeadAxis, Vector3.up, Vector3.up * Config.HoverSpin);
+            return;
+        }
         if (v.sqrMagnitude < 1f) return;
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
             && (Hand(b.CallerHand) - body.position).sqrMagnitude < HandleFirstMeters * HandleFirstMeters;
         var want = handleFirst ? -v.normalized : v.normalized;
-        var axis = body.rotation * b.HeadAxis;
+        Face(body, body.rotation * b.HeadAxis, want, Vector3.zero);
+    }
+
+    // Turns the head axis toward the wanted way, plus any extra spin.
+    private static void Face(Rigidbody body, Vector3 axis, Vector3 want, Vector3 extra)
+    {
         Quaternion.FromToRotation(axis, want).ToAngleAxis(out float angle, out var turn);
         if (angle > 180f) angle -= 360f;
         if (float.IsNaN(turn.x) || turn.sqrMagnitude < 0.0001f)
         {
-            body.angularVelocity = Vector3.zero;
+            body.angularVelocity = extra;
             return;
         }
         float spin = Mathf.Clamp(angle * Mathf.Deg2Rad * TurnGain, -MaxSpin, MaxSpin);
-        body.angularVelocity = turn.normalized * spin;
+        body.angularVelocity = turn.normalized * spin + extra;
+    }
+
+    // Grabbing height above the ground under the hammer, or where it is if there's no ground below.
+    private static Vector3 HoverPoint(Bound b, Vector3 pos) =>
+        Ground(b, pos, 40f, out float y) ? new Vector3(pos.x, y + Config.HoverHeight, pos.z) : pos;
+
+    private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+    // The height of the ground below, skipping the hammer's own colliders.
+    private static bool Ground(Bound b, Vector3 pos, float depth, out float y)
+    {
+        y = 0f;
+        int n = Physics.RaycastNonAlloc(pos + Vector3.up, Vector3.down, Hits, depth + 1f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            if (Hits[i].rigidbody != null && Hits[i].rigidbody == b.Body) continue;
+            if (Hits[i].distance < best)
+            {
+                best = Hits[i].distance;
+                y = Hits[i].point.y;
+            }
+        }
+        return best < float.MaxValue;
     }
 
     private static Vector3 HeadAxis(Bound b)
@@ -333,7 +426,7 @@ internal static class Flight
     public static void Collided(Bound b, Collision collision) => Core.Guard("hammer collision", () =>
     {
         // Locked on, it keeps steering past whatever it grazes; the give-up timer ends a lock that can't get there.
-        if (b.Mode != Mode.Thrown) return;
+        if (b.Mode != Mode.Thrown || Time.time < b.DashUntil + 0.2f) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
         if (detector != null && detector.HasHealth) return;
         if (b.Overcharged)

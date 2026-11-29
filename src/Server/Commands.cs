@@ -187,6 +187,24 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("hover", "Make the player's bound hammer hover, as a flick up would, for tests.")]
+    private static string HoverCmd(Player player)
+    {
+        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        Flight.Hover(b, player);
+        return b.Mode == Mode.Hover ? "Hovering." : "It's in someone's hand.";
+    }
+
+    [ServerOnly]
+    [Command("dash", "Send the player's bound hammer off this way (x y z), as a flick would, for tests.")]
+    private static string DashCmd(Player player, float x, float y, float z)
+    {
+        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        Flight.Dash(b, player, new Vector3(x, y, z));
+        return b.Mode == Mode.Thrown ? "Sent." : "It's in someone's hand.";
+    }
+
+    [ServerOnly]
     [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
     private static string Tp(Player player, float x, float y, float z)
     {

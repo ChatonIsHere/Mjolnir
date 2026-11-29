@@ -16,6 +16,12 @@ internal static class Recall
         public bool Waiting;
         // A command holds the hand out until then.
         public float ForcedUntil;
+        // The hand, relative to the head, over the last moment: a quick move in the first half second is a flick.
+        public readonly Vector3[] Trail = new Vector3[16];
+        public readonly float[] TrailTime = new float[16];
+        public int TrailNext, TrailCount;
+        // A flick was made on this grip, so it doesn't also call the hammer.
+        public bool Flicked;
     }
 
     private static readonly Dictionary<int, State> States = new();
@@ -57,16 +63,18 @@ internal static class Recall
         }
         var pc = player.PlayerController;
         bool able = pc != null && pc.IsAlive && Skill.Has(player);
-        // Once called, it keeps coming while that hand still grips; the arm can come down.
         bool forced = Time.time < s.ForcedUntil;
-        var hand = !able ? null : forced || (s.Latched && Holding(s.Hand)) ? s.Hand : Calling(pc);
+        // Once started, that hand is followed while it grips, wherever it goes (a flick can swing it in).
+        var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand)) ? s.Hand : Calling(pc);
         if (hand == null || (s.Hand != null && hand != s.Hand))
         {
-            if (s.Latched) Released(id);
+            if (s.Latched && !s.Flicked) Released(id);
             s.Hand = null;
             s.Since = -1f;
             s.Latched = false;
             s.Waiting = false;
+            s.Flicked = false;
+            s.TrailCount = 0;
             if (hand == null) return;
         }
         float now = Time.time;
@@ -75,6 +83,7 @@ internal static class Recall
             s.Hand = hand;
             s.Since = now;
         }
+        if (!s.Latched && !forced && Flick(player, id, pc, hand, s, now)) return;
         if (!s.Latched && now - s.Since >= Config.RecallHoldSeconds)
         {
             s.Latched = true;
@@ -112,6 +121,33 @@ internal static class Recall
         }
         if (b.Mode == Mode.Returning && b.Caller == player) return true;
         Flight.Recall(b, player, hand);
+        return true;
+    }
+
+    // A quick move of the gripping hand in the first half second: up hovers the hammer, any other way sends it off.
+    private static bool Flick(Player player, int id, PlayerController pc, Controller hand, State s, float now)
+    {
+        var rel = hand.transform.position - pc.Head.position;
+        s.Trail[s.TrailNext] = rel;
+        s.TrailTime[s.TrailNext] = now;
+        s.TrailNext = (s.TrailNext + 1) % s.Trail.Length;
+        if (s.TrailCount < s.Trail.Length) s.TrailCount++;
+        // The oldest sample still inside the flick window.
+        Vector3 from = rel;
+        for (int i = 1; i <= s.TrailCount; i++)
+        {
+            int k = (s.TrailNext - i + s.Trail.Length) % s.Trail.Length;
+            if (now - s.TrailTime[k] > Config.FlickSeconds) break;
+            from = s.Trail[k];
+        }
+        var move = rel - from;
+        if (move.magnitude < Config.FlickMeters) return false;
+        s.Latched = true;
+        s.Flicked = true;
+        if (Hammers.OfOwner(id) is not { } b) return true;
+        var way = move.normalized;
+        if (way.y > 0.7f) Flight.Hover(b, player);
+        else Flight.Dash(b, player, way);
         return true;
     }
 

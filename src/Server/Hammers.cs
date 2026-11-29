@@ -15,6 +15,8 @@ internal enum Mode
     Homing,
     // Called back to its owner's hand.
     Returning,
+    // Hanging at grabbing height, handle down, turning slowly (a flick up).
+    Hover,
 }
 
 // Something a flying hammer is steering at.
@@ -99,6 +101,12 @@ internal sealed class Bound
     // Called from far off under open sky: it climbs to this height first, then arcs down to the caller.
     public bool SkyRoute;
     public float SkyHeight;
+    // A flick sideways: the way it's sent, until when it's still turning onto it, and until when its lock-on cone is wide.
+    public Vector3 DashDirection;
+    public float DashUntil;
+    public float WideConeUntil;
+    // A flick up: hovering until then.
+    public float HoverUntil;
     public Player Pulled;
 
     // Made kinematic because only other players hold it.

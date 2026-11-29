@@ -69,6 +69,7 @@ internal static class Targets
         ScanOnce();
         float range = profile.Range(b.Empowered);
         float cone = profile.Cone(b.Empowered), vertical = profile.Vertical(b.Empowered);
+        if (Time.time < b.WideConeUntil) cone = vertical = Config.DashConeDegrees;
         Target best = null;
         float bestDistance = float.MaxValue;
         for (int i = Creatures.Count - 1; i >= 0; i--)
