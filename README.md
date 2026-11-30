@@ -67,10 +67,8 @@ Every part matters:
 
 | Dependency | Where | | What for |
 | --- | --- | --- | --- |
-| [MelonLoader](https://github.com/LavaGang/MelonLoader) 0.7 | client and server | required | loading the mod |
 | [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) | client and server | required | the Worthy and Thor skills |
 | [Runeworks](https://github.com/ChatonIsHere/Runeworks) | client and server | required | lightning, the Bifrost and the scorched knot |
-| [TavernLib](https://github.com/ModdingTavern/TavernLib) | server | optional | admin roles from `users.json` (for Odin mode and the admin app) |
 | [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the admin app on your tablet |
 | [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
 
