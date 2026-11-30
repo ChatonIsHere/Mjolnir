@@ -28,17 +28,22 @@ internal static class Bifrost
         public bool Grounded;
     }
 
-    // A call with the trigger held (Recall.Trigger): it opens only with charge left, the hammer lying on the ground
-    // under open sky, open sky over its owner too, and nothing solid between their eyes and it. sight false skips that
-    // last one, for the console.
+    // A call with the trigger held (Recall.Trigger) while Stormbreaker hovers: it opens with charge left, open sky over
+    // both, and nothing solid between its owner's eyes and it. sight false skips that last one, for the console.
     public static bool Try(Bound b, Player player, bool sight = true)
     {
-        if (!b.Stormbreaker || !b.Overcharged || b.Pickup.IsInteractedWith || b.Flying || !Recall.Playing(player)) return false;
+        if (!b.Stormbreaker || !b.Overcharged || b.Pickup.IsInteractedWith || !Recall.Playing(player)) return false;
         var pc = player.PlayerController;
         if (pc == null) return false;
-        if (!Ground(b.Body.position, b.Pickup.transform, out var under) || b.Body.position.y - under.y > 2f)
+        // Only from a hover (a flick up first), so a call with the trigger held by chance stays a call.
+        if (b.Mode != Mode.Hover)
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't lying on the ground.");
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't hovering.");
+            return false;
+        }
+        if (!Ground(b.Body.position, b.Pickup.transform, out _))
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: no ground under Stormbreaker.");
             return false;
         }
         if (!Sky.Open(pc.Head.position) || !Sky.Open(b.Body.position))

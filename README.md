@@ -59,9 +59,9 @@ Every part matters:
 - **Stormbreaker:** a mythril Metal Hammer Head and a mythril Axe Head Curve on a Rod Long. The game won't let a
   second head on, so it's forged: under open sky, lay the blade on an anvil and strike it with your charged hammer.
   Thrown, it whirls, cleaves through up to four creatures and comes back by itself. Its charged hits chain lightning
-  through up to five more creatures. Hold the trigger while calling it and the Bifrost opens instead: a circle
-  round you and a circle round the hammer swap their players, creatures and loose items. It needs a charge, open
-  sky over both, and the hammer lying in sight.
+  through up to five more creatures. Flick it up to hover, then hold the trigger while calling it, and the Bifrost
+  opens instead: a circle round you and a circle round the hammer swap their players, creatures and loose items.
+  It needs a charge, open sky over both, and the hammer in sight.
 
 ## Dependencies
 

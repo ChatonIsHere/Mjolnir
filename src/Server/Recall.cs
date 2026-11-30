@@ -155,8 +155,8 @@ internal static class Recall
             return true;
         }
         if (b.Mode == Mode.Returning && b.Caller == player) return true;
-        // The trigger held while calling Stormbreaker opens the Bifrost instead (when it can: charged, lying under open sky,
-        // in sight); otherwise it's an ordinary call.
+        // The trigger held while calling a hovering Stormbreaker opens the Bifrost instead (charged, open sky, in sight);
+        // otherwise it's an ordinary call.
         if (b.Stormbreaker && b.TriggerHeld && Bifrost.Try(b, player)) return true;
         Flight.Recall(b, player, hand);
         return true;

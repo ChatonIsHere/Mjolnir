@@ -166,7 +166,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("bifrost", "Open the Bifrost from the player's Stormbreaker as a call with the trigger held would (needs its charge, open sky, and it lying on the ground; sight isn't checked).")]
+    [Command("bifrost", "Open the Bifrost from the player's Stormbreaker as a call with the trigger held would (needs its charge, open sky, and it hovering; sight isn't checked).")]
     private static string BifrostCommand(Player player)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
