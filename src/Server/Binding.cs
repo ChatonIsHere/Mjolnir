@@ -284,6 +284,12 @@ internal static class Binding
     {
         float now = Time.time;
         if (b.EmpowerSkill != null && now >= b.EmpoweredUntil) Disempower(b);
+        // Put away in a slot, it lets its charge and glow go.
+        if (b.Pickup.IsDocked)
+        {
+            if (b.EmpowerSkill != null) Disempower(b);
+            if (b.Overcharged) EndOvercharge(b);
+        }
         if (b.Overcharged && !b.Charging && !b.Flying && now >= b.OverchargedUntil) EndOvercharge(b);
     }
 

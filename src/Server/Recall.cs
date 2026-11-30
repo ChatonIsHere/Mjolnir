@@ -27,7 +27,13 @@ internal static class Recall
         public bool Flicked;
         // Which hands the client says hold something (1 left, 2 right).
         public uint Busy;
+        // The hand that last held their hammer, and when: a grip it starts just after letting go is a throw's
+        // follow-through, not a flick.
+        public Controller LastHeldBy;
+        public float LastHeldAt = -10f;
     }
+
+    private const float FollowThroughSeconds = 0.5f;
 
     private static readonly Dictionary<int, State> States = new();
     private static readonly AccessTools.FieldRef<HandGestureController, float> GripAxis =
@@ -87,6 +93,13 @@ internal static class Recall
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
         bool able = pc != null && pc.IsAlive && Playing(player) && (Skill.Has(player) || Odin.IsOn(id));
+        if (pc != null && Hammers.OfOwner(id) is { } own)
+            foreach (var c in new[] { pc.LeftController, pc.RightController })
+                if (c?.Interactor?.InteractingWith is Pickup p && (p == own.Pickup || p.CraftingPart?.GetTopLevel()?.Pickup == own.Pickup))
+                {
+                    s.LastHeldBy = c;
+                    s.LastHeldAt = Time.time;
+                }
         bool forced = Time.time < s.ForcedUntil;
         // Once it grips, that hand is followed while it grips, wherever it goes.
         var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
@@ -108,7 +121,8 @@ internal static class Recall
             s.Hand = hand;
             s.Since = now;
         }
-        if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
+        bool followThrough = hand == s.LastHeldBy && s.Since - s.LastHeldAt < FollowThroughSeconds;
+        if (!s.Latched && !forced && !followThrough && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
         if (!Out(hand, pc.Head.position)) s.OutSince = -1f;
         else if (s.OutSince < 0f) s.OutSince = now;
         if (!s.Latched && s.OutSince >= 0f && now - s.Since >= Config.RecallHoldSeconds && now - s.OutSince >= Config.RecallHoldSeconds)

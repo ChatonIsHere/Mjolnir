@@ -104,8 +104,8 @@ internal static class Config
         _hoverHeight = Entry("HoverHeight", 1.2f, "A flick up: how high (m) above the ground it hovers.");
         _hoverSpin = Entry("HoverSpin", 0.6f, "A flick up: how fast (rad/s) it turns while hovering.");
         _dashSpeed = Entry("DashSpeed", 20f, "A flick sideways: how fast (m/s) the hammer goes off.");
-        _dashCone = Entry("DashConeDegrees", 90f, "A flick sideways: its lock-on cone (degrees either side) for a moment.");
-        _dashConeSeconds = Entry("DashConeSeconds", 2f, "A flick sideways: how long the wide cone lasts.");
+        _dashCone = Entry("DashConeDegrees", 30f, "A flick sideways: its lock-on cone (degrees either side) for a moment.");
+        _dashConeSeconds = Entry("DashConeSeconds", 1f, "A flick sideways: how long the wide cone lasts.");
         _skyRoute = Entry("SkyRouteMeters", 50f, "Called from further than this, with open sky over it and the caller, it climbs and arcs down.");
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
         _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
