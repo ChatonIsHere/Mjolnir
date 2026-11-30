@@ -1,0 +1,124 @@
+<p align="center"><img src="assets/badge-256.png" width="128" alt=""></p>
+
+# Mjolnir
+
+A MelonLoader mod for A Township Tale. Bind a hammer to yourself through the Forging skills, throw it, and call it
+back to your hand. It homes in on creatures, hits harder the further it flies, and with the Thor skill carries
+lightning. Install it on the server and every client.
+
+## Playing
+
+### Skills
+
+Two skills in the Forging tree, after Heartcall:
+
+| Skill | Cost | What it gives |
+| --- | --- | --- |
+| Worthy | 2 | Binding a hammer, throwing it, calling it back, flicks, and empowering it with Heartcall. |
+| Thor | 1 | Calling lightning down onto your hammer and everything that comes with the charge. |
+
+### Binding
+
+Hold a valid hammer, charge Heartcall (hammer to your heart), then raise it above your head within 3 seconds. A
+bolt comes down and the hammer is yours. It needs open sky. One hammer per player; binding a new one frees the old.
+Nobody else can bind or move your hammer while it's yours. A binding survives logging out, restarts and death.
+
+A valid hammer is any hammer head on a handle with a hammer slot: Rod Medium, Rod Slim, Rod Long, Handle Tonfa,
+Handle Medium Straight, Handle Long Straight, Handle Medium Cool, Handle Large Cool, Handle Large Branch or the
+Hebios Handle Naginata.
+
+### Throwing and calling
+
+- **Throw it** hard and it flies without gravity, locking onto a creature in a narrow cone ahead. Each creature is
+  hit once a throw, and the damage grows with the distance flown (from 5 m to the full bonus at 25 m).
+- **Call it** by holding an empty hand out, gripping, for half a second. It flies back and turns upright for the
+  catch. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
+- **Flick** a gripping empty hand up to make it hover where it is, or sideways to send it off that way.
+- **Heartcall** charged on your own hammer empowers it for 10 seconds: a wider cone, more range, a higher damage cap.
+- **Thor:** after Heartcall, raise the hammer overhead and lightning strikes it, building a charge the longer you
+  hold it up (open sky only). A charged hammer explodes where it hits, harder and wider the more charge it built.
+
+### Hammer builds
+
+Every part matters:
+
+- **Weight** sets speed and knockback. It's the game's own weight: each part's weight times its material's, as
+  arrows use. Light hammers fly faster and turn sharper; heavy ones (2.5 and up) knock creatures back, up to 3.5 m.
+  The game's metal damage applies on top, so mythril is light and strong, Evinon Steel heavy and strong.
+- **Heads:** Hammer Head Small ricochets to two more targets, the Hammer Head springs back to your hand after a hit,
+  the Metal Hammer Head pierces through two, and the WarHammer spins through everything in its path.
+- **Handles:** long ones carry more of the distance bonus but turn slower, short ones return faster, rough branches
+  tumble, metal handles (the Cool handles) charge Thor's lightning faster, and the Tonfa comes back on its own.
+- **Head metals** that conduct (copper, silver, gold and others) charge Thor's lightning faster.
+
+### Legendary hammers
+
+- **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Cool with a tassel. Tie the tassel by touching a
+  Rope Clump to your bound hammer's handle (short and medium handles only). Charged with Thor, hold it, point and
+  pull the trigger to stream lightning at the nearest creature you aim at, for as long as the charge lasts.
+- **Stormbreaker:** a mythril Metal Hammer Head and a mythril Axe Head Curve on a Rod Long. The game won't let a
+  second head on, so it's forged: under open sky, lay the blade on an anvil and strike it with your charged hammer.
+  Thrown, it whirls, cleaves through up to four creatures and comes back by itself. Its charged hits chain lightning
+  through up to five more creatures. Hold the trigger while calling it and the Bifrost opens instead: a circle
+  round you and a circle round the hammer swap their players, creatures and loose items. It needs a charge, open
+  sky over both, and the hammer lying in sight.
+
+## Dependencies
+
+| Dependency | Where | | What for |
+| --- | --- | --- | --- |
+| [MelonLoader](https://github.com/LavaGang/MelonLoader) 0.7 | client and server | required | loading the mod |
+| [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) | client and server | required | the Worthy and Thor skills |
+| [Runeworks](https://github.com/ChatonIsHere/Runeworks) | client and server | required | lightning, the Bifrost and the scorched knot |
+| [TavernLib](https://github.com/ModdingTavern/TavernLib) | server | optional | admin roles from `users.json` (for Odin mode and the admin app) |
+| [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the admin app on your tablet |
+| [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
+
+## Admins
+
+Players with a role in `AdminRoles` (default `owner, admin`, read from TavernLib's `users.json`) get a Mjolnir app on
+their tablet: every bound hammer on the server, with summon, go to, hover, drop and unbind. It also turns on Odin
+mode, which lets an admin hold, throw and call any hammer; a call goes to whichever hammer their arm points at.
+
+The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
+`mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
+`goto`, `give`, `tassel`, `overcharge` and `unique` (a finished true Mjolnir or Stormbreaker, bound).
+
+## Settings
+
+Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at startup. The main ones:
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `ThrowSpeed` | 4.5 | Release speed (m/s) that counts as a throw. |
+| `HomingConeDegrees`, `HomingRangeMeters` | 8, 30 | How far to either side, and how far ahead, a thrown hammer looks for a target. |
+| `DamageFullMeters`, `DamageMaxMultiplier` | 25, 2.25 | Flight distance for the full damage bonus, and that bonus. |
+| `WeightSpeedExponent` | 0.4 | How much weight slows a hammer. |
+| `KnockbackMeters` | 3.5 | How far the heaviest hammer knocks a person-sized creature back. |
+| `BlastRadius`, `BlastDamage` | 4, 1.25 | A full Thor charge's blast. |
+| `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
+| `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
+| `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
+| `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
+
+Each client has `SoundVolume` under `[MjolnirClient]`.
+
+## Network
+
+Mjolnir uses entity message 104 on each player's entity. The server decides every throw, hit and call; clients only
+draw what it sends and report their trigger and which hands hold things the server can't see. Clients need the mod
+to see flights and the skills, so servers should require it.
+
+## Building
+
+Set `GameDir` in `Local.props` (or pass `-p:GameDir=...`) to a game install with MelonLoader, or to a checkout of
+[att-stubs](https://github.com/ChatonIsHere/att-stubs)' `full` branch. Put `Runeworks.Client.dll`,
+`Runeworks.Server.dll` and `TabletUILib.dll` in `lib/`, then run `dotnet build -c Release`. Put
+`bin/Release/Mjolnir.Server.dll` in the server's `Mods` folder and `Mjolnir.Client.dll` in each client's. Each push
+to main is released as `YY.M.N` (year, month, release number that month); local builds are `0.0.0-dev`.
+
+## Credits
+
+[CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) by CG-Nik (MIT) is included in `lib/`.
+
+Icon: <a href="https://www.flaticon.com/free-icons/thor-hammer" title="thor hammer icons">Thor hammer icons created by Magnific - Flaticon</a>
