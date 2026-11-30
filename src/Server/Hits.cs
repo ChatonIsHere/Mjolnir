@@ -24,6 +24,7 @@ internal static class Hits
     {
         try
         {
+            if (Hammers.Count == 0) return true;
             var tool = impactWithTool?.Tool;
             if (tool == null || !tool.HasPickup || tool.Pickup == null) return true;
             if (Cooldowns(__instance).TryGetValue(tool, out float until) && Time.realtimeSinceStartup < until) return true;

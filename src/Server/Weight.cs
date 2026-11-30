@@ -4,7 +4,8 @@ namespace Mjolnir;
 // keeps it kinematic. The game syncs that to every client, so their hands can't shift it either.
 internal static class Weight
 {
-    public static void Tick(Bound b)
+    // check: the once-a-second look (the dock guard needs no more).
+    public static void Tick(Bound b, bool check)
     {
         var pickup = b.Pickup;
         bool pin = pickup.IsInteractedWith && !HeldBy(b, b.Owner) && Odin.AdminHolding(b) == null && b.Mode != Mode.Returning;
@@ -15,7 +16,7 @@ internal static class Weight
         }
         else if (!pin && b.Pinned) Release(b);
         if (b.Pinned && b.Body != null && !b.Body.isKinematic) b.Body.isKinematic = true;
-        GuardDock(b);
+        if (check) GuardDock(b);
     }
 
     public static void Release(Bound b)

@@ -105,6 +105,7 @@ public class ServerMod : MelonMod
         if (!_heart && Skill.Instance != null) Core.Guard("heart", MoveHeart);
         Core.Guard("binding", Binding.Tick);
         Core.Guard("odin", Odin.Tick);
+        Core.Guard("targets", Targets.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
@@ -135,7 +136,7 @@ public class ServerMod : MelonMod
                     continue;
                 }
                 if (check && !StillValid(b)) continue;
-                Weight.Tick(b);
+                Weight.Tick(b, check);
                 Binding.TickHammer(b);
                 Flight.Tick(b, dt);
                 Leash.Tick(b);

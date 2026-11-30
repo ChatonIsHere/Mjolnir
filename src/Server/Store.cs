@@ -133,7 +133,9 @@ internal static class Store
     // A part finished loading with its joints: check it on the next tick, once the whole hammer is in.
     public static void Crafted(CraftingPart part, bool isLoad)
     {
-        if (isLoad && part != null && Prints.Count > Hammers.Count) Loaded.Add(part);
+        // Only a head or handle: a chunk loading brings thousands of parts, and only hammers can match.
+        if (isLoad && part?.Entity?.Prefab != null && Prints.Count > Hammers.Count && Recipes.CouldBeTop(part.Entity.Prefab.Hash))
+            Loaded.Add(part);
     }
 
     public static void Tick()

@@ -212,6 +212,7 @@ internal static class Hammers
         Flight.Stop(b, endTrial: false);
         Weight.Release(b);
         Binding.Disempower(b);
+        Binding.EndOvercharge(b);
         Leash.Release(b);
         Odin.Forget(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);

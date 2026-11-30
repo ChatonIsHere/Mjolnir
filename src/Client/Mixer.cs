@@ -38,6 +38,8 @@ internal static class Mixer
     private static readonly float[] Mix = new float[Frames * 2];
     private static readonly short[] Out = new short[Frames * 2];
     private static Thread _thread;
+    // Set when a sound starts, so the idle thread wakes; it waits on this instead of polling.
+    private static readonly AutoResetEvent Wake = new(false);
     private static volatile bool _running;
     private static bool _off;
     private static MelonPreferences_Entry<float> _volume;
@@ -70,6 +72,7 @@ internal static class Mixer
             Voices.Add(v);
         }
         Start();
+        Wake.Set();
     }
 
     private static void Start()
@@ -104,6 +107,7 @@ internal static class Mixer
     public static void Shutdown()
     {
         _running = false;
+        Wake.Set();
         _thread?.Join(500);
         _thread = null;
     }
@@ -163,8 +167,15 @@ internal static class Mixer
             while (_running)
             {
                 output.Reap();
-                while (output.Queued < AheadBuffers && MixChunk()) output.Write(Out, Out.Length);
-                Thread.Sleep(5);
+                bool playing = false;
+                while (output.Queued < AheadBuffers && MixChunk())
+                {
+                    output.Write(Out, Out.Length);
+                    playing = true;
+                }
+                // Playing (or still draining): look again shortly. Silent: sleep until a sound starts.
+                if (playing || output.Queued > 0) Thread.Sleep(5);
+                else Wake.WaitOne(1000);
             }
         }
         catch (Exception e)

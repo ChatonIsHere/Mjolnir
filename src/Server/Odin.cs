@@ -104,9 +104,13 @@ internal static class Odin
         Sparking[b.Entity.Identifier] = Time.time + SparkSeconds;
     }
 
+    private static float _nextTick;
+
     public static void Tick()
     {
         float now = Time.time;
+        if (now < _nextTick) return;
+        _nextTick = now + 0.2f;
         foreach (var p in Player.AllPlayers)
         {
             if (p is not Player player || player.UserInfo == null) continue;

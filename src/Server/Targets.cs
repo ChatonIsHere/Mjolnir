@@ -7,7 +7,8 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Things a hammer can lock onto, kept as they appear on the server: creatures, and the training dummies (no AI, but
-// worth practising on). Gone ones are dropped as the list is scanned.
+// worth practising on). Gone ones are dropped as the list is scanned, and every PruneSeconds anyway, so a server where
+// nobody throws for days doesn't keep every creature that ever despawned.
 internal static class Targets
 {
     private sealed class Creature
@@ -24,6 +25,8 @@ internal static class Targets
     private static readonly HashSet<int> Known = new();
     private static int _mask = -1;
     private static bool _scanned;
+    private const float PruneSeconds = 15f;
+    private static float _nextPrune;
 
     public static int Count => Creatures.Count;
 
@@ -51,6 +54,20 @@ internal static class Targets
             Health = health,
             Collider = health.GetComponentInChildren<Collider>() ?? health.Entity.GetComponentInChildren<Collider>(),
         });
+    }
+
+    public static void Tick()
+    {
+        if (Time.time < _nextPrune) return;
+        _nextPrune = Time.time + PruneSeconds;
+        for (int i = Creatures.Count - 1; i >= 0; i--)
+        {
+            var c = Creatures[i];
+            if (c.Health != null && c.Entity != null && !c.Entity.IsBeingDestroyed) continue;
+            Known.Remove(c.Id);
+            Creatures[i] = Creatures[Creatures.Count - 1];
+            Creatures.RemoveAt(Creatures.Count - 1);
+        }
     }
 
     // Things that appeared before the mod's patches: once, the first time a hammer looks.
