@@ -29,9 +29,6 @@ internal static class Recall
         public uint Busy;
         // When they last held their own hammer: no gestures while they hold it, nor just after it leaves their hand.
         public float LastHeldAt = -10f;
-        // The gripping hand relative to the head last check, for how fast it's moving (guiding).
-        public Vector3 LastRel;
-        public float LastRelAt = -1f;
     }
 
     private const float AfterHoldSeconds = 0.5f;
@@ -118,9 +115,6 @@ internal static class Recall
             s.Since = now;
         }
         if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
-        // A deliberate sweep of the held-out hand guides a hovering or returning hammer that way; the call waits until
-        // the hand is still.
-        if (!forced && Guide(player, id, pc, hand, s, now)) s.OutSince = now;
         if (!Out(hand, pc.Head.position)) s.OutSince = -1f;
         else if (s.OutSince < 0f) s.OutSince = now;
         if (!s.Latched && s.OutSince >= 0f && now - s.Since >= Config.RecallHoldSeconds && now - s.OutSince >= Config.RecallHoldSeconds)
@@ -199,24 +193,6 @@ internal static class Recall
         // Nearly straight up hovers; up and to the side is a dash that way.
         if (way.y > 0.92f) Flight.Hover(b, player);
         else Flight.Dash(b, player, way);
-        return true;
-    }
-
-    // The held-out hand's speed: between GuideMinSpeed and a flick's, the hammer it's steering moves with it.
-    private static bool Guide(Player player, int id, PlayerController pc, Controller hand, State s, float now)
-    {
-        var rel = hand.transform.position - pc.Head.position;
-        float dt = now - s.LastRelAt;
-        var last = s.LastRel;
-        s.LastRel = rel;
-        s.LastRelAt = now;
-        if (dt <= 0f || dt > 0.2f || s.Flicked) return false;
-        var velocity = (rel - last) / dt;
-        float speed = velocity.magnitude;
-        if (speed < Config.GuideMinSpeed || speed > Config.FlickMeters / Config.FlickSeconds) return false;
-        if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.OfOwner(id)) is not { } b) return false;
-        if (!(b.Mode == Mode.Hover || (b.Mode == Mode.Returning && b.Caller == player))) return false;
-        Flight.Guide(b, velocity);
         return true;
     }
 

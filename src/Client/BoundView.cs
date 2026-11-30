@@ -47,7 +47,11 @@ internal static class BoundView
             Known.Remove(entity);
             return;
         }
-        if (!Known.TryGetValue(entity, out var s)) Known[entity] = s = new Seen();
+        if (!Known.TryGetValue(entity, out var s))
+        {
+            Known[entity] = s = new Seen();
+            Core.Log.Msg($"Bound hammer {entity} here (flags {flags}).");
+        }
         if (s.Flags != flags && s.Tassel != null)
         {
             Object.Destroy(s.Tassel);
@@ -111,6 +115,7 @@ internal static class BoundView
         if (s.Marks == null && !Headless)
         {
             Core.Guard("scorch marks", () => s.Marks = Decals.ScorchSides(head.transform, toHand.normalized));
+            Core.Log.Msg(s.Marks != null ? $"Knot on {entity}: {s.Marks.Length} mark(s) on {head.name}." : $"No knot on {entity}: no mesh found on {head.name}.");
             if (s.Marks != null && s.Glow > 0f) Charge(entity, s.Glow);
         }
         if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(handle.transform, grip, toHand.normalized);

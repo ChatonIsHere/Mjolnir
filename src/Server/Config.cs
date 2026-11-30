@@ -17,7 +17,7 @@ internal static class Config
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
-        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift, _guideGain, _guideMin;
+        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -74,8 +74,6 @@ internal static class Config
     public static float StreamDamagePerSecond => _streamDamage.Value;
     public static float BifrostRadius => _bifrostRadius.Value;
     public static float BifrostLift => System.Math.Max(0f, _bifrostLift.Value);
-    public static float GuideGain => _guideGain.Value;
-    public static float GuideMinSpeed => _guideMin.Value;
     public static RecallFromHolder FromHolder =>
         _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
     public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
@@ -151,8 +149,6 @@ internal static class Config
         _streamDamage = Entry("StreamDamagePerSecond", 2f, "True Mjolnir: damage each second of the stream, as a multiple of the head's own combat damage.");
         _bifrostRadius = Entry("BifrostRadius", 4f, "Stormbreaker: the radius (m) of the two circles the Bifrost swaps, round its owner and round itself.");
         _bifrostLift = Entry("BifrostLift", 30f, "Stormbreaker: the Bifrost carries the players it swaps this many metres up, and lowers them from as high at the other end (0: no lift).");
-        _guideGain = Entry("GuideGain", 3f, "How far (m per m/s of hand speed) a sweep of the held-out gripping hand pushes a hovering or returning hammer.");
-        _guideMin = Entry("GuideMinSpeed", 0.5f, "How fast (m/s) the held-out hand must sweep to guide the hammer; slower, it's held still and calls it.");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");

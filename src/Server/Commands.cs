@@ -57,10 +57,14 @@ public static class Commands
         return $"{player.UserInfo.Username} has no bound hammer now.";
     }
 
+    // The hammer the last give made, for unique to bind.
+    private static Pickup _lastGiven;
+
     [ServerOnly]
     [Command("give", "Put a new hammer in the player's empty hand: a handle and a head (names like \"Rod Long\", \"WarHammer\", \"Hammer Head Small\", or prefab numbers; default Hammer Head on Rod Medium), the head in a metal (\"mythril\", \"evinon steel alloy\"; - for the default). Not bound: use bind after.")]
     private static string Give(Player player, string handle = "-", string head = "-", string headMetal = "-")
     {
+        _lastGiven = null;
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
         var recipe = Recipes.All[0];
@@ -77,6 +81,7 @@ public static class Commands
         if (!joined)
             return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
         var top = handlePart.GetTopLevel().Pickup;
+        _lastGiven = top;
         var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
         if (hand.Interactor.IsInteracting) return $"Spawned {handleEntity.SafeName} in front of {player.UserInfo.Username}; both hands are full.";
         hand.Interactor.StartInteract(top, isFromNetwork: false, isForced: true, isForcingHold: true);
@@ -300,7 +305,8 @@ public static class Commands
             _ => throw new System.ArgumentException("mjolnir or stormbreaker"),
         };
         string given = storm ? Give(player, "44066", "22876", "Mythril") : Give(player, "61856", "43146", "Mythril");
-        var pickup = Held(player);
+        // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
+        var pickup = _lastGiven;
         if (pickup == null) return given;
         var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
         if (storm)

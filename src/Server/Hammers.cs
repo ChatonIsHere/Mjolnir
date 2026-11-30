@@ -94,11 +94,6 @@ internal sealed class Bound
     public Vector3 ForgeHead;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
     public bool TriggerHeld;
-    // Its owner's hand sweeping it along (Recall.Guide): which way and how fast, until when, and how far a hover has
-    // been raised or lowered.
-    public Vector3 GuideVelocity;
-    public float GuideUntil;
-    public float HoverRaise;
     public bool Firing;
     public Controller FireHand;
     public float NextStreamHit;
@@ -202,7 +197,10 @@ internal static class Hammers
 
     public static Bound Bind(int owner, string ownerName, Pickup pickup, HammerRecipe recipe, bool trial)
     {
-        if (!trial && ByOwner.TryGetValue(owner, out var old)) Unbind(old, "a new hammer was bound", forget: true);
+        // The hammer they already have: nothing changes (its tassel and the rest stay).
+        Bound old = null;
+        if (!trial && ByOwner.TryGetValue(owner, out old) && old.Pickup == pickup) return old;
+        if (old != null) Unbind(old, "a new hammer was bound", forget: true);
         if (Of(pickup) is { } taken) Unbind(taken, "it was bound again", forget: true);
         var tool = pickup.GetComponent<ImpactTool>();
         var b = new Bound

@@ -166,7 +166,8 @@ internal static class Wire
 
     private static void Handle(Player owner, IPlayer sender, Stream stream, WireMessage message)
     {
-        stream.SerializeBits(ref message.Kind, 4);
+        // 5 bits: kinds up to 31 (4 bits cut every kind from 16 up down to its low bits).
+        stream.SerializeBits(ref message.Kind, 5);
         stream.SerializeUnsignedInt(ref message.Entity);
         stream.SerializeBool(ref message.On);
         if (HasText((WireKind)message.Kind))
