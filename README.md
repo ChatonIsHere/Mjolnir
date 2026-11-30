@@ -119,4 +119,7 @@ to main is released as `YY.M.N` (year, month, release number that month); local 
 
 [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) by CG-Nik (MIT) is included in `lib/`.
 
+The bind, catch and charge sounds are recreations of Marvel's. If one of them is yours and you'd like it credited or
+removed, [open an issue](https://github.com/ChatonIsHere/Mjolnir/issues).
+
 Icon: <a href="https://www.flaticon.com/free-icons/thor-hammer" title="thor hammer icons">Thor hammer icons created by Magnific - Flaticon</a>
