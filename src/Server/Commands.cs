@@ -16,11 +16,12 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Odin.Count} admin states, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}. Debug {(Config.Debug ? "on" : "off")}.");
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
+                + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
                 + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
                 + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}.");
         return s.ToString();
@@ -57,8 +58,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("give", "Spawn a valid hammer (Hammer Head on Rod Medium) in front of the player, for testing.")]
-    private static string Give(Player player, int handlePrefab = 0, int headPrefab = 0)
+    [Command("give", "Spawn a valid hammer (Hammer Head on Rod Medium, or these handle and head prefabs, the head in this metal) in the player's hand, for testing.")]
+    private static string Give(Player player, int handlePrefab = 0, int headPrefab = 0, string headMetal = "")
     {
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
@@ -68,6 +69,14 @@ public static class Commands
         uint headHash = headPrefab > 0 ? (uint)headPrefab : recipe.HeadPrefab;
         var handle = SpawnHelper.Spawn(handleHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
         var head = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
+        if (!string.IsNullOrEmpty(headMetal))
+        {
+            PhysicalMaterial metal = null;
+            foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
+                if (m != null && string.Equals(m.name, headMetal, System.StringComparison.OrdinalIgnoreCase)) metal = m;
+            if (metal == null) return $"No metal called {headMetal}.";
+            head?.GetComponent<PhysicalMaterialPart>()?.SetMaterial(metal);
+        }
         var handlePart = handle?.CommonPickup?.CraftingPart;
         var headPart = head?.CommonPickup?.CraftingPart;
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
@@ -131,6 +140,31 @@ public static class Commands
         b.Entity.ForcePositionSync();
         Flight.Thrown(b, player, null, 1f);
         return $"Thrown at {target.SafeName}, {Vector3.Distance(at, target.transform.position):F1} m away, {offsetDegrees}° off.";
+    }
+
+    [ServerOnly]
+    [Command("tassel", "Tie a tassel on the player's bound hammer, or take it off (dropping a Rope Clump), for tests.")]
+    private static string TasselCommand(Player player, bool on = true)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (on && !Tassel.Fits(b)) return $"{b.Recipe.Handle.Name} is too long for a tassel.";
+        if (on) b.Tassel = true;
+        else Tassel.Untie(b);
+        Store.Track(b);
+        Store.Changed();
+        Tassel.Send(b);
+        return $"{player.UserInfo.Username}'s hammer: {(b.Tassel ? "tasselled" : "no tassel")}{(Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : "")}.";
+    }
+
+    [ServerOnly]
+    [Command("fire", "Pull or let go of the trigger on the player's bound hammer, as the true Mjolnir's owner would, for tests.")]
+    private static string Fire(Player player, bool on = true)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        Discharge.Set(b, player, on);
+        return b.Firing ? $"Streaming ({b.Overcharge:P0} charged)." : $"Not streaming (true Mjolnir {Tassel.IsTrueMjolnir(b)}, {b.Overcharge:P0} charged, flying {b.Flying}).";
     }
 
     [ServerOnly]
@@ -223,7 +257,7 @@ public static class Commands
         foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
         {
             if (m == null || (filter != "*" && m.name.IndexOf(filter, System.StringComparison.OrdinalIgnoreCase) < 0)) continue;
-            s.Append($"{m.name}: damage x{m.DamageMultiplier:F2}, durability x{m.DurabilityMultiplier:F2}, density {m.Density:F2}, "
+            s.Append($"{m.name}: damage x{m.DamageMultiplier:F2}, weight x{m.WeightMultiplier:F2}, tightness x{m.TightnessMultiplier:F2}, durability x{m.DurabilityMultiplier:F2}, density {m.Density:F2}, "
                 + $"conducts {m.InternalThermalConductivity:F2}, melts {m.MeltingPoint:F0}, forge x{m.ForgeMultiplier:F2}\n");
         }
         return s.Length > 0 ? s.ToString() : "None.";
@@ -257,7 +291,8 @@ public static class Commands
             var channels = g.Channels == null ? "?" : string.Join("/", System.Linq.Enumerable.Select(g.Channels, ch => ch != null ? ch.name : "?"));
             impacts.Add($"{channels} {g.HealthDamageModifier:F2}");
         }
-        return $"item weight {(pickup?.Item != null ? pickup.Item.Weight : 0f):F2}, longest collider {length:F2} m"
+        var material = e.GetComponentInChildren<PhysicalMaterialPart>(true)?.PhysicalMaterial;
+        return $"{(material != null ? material.name : "no material")}, item weight {(pickup?.Item != null ? pickup.Item.Weight : 0f):F2}, longest collider {length:F2} m"
             + (tool != null ? $", tool damage {tool.Damage:F2}" : "") + (impacts.Count > 0 ? $", impactors {string.Join("; ", impacts)}" : "");
     }
 

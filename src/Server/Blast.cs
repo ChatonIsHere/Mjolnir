@@ -45,6 +45,9 @@ internal static class Blast
             {
                 health.DetectImpact(hit);
                 struck++;
+                // Thrown outward from the centre: harder the more charge, less further out.
+                var root = health.Entity?.PrefabRoot ?? health.Entity;
+                if (root != null) Knockback.Push(b, root, root.transform.position - at, Config.BlastKnockbackMeters * charge * (1f - t));
             }
             catch (Exception e)
             {
@@ -88,6 +91,11 @@ internal static class Blast
                 continue;
             }
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s spinning hammer swept {root.SafeName} after {b.Distance:F1} m: {damage:F2} before armour.");
+            // Swept aside, out from its path.
+            var v = b.Body.velocity;
+            var off = root.transform.position - at;
+            var aside = v.sqrMagnitude > 0.01f ? off - Vector3.Project(off, v) : off;
+            Knockback.Push(b, root, aside.sqrMagnitude > 0.01f ? aside : v, Knockback.Meters(b));
             Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
             Flight.Struck(b, root);
             // The blast shares these buffers: the rest of this sweep is dropped (the blast has them anyway).
@@ -107,7 +115,7 @@ internal static class Blast
     }
 
     // The head's own combat damage (with its material), the best Combat impactor on the hammer.
-    private static float HeadDamage(Bound b)
+    public static float HeadDamage(Bound b)
     {
         float best = 0f;
         foreach (var set in b.Tool.ImpactorsPerCollider.Values)

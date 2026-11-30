@@ -20,6 +20,7 @@ internal sealed class Fingerprint
     public Vector3 Position;
     public float Integrity;
     public string Chunk;
+    public bool Tassel;
 }
 
 // Bindings that survive restarts and unloaded chunks, in UserData/Mjolnir/bindings.tsv.
@@ -71,6 +72,7 @@ internal static class Store
                     Position = new Vector3(Num(f[3]), Num(f[4]), Num(f[5])),
                     Integrity = Num(f[6]),
                     Chunk = f[7],
+                    Tassel = f.Length > 8 && f[8] == "tassel",
                 };
                 Prints[p.Owner] = p;
             }
@@ -117,8 +119,9 @@ internal static class Store
         string chunk = b.Entity.Chunk?.ChunkIdentifier;
         if (string.IsNullOrEmpty(chunk)) chunk = p.Chunk ?? "";
         if ((pos - p.Position).sqrMagnitude > 1f || integrity != p.Integrity || chunk != p.Chunk || p.Recipe != b.Recipe.Name
-            || p.OwnerName != b.OwnerName)
+            || p.OwnerName != b.OwnerName || p.Tassel != b.Tassel)
         {
+            p.Tassel = b.Tassel;
             p.Position = pos;
             p.Integrity = integrity;
             p.Chunk = chunk;
@@ -164,7 +167,12 @@ internal static class Store
             if (recipe == null) continue;
             var print = Closest(recipe, pickup);
             if (print == null) continue;
-            Hammers.Bind(print.Owner, print.OwnerName, pickup, recipe, trial: false);
+            // Binding refreshes the print from the hammer, so what it remembers is read first.
+            bool tassel = print.Tassel;
+            var found = Hammers.Bind(print.Owner, print.OwnerName, pickup, recipe, trial: false);
+            found.Tassel = tassel;
+            Track(found);
+            Tassel.Send(found);
             Core.Log.Msg($"Found {print.OwnerName}'s bound hammer again.");
         }
         LoadedScratch.Clear();
@@ -241,7 +249,7 @@ internal static class Store
         try
         {
             Text.Clear();
-            Text.Append("# owner\tname\trecipe\tx\ty\tz\tintegrity\tchunk\n");
+            Text.Append("# owner\tname\trecipe\tx\ty\tz\tintegrity\tchunk\ttassel\n");
             foreach (var p in Prints.Values)
                 Text.Append(p.Owner.ToString(CultureInfo.InvariantCulture)).Append('\t')
                     .Append(Clean(p.OwnerName)).Append('\t').Append(Clean(p.Recipe)).Append('\t')
@@ -249,7 +257,7 @@ internal static class Store
                     .Append(p.Position.y.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
                     .Append(p.Position.z.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
                     .Append(p.Integrity.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
-                    .Append(Clean(p.Chunk)).Append('\n');
+                    .Append(Clean(p.Chunk)).Append('\t').Append(p.Tassel ? "tassel" : "-").Append('\n');
             Directory.CreateDirectory(Path.GetDirectoryName(_file));
             var tmp = _file + ".tmp";
             File.WriteAllText(tmp, Text.ToString());

@@ -9,13 +9,13 @@ using UnityEngine;
 [assembly: MelonInfo(typeof(Mjolnir.ClientMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
 [assembly: MelonGame("Alta", "A Township Tale")]
 [assembly: MelonAdditionalDependencies("CustomSkillsAPI", "Runeworks.Client")]
-[assembly: MelonOptionalDependencies("TabletUILib")]
+[assembly: MelonOptionalDependencies("TabletUILib", "Grippy")]
 
 namespace Mjolnir;
 
 // The client build. It shows the skill in the tree and the server's flight as the server flies it, and the admin app
 // when the server says so. It decides nothing; it tells the server only which hands hold something, and an admin's
-// tablet presses.
+// tablet presses, and (with Grippy) which drops are only a slid grip.
 public class ClientMod : MelonMod
 {
     private static bool IsServer { get; } =
@@ -37,6 +37,12 @@ public class ClientMod : MelonMod
         Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
             typeof(FlightView), prefix: nameof(FlightView.Lerp));
         LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
+    }
+
+    // Every mod has loaded by now, so Grippy can be found if it's there.
+    public override void OnLateInitializeMelon()
+    {
+        if (!IsServer) GrippyLink.Start();
     }
 
     private static bool _seenFlight, _seenPull, _tablet, _admin;
@@ -95,6 +101,9 @@ public class ClientMod : MelonMod
                 if (m.On && !was && Heads.Of(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
+            case WireKind.Knockback: KnockView.Set(m.Text, m.Millis); break;
+            case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level); break;
+            case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Bound:
                 // The bind and Thor sounds started before this and carry the thunder.
                 if (Heads.Of(m.Entity) is { } bound) Lightning.Strike(bound.position);
@@ -118,6 +127,7 @@ public class ClientMod : MelonMod
                     Overcharged.Remove(m.Entity);
                     NextBolt.Remove(m.Entity);
                 }
+                BoundView.Charge(m.Entity, m.On ? Mathf.Clamp01(m.Level / 100f) : 0f);
                 // Charging has its own sound; the charge running out uses the game's.
                 if (charged && !Overcharged.ContainsKey(m.Entity) && Heads.Of(m.Entity) is { } held)
                     Sounds.At(SoundEffect.HoldUpChargeOff, held.position, held.gameObject);
@@ -153,6 +163,10 @@ public class ClientMod : MelonMod
         if (IsServer) return;
         FlightView.Tick();
         PullView.Tick();
+        KnockView.Tick();
+        BoundView.Tick();
+        FireInput.Tick();
+        StreamView.Tick();
         Hands.Tick();
         Bolts();
         Mixer.Tick();
@@ -189,6 +203,10 @@ public class ClientMod : MelonMod
         if (_tablet) TabletClear();
         FlightView.Clear();
         PullView.Clear();
+        KnockView.Clear();
+        BoundView.Clear();
+        FireInput.Clear();
+        StreamView.Clear();
         Overcharged.Clear();
         NextBolt.Clear();
     }
@@ -260,6 +278,47 @@ internal static class FlightView
     public static void Clear() => Flying.Clear();
 }
 
+// Knocked back by a heavy hammer (PvP): our body slides that far, the server having checked it's clear, easing out.
+internal static class KnockView
+{
+    private static Vector3 _move;
+    private static float _start, _end, _done;
+
+    public static void Set(string text, uint millis)
+    {
+        var p = (text ?? "").Split(',');
+        if (p.Length != 3) return;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
+        if (!float.TryParse(p[0], System.Globalization.NumberStyles.Float, ci, out float x)
+            || !float.TryParse(p[1], System.Globalization.NumberStyles.Float, ci, out float y)
+            || !float.TryParse(p[2], System.Globalization.NumberStyles.Float, ci, out float z)) return;
+        _move = Vector3.ClampMagnitude(new Vector3(x, y, z), 6f);
+        _start = Time.time;
+        _end = _start + Mathf.Max(0.05f, millis / 1000f);
+        _done = 0f;
+    }
+
+    public static void Tick()
+    {
+        if (_done >= 1f || _end <= 0f) return;
+        var pc = PlayerController.Current;
+        if (pc == null)
+        {
+            _done = 1f;
+            return;
+        }
+        float k = Mathf.Clamp01((Time.time - _start) / (_end - _start));
+        float eased = 1f - (1f - k) * (1f - k);
+        var step = _move * (eased - _done);
+        _done = k >= 1f ? 1f : eased;
+        if (step.sqrMagnitude < 1e-8f) return;
+        pc.LocomotionController.MoveTo(pc.PlayerFeetPosition + step, LocomotionFunction.ForcedLocomotion);
+        pc.MarkMovedForViewComfort();
+    }
+
+    public static void Clear() => _done = 1f;
+}
+
 // Holding a hammer its owner called back: our body follows it, keeping the hand where it was on the handle.
 internal static class PullView
 {
@@ -316,4 +375,25 @@ internal static class PullView
     }
 
     private static Vector3 HandPosition(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;
+}
+
+// Grippy (optional, client only) re-reports a slid grip as a drop and a grab of the same item. The server hears it
+// from us first, so it doesn't take that drop for a throw. Our own hands never let go, so HandsBusy needs nothing.
+internal static class GrippyLink
+{
+    public static void Start()
+    {
+        var regrabbing = AccessTools.TypeByName("Grippy.GrippyApi")?.GetEvent("Regrabbing");
+        if (regrabbing == null) return;
+        regrabbing.AddEventHandler(null, (Action<Pickup, Interactor>)Regrabbing);
+        Core.Log.Msg("Grippy is here: sliding a grip on a hammer isn't a throw.");
+    }
+
+    private static void Regrabbing(Pickup pickup, Interactor hand)
+    {
+        var pc = PlayerController.Current;
+        var me = pc != null ? pc.NetworkPlayer : null;
+        if (me == null || pickup?.Entity == null) return;
+        Wire.SendToServer(me, WireKind.Regrab, pickup.Entity.Identifier, true);
+    }
 }

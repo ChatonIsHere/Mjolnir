@@ -42,6 +42,30 @@ internal enum WireKind : uint
     // Server to client: one of Mjolnir's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
     // or stop it (not On).
     Sound = 14,
+    // Client to server: Grippy (a client-only sliding-grip mod) is about to re-report this hand's grip on the item
+    // (Entity) as a drop and a grab. That drop isn't a throw. It only touches the sender's own next release of that
+    // item, so a client that lies loses a throw at most.
+    Regrab = 15,
+    // Server to client: a heavy hammer knocks you back (PvP) by this much (Text "x,y,z", metres) over Millis.
+    Knockback = 16,
+    // Server to client: this hammer is bound (On) with these Tassel.Flags (Level), or no longer (not On). Sent when it
+    // changes and again every 10 s, for players who join or come into range.
+    State = 17,
+    // Client to server: the trigger is down (On) or up on this hammer (Entity), held by its owner. The server checks
+    // it's the true Mjolnir, charged and held, before anything streams.
+    Fire = 18,
+    // Server to client: this hammer's lightning streams to an entity (Text: its id) or a point (Text "x,y,z"), or
+    // stops (not On).
+    Stream = 19,
+}
+
+// What a bound hammer has (Wire State's Level).
+[System.Flags]
+internal enum HammerFlags : uint
+{
+    None = 0,
+    Tassel = 1,
+    TrueMjolnir = 2,
 }
 
 // Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
@@ -82,9 +106,9 @@ internal static class Wire
     public static int Count => Syncs.Count;
 
     private static bool IsFromClient(WireKind kind) =>
-        kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act;
+        kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire;
 
-    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note;
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream;
 
     public static void Start()
     {
@@ -125,9 +149,9 @@ internal static class Wire
         Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
     }
 
-    public static void SendToAll(WireKind kind, uint entity, bool on, uint level = 0)
+    public static void SendToAll(WireKind kind, uint entity, bool on, uint level = 0, string text = null)
     {
-        foreach (var pair in Syncs) Send(pair.Key, kind, entity, on, level: level);
+        foreach (var pair in Syncs) Send(pair.Key, kind, entity, on, text, level);
     }
 
     private static void Handle(Player owner, IPlayer sender, Stream stream, WireMessage message)
@@ -140,8 +164,8 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound) stream.SerializeBits(ref message.Level, 7);
-        if ((WireKind)message.Kind == WireKind.Sound) stream.SerializeBits(ref message.Millis, 12);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)
@@ -155,7 +179,7 @@ internal static class Wire
             if (from != null) Core.Guard("wire from client", () => from(owner, message));
             return;
         }
-        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act) return;
+        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire) return;
         var received = Received;
         if (received != null) Core.Guard("wire receive", () => received(message));
     }

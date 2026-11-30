@@ -49,7 +49,7 @@ internal static class Hits
         // Once per throw: a creature it has already hit (or given up on) only gets bumped, not hit again.
         var struck = health.Entity?.PrefabRoot ?? health.Entity;
         if (struck != null && b.Targeted.Contains(struck.Identifier)) return false;
-        var f = b.Recipe.Flight;
+        var f = b.Flight;
         if (hit.Effectiveness < f.EffectivenessFloor) hit.Effectiveness = f.EffectivenessFloor;
         float multiplier = Flight.DistanceMultiplier(b) * Flight.ChainMultiplier(b);
         string charged = "";
@@ -66,6 +66,8 @@ internal static class Hits
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer hit {target?.SafeName} after {b.Distance:F1} m: "
             + $"x{multiplier:F2}{charged}, effectiveness {hit.Effectiveness:F2}, {hit.HealthDamage:F2} damage before armour "
             + $"(base {hit.BaseHealthDamage:F2}, {hit.ImpactType}, DamageX {ImpactHit.DamageMultiplier:F2}, health x{hit.HealthMultiplier:F2}).");
+        // Knocked back the way it was going (before the hit turned it), as far as its weight carries.
+        if (target != null) Knockback.Push(b, target, b.LastVelocity, Knockback.Meters(b));
         if (target != null) Flight.Struck(b, target);
         // Practising: a throw that finds its mark completes the practice.
         if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);

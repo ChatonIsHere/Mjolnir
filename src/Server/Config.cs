@@ -16,7 +16,8 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
-        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove;
+        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
+        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -59,6 +60,18 @@ internal static class Config
     public static float TeleportRadius => _teleportRadius.Value;
     public static float BindRaiseSeconds => _bindRaise.Value;
     public static float BindAboveHead => _bindAbove.Value;
+    public static float WeightReference => _weightRef.Value;
+    public static float WeightSpeedExponent => _weightExp.Value;
+    public static float WeightSpeedMin => _weightMin.Value;
+    public static float WeightSpeedMax => _weightMax.Value;
+    public static float KnockbackFromWeight => _knockFrom.Value;
+    public static float KnockbackFullWeight => _knockFull.Value;
+    public static float KnockbackMeters => _knockMeters.Value;
+    public static float KnockbackSeconds => _knockSeconds.Value;
+    public static float BlastKnockbackMeters => _blastKnock.Value;
+    public static float StreamConeDegrees => _streamCone.Value;
+    public static float StreamRangeMeters => _streamRange.Value;
+    public static float StreamDamagePerSecond => _streamDamage.Value;
     public static RecallFromHolder FromHolder =>
         _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
     public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
@@ -120,6 +133,18 @@ internal static class Config
         _effFloor = Entry("EffectivenessFloor", 0.6f, "Lowest effectiveness a thrown hit counts as (0-1).");
         _bindRaise = Entry("BindRaiseSeconds", 3f, "After Heartcall charges, how long there is to raise the hammer above your head to bind it.");
         _bindAbove = Entry("BindAboveHead", 0.15f, "How far (m) above the head the hand holding the hammer must go.");
+        _weightRef = Entry("WeightReference", 1.75f, "A hammer this heavy (the game's weight, metals included) flies at the speeds above: a standard iron Hammer Head on a Rod Medium.");
+        _weightExp = Entry("WeightSpeedExponent", 0.4f, "How much weight slows a hammer: speed x (WeightReference / weight) to this power. Turning goes 1.4 times as hard.");
+        _weightMin = Entry("WeightSpeedMin", 0.6f, "The slowest a heavy hammer gets, as a share of the speeds above.");
+        _weightMax = Entry("WeightSpeedMax", 1.35f, "The fastest a light hammer gets, as a share of the speeds above.");
+        _knockFrom = Entry("KnockbackFromWeight", 2.5f, "Hammers lighter than this don't knock anything back.");
+        _knockFull = Entry("KnockbackFullWeight", 7f, "Hammers this heavy knock back the full KnockbackMeters.");
+        _knockMeters = Entry("KnockbackMeters", 3.5f, "How far (m) the heaviest hammer knocks a person-sized creature back (bigger ones move less).");
+        _knockSeconds = Entry("KnockbackSeconds", 0.3f, "How long (s) a knockback slide takes.");
+        _blastKnock = Entry("BlastKnockbackMeters", 3f, "How far (m) a full Thor blast throws things outward at its centre (less with less charge and further out).");
+        _streamCone = Entry("StreamConeDegrees", 15f, "True Mjolnir: how far (degrees) from where the hand points the lightning finds a creature.");
+        _streamRange = Entry("StreamRangeMeters", 30f, "True Mjolnir: how far (m) the lightning reaches.");
+        _streamDamage = Entry("StreamDamagePerSecond", 2f, "True Mjolnir: damage each second of the stream, as a multiple of the head's own combat damage.");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");
@@ -135,15 +160,14 @@ internal static class Config
         foreach (var recipe in Recipes.All)
         {
             var f = recipe.Flight;
-            // Lighter heads fly and turn faster, heavier ones slower, against the standard 5-ingot Hammer Head.
-            float ratio = 5f / System.Math.Max(1, recipe.Head.Ingots);
-            float speed = (float)System.Math.Pow(ratio, 0.35), turn = (float)System.Math.Pow(ratio, 0.5);
+            // Speed for weight is per hammer (its metals count), when it's bound: FlightProfile.Weighed.
+            float turn = 1f;
             // The handle: a long one carries more of the distance bonus but turns slower, a short one is snappier.
             var handle = recipe.Handle;
             float reach = handle.Length switch { HandleLength.Long => 1.1f, HandleLength.Short => 0.9f, _ => 1f };
             float nimble = handle.Length switch { HandleLength.Long => 0.9f, HandleLength.Short => 1.15f, _ => 1f };
             turn *= nimble;
-            f.SpeedScale = speed;
+            f.SpeedScale = 1f;
             f.FreeFlightSeconds = _freeFlight.Value;
             // Hebios wood reaches further; a rough branch tumbles, a little less true.
             float range = handle.Kind == HandleKind.Hebios ? 5f : 0f;
@@ -152,8 +176,8 @@ internal static class Config
             f.HomingConeDegrees = System.Math.Max(1f, _homingCone.Value + cone);
             f.HomingVerticalDegrees = _homingVertical.Value;
             f.SteerAcceleration = _steer.Value * turn;
-            f.MinFlightSpeed = _minSpeed.Value * speed;
-            f.ReturnSpeed = _returnSpeed.Value * speed * (handle.Length == HandleLength.Short ? 1.15f : 1f);
+            f.MinFlightSpeed = _minSpeed.Value;
+            f.ReturnSpeed = _returnSpeed.Value * (handle.Length == HandleLength.Short ? 1.15f : 1f);
             f.DamageStartMeters = _damageStart.Value;
             f.DamageFullMeters = _damageFull.Value;
             f.DamageMaxMultiplier = 1f + (_damageMax.Value - 1f) * recipe.Head.BonusShare * reach;

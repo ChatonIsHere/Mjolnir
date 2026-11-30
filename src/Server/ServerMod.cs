@@ -58,6 +58,8 @@ public class ServerMod : MelonMod
         Wire.Start();
         Recall.Start();
         Odin.Start();
+        Regrab.Start();
+        Discharge.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
@@ -106,12 +108,15 @@ public class ServerMod : MelonMod
         Core.Guard("binding", Binding.Tick);
         Core.Guard("odin", Odin.Tick);
         Core.Guard("targets", Targets.Tick);
+        Core.Guard("knockback", Knockback.Tick);
+        Core.Guard("tassel", Tassel.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
     {
         Recall.Left(player);
         Odin.Left(player);
+        Regrab.Left(player);
         Binding.Left(player);
         foreach (var b in Hammers.Snapshot())
         {
@@ -139,6 +144,7 @@ public class ServerMod : MelonMod
                 Weight.Tick(b, check);
                 Binding.TickHammer(b);
                 Flight.Tick(b, dt);
+                Discharge.Tick(b, dt);
                 Leash.Tick(b);
             }
             catch (Exception e)
@@ -191,6 +197,12 @@ internal static class Throws
             if (Hammers.Of(__instance) == null && !MaybeHammer(__instance) && !Recipes.IsPracticeHammer(__instance)) return;
             var player = interactor?.Controller?.PlayerController?.NetworkPlayer;
             if (player == null) return;
+            // Grippy moving the grip: the grab follows at once.
+            if (Regrab.Take(player, __instance))
+            {
+                if (Config.Debug) Core.Log.Msg($"{player.UserInfo?.Username} slid their grip on a hammer (Grippy): not a throw.");
+                return;
+            }
             __state.Relevant = true;
             __state.Skill = Hits.Charged(player, __instance, out __state.Multiplier);
         }

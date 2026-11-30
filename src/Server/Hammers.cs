@@ -77,11 +77,22 @@ internal sealed class Bound
     // Creatures hit this throw (ricochets and pierces get weaker with each), its velocity before the physics step
     // (a pierce carries on with it), and the collider pairs a pass-through switched off until the flight ends.
     public int Hits;
-    // From the head's metal (Metals.cs): how fast Thor's charge builds, and how fast it flies and comes back.
+    // From the head's metal (Metals.cs): how fast Thor's charge builds. From the whole hammer's weight, metals
+    // included: how it flies (its recipe's profile, weighed) and how far it knocks things back.
     public float ChargeRate = 1f;
-    public float Speed = 1f;
     public string Metal = "";
+    public float Weight;
+    public FlightProfile Flight;
+    // A Rope Clump tied on (Tassel.cs), and the true Mjolnir's stream: the trigger held in that hand, the next zap.
+    public bool Tassel;
+    public bool Firing;
+    public Controller FireHand;
+    public float NextStreamHit;
     public Vector3 LastVelocity;
+    // A tumbling throw's spin: about the way it was thrown spinning at first, settling to end over end or flat
+    // (SpinFlat), whichever that was nearer.
+    public Vector3 SpinAxis;
+    public bool SpinFlat;
     public float NextSweep;
     public readonly List<(Collider, Collider)> Ignored = new();
     public PickupBasedSkill ChargedSkill;
@@ -193,6 +204,7 @@ internal static class Hammers
         };
         Metals.Apply(b);
         b.Grip = Flight.FindGrip(b);
+        Mjolnir.Tassel.Send(b);
         ByEntity[b.Entity.Identifier] = b;
         if (!trial) ByOwner[owner] = b;
         b.Entity.DestroyedByScene += Destroyed;
@@ -210,6 +222,9 @@ internal static class Hammers
     public static void Unbind(Bound b, string why, bool forget)
     {
         Flight.Stop(b, endTrial: false);
+        Discharge.Stop(b);
+        Mjolnir.Tassel.Unsent(b);
+        if (forget) Mjolnir.Tassel.Untie(b);
         Weight.Release(b);
         Binding.Disempower(b);
         Binding.EndOvercharge(b);

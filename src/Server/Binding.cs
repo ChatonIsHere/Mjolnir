@@ -232,7 +232,7 @@ internal static class Binding
     }
 
     // Clients draw the charge in tenths, so a new tenth is worth telling them.
-    private static void SendCharge(Bound b)
+    public static void SendCharge(Bound b)
     {
         int level = Mathf.CeilToInt(b.Overcharge * 10f) * 10;
         if (level == b.SentLevel || b.Entity == null) return;

@@ -43,6 +43,13 @@ internal static class Flight
             if (Config.Debug && speed >= 2f) Core.Log.Msg($"{thrower.UserInfo.Username} let go of their hammer at {speed:F1} m/s: not a throw.");
             return;
         }
+        // It leaves the hand as fast as it was thrown, then flies at its own pace: heavy slower, light faster.
+        body.velocity = v * b.Flight.SpeedScale;
+        // The spin the hand gave it, for a tumbler to start from (none: end over end).
+        var spin = body.angularVelocity;
+        var over = Vector3.Cross(v, Vector3.up);
+        b.SpinAxis = spin.sqrMagnitude > 1f ? spin.normalized : (over.sqrMagnitude > 0.0001f ? over.normalized : Vector3.right);
+        b.SpinFlat = over.sqrMagnitude > 0.0001f && Mathf.Abs(Vector3.Dot(b.SpinAxis, Vector3.up)) > Mathf.Abs(Vector3.Dot(b.SpinAxis, over.normalized));
         b.Targeted.Clear();
         b.Hits = 0;
         b.Lock = null;
@@ -233,7 +240,7 @@ internal static class Flight
         b.Distance += (pos - b.LastPosition).magnitude;
         b.LastPosition = pos;
         if (body.useGravity) body.useGravity = false;
-        var f = b.Recipe.Flight;
+        var f = b.Flight;
         float now = Time.time;
 
         if (b.Lock != null && (!b.Lock.Alive || now - b.LockStarted > Config.LockGiveUpSeconds))
@@ -246,7 +253,7 @@ internal static class Flight
         switch (b.Mode)
         {
             case Mode.Thrown:
-                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale * b.Speed), 150f, dt);
+                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), 150f, dt);
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
@@ -316,14 +323,30 @@ internal static class Flight
         bool tumble = b.Recipe.Handle.Kind == HandleKind.Rough && b.Mode is Mode.Thrown or Mode.Homing;
         if ((b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b)) || tumble)
         {
-            var axis = Vector3.Cross(v, Vector3.up);
-            body.angularVelocity = (axis.sqrMagnitude > 0.01f ? axis.normalized : Vector3.right) * (tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
+            body.angularVelocity = Tumble(b, v) * (tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
             return;
         }
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
             && (Hand(b.CallerHand) - body.position).sqrMagnitude < HandleFirstMeters * HandleFirstMeters;
         var want = handleFirst ? -v.normalized : v.normalized;
         Face(body, body.rotation * b.HeadAxis, want, Vector3.zero);
+    }
+
+    // The axis a tumbler spins about: it starts as thrown and turns (SettleDegrees a second, so a couple of seconds at
+    // most) to a true end-over-end spin (across its flight, level) or a flat one (straight up), the one it began nearer.
+    private const float SettleDegrees = 45f;
+
+    private static Vector3 Tumble(Bound b, Vector3 v)
+    {
+        var over = Vector3.Cross(v, Vector3.up);
+        if (over.sqrMagnitude < 0.0001f) return b.SpinAxis;
+        var want = b.SpinFlat ? Vector3.up : over.normalized;
+        // Called back without being thrown: end over end straight away.
+        if (b.SpinAxis.sqrMagnitude < 0.5f) b.SpinAxis = want;
+        // Either way round is true; keep the way it's already spinning.
+        if (Vector3.Dot(want, b.SpinAxis) < 0f) want = -want;
+        b.SpinAxis = Vector3.RotateTowards(b.SpinAxis, want, SettleDegrees * Mathf.Deg2Rad * Time.fixedDeltaTime, 0f).normalized;
+        return b.SpinAxis;
     }
 
     // Called back, in the last metre to the hand (by the handle).
@@ -495,7 +518,7 @@ internal static class Flight
             }
         }
         // Faster over a long way, and no faster than it can still stop at the hand.
-        float top = (distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * b.Speed;
+        float top = (distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed);
         // The catch sound, started so its catch lands on the real one (from partway in if it's nearly there).
         if (!b.CatchSounded && !b.TeleportNow)
         {
@@ -547,7 +570,7 @@ internal static class Flight
             float since = now + t - b.RecallStarted;
             float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01(since / Config.RecallRampSeconds);
             ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
-            float top = (left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * b.Speed;
+            float top = (left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed);
             float want = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * left) + 1f);
             speed = Mathf.MoveTowards(speed, want, accel * Dt);
             left -= Mathf.Max(0.1f, speed) * Dt;
@@ -575,7 +598,7 @@ internal static class Flight
     // Ricochets and pierces get weaker with each creature already hit this throw.
     public static float ChainMultiplier(Bound b) => b.Hits == 0 ? 1f : b.Recipe.Head.Kind switch
     {
-        HeadKind.Nimble => Mathf.Pow(0.7f, b.Hits),
+        HeadKind.Nimble => Mathf.Pow(0.85f, b.Hits),
         HeadKind.Breaker => Mathf.Pow(0.8f, b.Hits),
         _ => 1f,
     };
@@ -610,9 +633,9 @@ internal static class Flight
     private static bool Ricochet(Bound b)
     {
         var pos = b.Body.position;
-        var t = Targets.Find(b, pos, b.LastVelocity.sqrMagnitude > 0.01f ? b.LastVelocity.normalized : Vector3.up, b.Recipe.Flight, 8f, 180f);
+        var t = Targets.Find(b, pos, b.LastVelocity.sqrMagnitude > 0.01f ? b.LastVelocity.normalized : Vector3.up, b.Flight, 8f, 180f);
         if (t == null) return false;
-        float speed = Mathf.Max(b.LastVelocity.magnitude, b.Recipe.Flight.MinFlightSpeed);
+        float speed = Mathf.Max(b.LastVelocity.magnitude, b.Flight.MinFlightSpeed);
         b.Body.velocity = (t.Aim - pos).normalized * speed;
         Lock(b, t, Mode.Homing);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer ricocheted to {t.Entity.SafeName} ({b.Hits} hit so far).");
@@ -752,7 +775,7 @@ internal static class Flight
                     if (Physics.CheckSphere(point, 0.4f, solid, QueryTriggerInteraction.Ignore)) continue;
                     // In the caller's sight, and a clear flight to their hand.
                     if (!Sees(point, head, solid) || !Sees(point, hand, solid)) continue;
-                    MoveTo(b, point, (hand - point).normalized * b.Recipe.Flight.ReturnSpeed);
+                    MoveTo(b, point, (hand - point).normalized * b.Flight.ReturnSpeed);
                     if (b.Pulled?.PlayerController != null)
                         b.Pulled.PlayerController.ForceTeleportTo(Physics.Raycast(point, Vector3.down, out var ground, 50f, solid, QueryTriggerInteraction.Ignore)
                             ? ground.point : point - Vector3.up * 1.2f);
@@ -801,7 +824,7 @@ internal static class Flight
     // The damage multiplier for how far it has flown.
     public static float DistanceMultiplier(Bound b)
     {
-        var f = b.Recipe.Flight;
+        var f = b.Flight;
         float span = Mathf.Max(0.01f, f.DamageFullMeters - f.DamageStartMeters);
         float t = Mathf.Clamp01((b.Distance - f.DamageStartMeters) / span);
         return 1f + t * (f.DamageMax(b.Empowered) - 1f);

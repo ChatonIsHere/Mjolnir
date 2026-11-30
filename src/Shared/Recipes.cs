@@ -22,8 +22,19 @@ internal sealed class FlightProfile
     public float EmpoweredVerticalDegrees = 25f;
     public float EmpoweredRangeMeters = 40f;
     public float EmpoweredDamageMaxMultiplier = 2.6f;
-    // The head's speed against the standard Hammer Head's (dashes use it too).
+    // The hammer's speed for its weight, against a standard iron Hammer Head on a Rod Medium (throws and dashes use it).
     public float SpeedScale = 1f;
+
+    // This profile for one hammer of this build: heavier flies and turns slower, lighter faster.
+    public FlightProfile Weighed(float speed, float turn)
+    {
+        var f = (FlightProfile)MemberwiseClone();
+        f.SpeedScale = speed;
+        f.MinFlightSpeed *= speed;
+        f.ReturnSpeed *= speed;
+        f.SteerAcceleration *= turn;
+        return f;
+    }
 
     public float Cone(bool empowered) => empowered ? EmpoweredConeDegrees : HomingConeDegrees;
     public float Vertical(bool empowered) => empowered ? EmpoweredVerticalDegrees : HomingVerticalDegrees;
@@ -34,7 +45,7 @@ internal sealed class FlightProfile
 // What a hammer does after it hits something alive in flight.
 internal enum HeadKind
 {
-    // Hammer Head Small: quick, light, ricochets to the next target (twice, at 70% each time).
+    // Hammer Head Small: quick, light, ricochets to the next target (twice, at 85% each time).
     Nimble,
     // Hammer Head: the standard; springs back to the thrower's empty hand.
     Smith,
@@ -49,8 +60,6 @@ internal sealed class HeadType
     public uint Prefab;
     public string Name;
     public HeadKind Kind;
-    // Ingots to forge it (3, 5, 8, 13): speed and turning scale from this.
-    public int Ingots;
     // How much of the distance bonus it gets (heavy heads hit hard already).
     public float BonusShare;
 }
@@ -86,22 +95,22 @@ internal static class Recipes
     // The game's hammer heads (from `mjolnir hammerparts Hammer`), and the handles with a slot that takes them.
     public static readonly HeadType[] Heads =
     {
-        new HeadType { Prefab = 43146, Name = "Hammer Head", Kind = HeadKind.Smith, Ingots = 5, BonusShare = 1f },
-        new HeadType { Prefab = 15476, Name = "Hammer Head Small", Kind = HeadKind.Nimble, Ingots = 3, BonusShare = 1f },
-        new HeadType { Prefab = 22876, Name = "Metal Hammer Head", Kind = HeadKind.Breaker, Ingots = 8, BonusShare = 0.8f },
-        new HeadType { Prefab = 9630, Name = "WarHammer", Kind = HeadKind.Maul, Ingots = 13, BonusShare = 0.48f },
+        new HeadType { Prefab = 43146, Name = "Hammer Head", Kind = HeadKind.Smith, BonusShare = 1f },
+        new HeadType { Prefab = 15476, Name = "Hammer Head Small", Kind = HeadKind.Nimble, BonusShare = 1f },
+        new HeadType { Prefab = 22876, Name = "Metal Hammer Head", Kind = HeadKind.Breaker, BonusShare = 0.8f },
+        new HeadType { Prefab = 9630, Name = "WarHammer", Kind = HeadKind.Maul, BonusShare = 0.3f },
     };
 
     public static readonly HandleType[] Handles =
     {
-        new HandleType { Prefab = 44204, Name = "Rod Medium", Length = HandleLength.Medium, Kind = HandleKind.Metal },
-        new HandleType { Prefab = 59588, Name = "Rod Slim 40cm", Length = HandleLength.Short, Kind = HandleKind.Metal },
-        new HandleType { Prefab = 44066, Name = "Rod Long", Length = HandleLength.Long, Kind = HandleKind.Metal },
-        new HandleType { Prefab = 57838, Name = "Handle Tonfa", Length = HandleLength.Short, Kind = HandleKind.Metal, Boomerang = true },
+        new HandleType { Prefab = 44204, Name = "Rod Medium", Length = HandleLength.Medium, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 59588, Name = "Rod Slim 40cm", Length = HandleLength.Short, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 44066, Name = "Rod Long", Length = HandleLength.Long, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 57838, Name = "Handle Tonfa", Length = HandleLength.Short, Kind = HandleKind.Wood, Boomerang = true },
         new HandleType { Prefab = 19180, Name = "Handle Medium Straight", Length = HandleLength.Medium, Kind = HandleKind.Wood },
         new HandleType { Prefab = 20300, Name = "Handle Long Straight", Length = HandleLength.Long, Kind = HandleKind.Wood },
-        new HandleType { Prefab = 61856, Name = "Handle Medium Cool", Length = HandleLength.Medium, Kind = HandleKind.Wood },
-        new HandleType { Prefab = 25290, Name = "Handle Large Cool", Length = HandleLength.Long, Kind = HandleKind.Wood },
+        new HandleType { Prefab = 61856, Name = "Handle Medium Cool", Length = HandleLength.Medium, Kind = HandleKind.Metal },
+        new HandleType { Prefab = 25290, Name = "Handle Large Cool", Length = HandleLength.Long, Kind = HandleKind.Metal },
         new HandleType { Prefab = 61098, Name = "Handle Large Branch", Length = HandleLength.Long, Kind = HandleKind.Rough },
         new HandleType { Prefab = 24220, Name = "Hebios Handle Naginata", Length = HandleLength.Long, Kind = HandleKind.Hebios },
     };
