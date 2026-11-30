@@ -4,10 +4,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// The true Mjolnir's hidden gift: charged with Thor's lightning and held, its owner points it and pulls the trigger,
-// and the lightning streams out at the nearest creature in the cone the hand points (or into the air if there's
-// none), for as long as the trigger is held and charge is left. It drains as fast as it charged. The client only says
-// the trigger is down or up (Wire Fire); the server decides the rest.
+// The true Mjolnir's stream: charged and held, the trigger sends lightning at the nearest creature where the hand
+// points, draining as fast as it charged. The client only reports the trigger; the server decides the rest.
 internal static class Discharge
 {
     private const float HitSeconds = 0.2f;
@@ -17,6 +15,12 @@ internal static class Discharge
         if ((WireKind)m.Kind != WireKind.Fire || player?.UserInfo == null) return;
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null || b.Entity == null || b.Entity.Identifier != m.Entity) return;
+        // Stormbreaker: the trigger held on an empty hand turns the next call into the Bifrost (Recall.Trigger).
+        if (b.Stormbreaker)
+        {
+            b.TriggerHeld = m.On && !Weight.HeldBy(b, b.Owner);
+            return;
+        }
         Set(b, player, m.On);
     };
 

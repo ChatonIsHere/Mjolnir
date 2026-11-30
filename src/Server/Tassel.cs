@@ -4,14 +4,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// The tassel: a Rope Clump tied onto a bound hammer's handle. Hold your bound hammer in one hand and a Rope Clump in
-// the other, and touch the clump to the handle: it's tied on (short and medium handles only; a long one has no
-// room). It stays through parks, restarts and death, and comes off as a Rope Clump again when the binding really
-// ends. A mythril Hammer Head on a Handle Medium Cool with a tassel is the true Mjolnir.
-//
-// Every player's game is told which hammers are bound and how (Wire State: Level is the flags) when that changes,
-// and everything again every StateSeconds, so a player who joins, comes into range or loads a hammer under a new id
-// catches up. The client draws the tassel from that.
+// The tassel: a Rope Clump touched to a held bound hammer's handle ties on (short and medium handles). Also tells
+// every game which hammers are bound and how (Wire State), on change and every StateSeconds.
 internal static class Tassel
 {
     private const float TieMeters = 0.15f;
@@ -28,11 +22,17 @@ internal static class Tassel
         && string.Equals(b.Metal, "Mythril", StringComparison.OrdinalIgnoreCase);
 
     public static HammerFlags Of(Bound b) =>
-        (b.Tassel ? HammerFlags.Tassel : HammerFlags.None) | (IsTrueMjolnir(b) ? HammerFlags.TrueMjolnir : HammerFlags.None);
+        (b.Tassel ? HammerFlags.Tassel : HammerFlags.None) | (IsTrueMjolnir(b) ? HammerFlags.TrueMjolnir : HammerFlags.None)
+        | (b.Axe != null ? HammerFlags.Axe : HammerFlags.None) | (b.Stormbreaker ? HammerFlags.Stormbreaker : HammerFlags.None);
 
     public static void Send(Bound b)
     {
-        if (b.Entity != null && !b.Trial) Wire.SendToAll(WireKind.State, b.Entity.Identifier, true, (uint)Of(b));
+        if (b.Entity == null || b.Trial) return;
+        uint flags = (uint)Of(b);
+        foreach (var p in Player.AllPlayers)
+            if (p is Player player && player.UserInfo != null)
+                Wire.Send(player, WireKind.State, b.Entity.Identifier, true,
+                    level: player.UserInfo.Identifier == b.Owner ? flags | (uint)HammerFlags.Yours : flags);
     }
 
     public static void Unsent(Bound b)

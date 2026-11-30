@@ -104,6 +104,11 @@ public class ClientMod : MelonMod
             case WireKind.Knockback: KnockView.Set(m.Text, m.Millis); break;
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
+            case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
+            case WireKind.Lift:
+                if (float.TryParse(m.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float height))
+                    Lift.Begin(m.On, m.Millis / 1000f, height);
+                break;
             case WireKind.Bound:
                 // The bind and Thor sounds started before this and carry the thunder.
                 if (Heads.Of(m.Entity) is { } bound) Lightning.Strike(bound.position);
@@ -167,6 +172,8 @@ public class ClientMod : MelonMod
         BoundView.Tick();
         FireInput.Tick();
         StreamView.Tick();
+        ChainView.Tick();
+        Lift.Tick();
         Hands.Tick();
         Bolts();
         Mixer.Tick();
@@ -207,6 +214,8 @@ public class ClientMod : MelonMod
         BoundView.Clear();
         FireInput.Clear();
         StreamView.Clear();
+        ChainView.Clear();
+        Lift.Clear();
         Overcharged.Clear();
         NextBolt.Clear();
     }

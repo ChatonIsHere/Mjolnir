@@ -21,7 +21,7 @@ public static class Commands
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
-                + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
+                + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Stormbreaker ? ", Stormbreaker" : b.Axe != null ? $", {b.AxeMetal} axe-hammer" : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
                 + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
                 + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}.");
         return s.ToString();
@@ -36,7 +36,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("bind", "Bind the valid hammer the player holds to them, without the Heartcall ritual.")]
+    [Command("bind", "Bind the valid hammer the player is holding to them, without the Heartcall ritual.")]
     private static string Bind(Player player)
     {
         var pickup = Held(player);
@@ -48,7 +48,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("unbind", "Unbind the player's hammer.")]
+    [Command("unbind", "Unbind the player's hammer (a tassel comes off as a Rope Clump).")]
     private static string Unbind(Player player)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
@@ -58,36 +58,29 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("give", "Spawn a valid hammer (Hammer Head on Rod Medium, or these handle and head prefabs, the head in this metal) in the player's hand, for testing.")]
-    private static string Give(Player player, int handlePrefab = 0, int headPrefab = 0, string headMetal = "")
+    [Command("give", "Put a new hammer in the player's empty hand: a handle and a head (names like \"Rod Long\", \"WarHammer\", \"Hammer Head Small\", or prefab numbers; default Hammer Head on Rod Medium), the head in a metal (\"mythril\", \"evinon steel alloy\"; - for the default). Not bound: use bind after.")]
+    private static string Give(Player player, string handle = "-", string head = "-", string headMetal = "-")
     {
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
         var recipe = Recipes.All[0];
         var at = pc.Head.position + pc.Head.forward * 0.6f;
-        uint handleHash = handlePrefab > 0 ? (uint)handlePrefab : recipe.HandlePrefab;
-        uint headHash = headPrefab > 0 ? (uint)headPrefab : recipe.HeadPrefab;
-        var handle = SpawnHelper.Spawn(handleHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
-        var head = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
-        if (!string.IsNullOrEmpty(headMetal))
-        {
-            PhysicalMaterial metal = null;
-            foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
-                if (m != null && string.Equals(m.name, headMetal, System.StringComparison.OrdinalIgnoreCase)) metal = m;
-            if (metal == null) return $"No metal called {headMetal}.";
-            head?.GetComponent<PhysicalMaterialPart>()?.SetMaterial(metal);
-        }
-        var handlePart = handle?.CommonPickup?.CraftingPart;
-        var headPart = head?.CommonPickup?.CraftingPart;
+        uint handleHash = Part(handle, recipe.HandlePrefab), headHash = Part(head, recipe.HeadPrefab);
+        if (handleHash == 0 || headHash == 0) return $"No part called {(handleHash == 0 ? handle : head)}.";
+        var handleEntity = SpawnHelper.Spawn(handleHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+        var headEntity = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
+        if (headEntity != null && !Metal(headEntity, headMetal)) return $"No metal called {headMetal}.";
+        var handlePart = handleEntity?.CommonPickup?.CraftingPart;
+        var headPart = headEntity?.CommonPickup?.CraftingPart;
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
         bool joined = Join(handlePart, headPart) || Join(headPart, handlePart);
         if (!joined)
             return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
         var top = handlePart.GetTopLevel().Pickup;
         var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
-        if (hand.Interactor.IsInteracting) return $"Spawned {handle.SafeName} in front of {player.UserInfo.Username}; both hands are full.";
+        if (hand.Interactor.IsInteracting) return $"Spawned {handleEntity.SafeName} in front of {player.UserInfo.Username}; both hands are full.";
         hand.Interactor.StartInteract(top, isFromNetwork: false, isForced: true, isForcingHold: true);
-        return $"Spawned {handle.SafeName} in {player.UserInfo.Username}'s hand"
+        return $"Spawned {handleEntity.SafeName} in {player.UserInfo.Username}'s hand"
             + $" ({(Recipes.Match(top) != null ? "a valid hammer" : "NOT a valid hammer")}, top part {top.Entity.SafeName}).";
     }
 
@@ -143,7 +136,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("tassel", "Tie a tassel on the player's bound hammer, or take it off (dropping a Rope Clump), for tests.")]
+    [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), or take it off (it drops as a Rope Clump).")]
     private static string TasselCommand(Player player, bool on = true)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
@@ -158,17 +151,190 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("fire", "Pull or let go of the trigger on the player's bound hammer, as the true Mjolnir's owner would, for tests.")]
+    [Command("fire", "Pull or let go of the trigger for the player: on the true Mjolnir in hand it streams lightning; for Stormbreaker out of hand, the next call opens the Bifrost.")]
     private static string Fire(Player player, bool on = true)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (b.Stormbreaker)
+        {
+            b.TriggerHeld = on && !Weight.HeldBy(b, b.Owner);
+            return b.TriggerHeld ? "Trigger held: the next call opens the Bifrost." : "Trigger let go.";
+        }
         Discharge.Set(b, player, on);
         return b.Firing ? $"Streaming ({b.Overcharge:P0} charged)." : $"Not streaming (true Mjolnir {Tassel.IsTrueMjolnir(b)}, {b.Overcharge:P0} charged, flying {b.Flying}).";
     }
 
     [ServerOnly]
-    [Command("drop", "Make the player let go of whatever is in their hands, for tests.")]
+    [Command("bifrost", "Open the Bifrost from the player's Stormbreaker as a call with the trigger held would (needs its charge, open sky, and it lying on the ground; sight isn't checked).")]
+    private static string BifrostCommand(Player player)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        return Bifrost.Try(b, player, sight: false) ? "The Bifrost opens." : $"No Bifrost (Stormbreaker {b.Stormbreaker}, {b.Overcharge:P0} charged, held {b.Pickup.IsInteractedWith}).";
+    }
+
+    [ServerOnly]
+    [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head Curve within 3 m, as an anvil strike with a charged hammer would, for tests.")]
+    private static string ForgeCommand(Player player)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (!Forge.Candidate(b)) return "It isn't a mythril Metal Hammer Head on a Rod Long without a blade.";
+        var blade = Forge.BladeNear(b.Body.position, 3f, needAnvil: false);
+        if (blade == null) return "No loose mythril Axe Head Curve within 3 m.";
+        return Forge.Fuse(b, blade) ? $"Forged: {(b.Stormbreaker ? "Stormbreaker" : "an axe-hammer")}." : "The blade wouldn't go on.";
+    }
+
+    [ServerOnly]
+    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, and a craft piece to put it on (- for none).")]
+    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-")
+    {
+        uint handlePrefab = Part(handle, 0), headPrefab = Part(head, 0), axePrefab = Part(axe, 0), adapterPrefab = Part(adapter, 0);
+        if (handlePrefab == 0 || headPrefab == 0) return $"No part called {(handlePrefab == 0 ? handle : head)}.";
+        var at = new Vector3(x, y, z);
+        var handleEntity = SpawnHelper.Spawn(handlePrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+        var headEntity = SpawnHelper.Spawn(headPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
+        var handlePart = handleEntity?.CommonPickup?.CraftingPart;
+        var headPart = headEntity?.CommonPickup?.CraftingPart;
+        if (handlePart == null || headPart == null) return "Couldn't spawn the handle and head.";
+        if (!Metal(headEntity, headMetal)) return $"No metal called {headMetal}.";
+        if (!Join(handlePart, headPart) && !Join(headPart, handlePart)) return $"The head didn't fit. Handle: {Describe(handlePart)}.";
+        string withAxe = "";
+        if (axePrefab > 0)
+        {
+            var blade = SpawnHelper.Spawn(axePrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.right * 0.3f, Quaternion.identity);
+            var bladePart = blade?.CommonPickup?.CraftingPart;
+            if (bladePart == null) return "Couldn't spawn the axe blade.";
+            if (!Metal(blade, axeMetal)) return $"No metal called {axeMetal}.";
+            var into = handlePart;
+            if (adapterPrefab > 0)
+            {
+                var piece = SpawnHelper.Spawn(adapterPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.left * 0.3f, Quaternion.identity);
+                var piecePart = piece?.CommonPickup?.CraftingPart;
+                if (piecePart == null || !Join(handlePart, piecePart)) return $"The craft piece didn't fit. Handle: {Describe(handlePart)}.";
+                into = piecePart;
+            }
+            if (!Join(into, bladePart)) return $"The axe blade didn't fit. Into: {Describe(into)}.";
+            withAxe = $" with a {blade.SafeName}";
+        }
+        var top = handlePart.GetTopLevel().Pickup;
+        var recipe = Recipes.Match(top, out var headOn, out var found);
+        StandSoon(top, headOn ?? headPart, at);
+        return $"Built {top.Entity.SafeName}{withAxe}: {(recipe != null ? recipe.Name : "NOT a valid hammer")}{(found != null ? " (an axe-hammer)" : "")}.";
+    }
+
+    // A freshly spawned item is still being set up for a moment (and its body let go), so it's stood up after that.
+    private static async void StandSoon(Pickup top, Alta.Crafting.CraftingPart head, Vector3 foot)
+    {
+        foreach (int wait in new[] { 500, 1000 })
+        {
+            await System.Threading.Tasks.Task.Delay(wait);
+            if (top == null || head == null) return;
+            Core.Guard("stand", () => Stand(top, head.transform.position, foot));
+        }
+    }
+
+    // Stands a built hammer on its handle end, head up, its foot at the point, held still (for looking at).
+    private static void Stand(Pickup top, Vector3 head, Vector3 foot)
+    {
+        var body = top.Rigidbody;
+        if (body != null) body.isKinematic = true;
+        var colliders = top.GetComponentsInChildren<Collider>();
+        Bounds All()
+        {
+            var b = new Bounds(top.transform.position, Vector3.zero);
+            bool any = false;
+            foreach (var c in colliders)
+            {
+                if (c == null || c.isTrigger) continue;
+                if (!any) b = c.bounds;
+                else b.Encapsulate(c.bounds);
+                any = true;
+            }
+            return b;
+        }
+        var up = head - All().center;
+        if (up.sqrMagnitude > 0.0001f) top.transform.rotation = Quaternion.FromToRotation(up.normalized, Vector3.up) * top.transform.rotation;
+        Physics.SyncTransforms();
+        var bounds = All();
+        top.transform.position += new Vector3(foot.x - bounds.center.x, foot.y - bounds.min.y + 0.02f, foot.z - bounds.center.z);
+        if (body != null)
+        {
+            body.position = top.transform.position;
+            body.rotation = top.transform.rotation;
+        }
+        top.Entity.ForcePositionSync();
+    }
+
+    // Sets a spawned part's metal by name; "-" leaves it as it came.
+    private static bool Metal(Alta.Networking.NetworkEntity part, string name)
+    {
+        if (string.IsNullOrEmpty(name) || name == "-") return true;
+        name = name.Replace('_', ' ');
+        foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
+            if (m != null && string.Equals(m.name, name, System.StringComparison.OrdinalIgnoreCase))
+            {
+                part.GetComponent<PhysicalMaterialPart>()?.SetMaterial(m);
+                return true;
+            }
+        return false;
+    }
+
+    [ServerOnly]
+    [Command("summon", "Call a player's bound hammer to someone's empty hand (the owner's own if no one is named), loading it first if it's parked far away, as the admin tablet's Summon does.")]
+    private static string Summon(Player owner, Player to = null) => Odin.Do(to ?? owner, owner.UserInfo.Identifier, "summon");
+
+    [ServerOnly]
+    [Command("goto", "Send a player to where another player's bound hammer is (or was last seen), as the admin tablet's Go to does.")]
+    private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
+
+    [ServerOnly]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on Handle Medium Cool, tasselled) or stormbreaker (mythril Metal Hammer Head and mythril Axe Head Curve on a Rod Long). It replaces any hammer they had bound.")]
+    private static string Unique(Player player, string which)
+    {
+        bool storm = which.Trim().ToLowerInvariant() switch
+        {
+            "mjolnir" or "true mjolnir" => false,
+            "stormbreaker" => true,
+            _ => throw new System.ArgumentException("mjolnir or stormbreaker"),
+        };
+        string given = storm ? Give(player, "44066", "22876", "Mythril") : Give(player, "61856", "43146", "Mythril");
+        var pickup = Held(player);
+        if (pickup == null) return given;
+        var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
+        if (storm)
+        {
+            var blade = SpawnHelper.Spawn(50322u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
+            var bladePart = blade?.CommonPickup?.CraftingPart;
+            if (bladePart == null || !Metal(blade, "Mythril") || !Forge.Fuse(b, bladePart)) return "Couldn't put the blade on.";
+        }
+        else
+        {
+            b.Tassel = true;
+            Tassel.Send(b);
+        }
+        Store.Track(b);
+        Store.Changed();
+        Hits.Celebrate(player);
+        Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
+        return $"{player.UserInfo.Username} holds {(storm ? "Stormbreaker" : "the true Mjolnir")}, bound to them.";
+    }
+
+    // A part by prefab number or name ("Rod Long", "warhammer"; spaces and case don't matter); "-" or nothing: the fallback.
+    private static uint Part(string name, uint fallback)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name == "-") return fallback;
+        if (uint.TryParse(name, out var hash)) return hash;
+        string want = name.Replace(" ", "");
+        foreach (var p in PrefabManager.AllPrefabs)
+            if (p?.Entity != null && string.Equals(p.Entity.name.Replace(" ", ""), want, System.StringComparison.OrdinalIgnoreCase))
+                return p.Hash;
+        return 0;
+    }
+
+    [ServerOnly]
+    [Command("drop", "Make the player let go of whatever is in their hands.")]
     private static string Drop(Player player)
     {
         var pc = player.PlayerController;
@@ -179,7 +345,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("overcharge", "Empower the player's bound hammer and charge it with lightning (0-1, default full), as Thor's raise to the sky would, for tests.")]
+    [Command("overcharge", "Empower the player's bound hammer and charge it with Thor's lightning (0-1, default full), as raising it to the sky would.")]
     private static string Overcharge(Player player, float level = 1f)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
@@ -205,8 +371,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("spawnat", "Spawn a prefab (name or hash) at a point, for setting up tests.")]
-    private static string SpawnAt(string prefab, float x, float y, float z, int count = 1)
+    [Command("spawnat", "Spawn a prefab (name or hash) at a point, optionally in a metal, for setting up tests.")]
+    private static string SpawnAt(string prefab, float x, float y, float z, int count = 1, string metal = "-")
     {
         var p = uint.TryParse(prefab, out var hash) ? PrefabManager.GetPrefab(hash) : PrefabManager.GetPrefab(prefab);
         if (p == null) return $"No prefab {prefab}.";
@@ -215,6 +381,7 @@ public static class Commands
         {
             var at = new Vector3(x, y, z) + (count > 1 ? new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f)) : Vector3.zero);
             var e = SpawnHelper.Spawn(p, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+            if (e != null && !Metal(e, metal)) return $"No metal called {metal}.";
             s.Append(e != null ? e.SafeName + " " : "");
         }
         return $"Spawned {s.ToString().Trim()}.";
@@ -297,11 +464,11 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("odin", "Turn Odin mode on or off for a player, admin or not (the console is), for tests.")]
+    [Command("odin", "Turn Odin mode on or off for a player (lets them grab, use and call anyone's hammer; their own is set aside).")]
     private static string OdinCmd(Player player, bool on) => Odin.Force(player, on);
 
     [ServerOnly]
-    [Command("hover", "Make the player's bound hammer hover, as a flick up would, for tests.")]
+    [Command("hover", "Make the player's bound hammer hover where it is, as a flick up would.")]
     private static string HoverCmd(Player player)
     {
         if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
@@ -369,7 +536,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("recall", "Call the player's hammer back to their right hand, as if they held it out.")]
+    [Command("recall", "Call the player's own bound hammer back to their hand, as if they held it out.")]
     private static string Call(Player player)
     {
         var pc = player.PlayerController;

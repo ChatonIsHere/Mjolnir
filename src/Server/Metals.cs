@@ -4,12 +4,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// A bound hammer's metals and weight, read once when it's bound.
-// - Weight: the game's own (each part's item weight times its metal's weight multiplier, as arrows use), so Evinon
-//   Steel (x3) is heavy and slow and Mythril (x0.75) light and quick, while the game's metal damage (Evinon and
-//   Darksteel x3, Mythril x2.5, Silver x2, Copper x0.7) still applies to every hit. It sets speed and knockback.
-// - The head's metal also sets how fast Thor's charge builds (the conductors). By name: the game's conductivity is 0
-//   for nearly every metal. Anything else charges as iron.
+// A bound hammer's weight (item weight times material weight, as arrows use) sets its speed and knockback; the
+// game's own metal damage still applies. The head's metal also sets how fast Thor's charge builds.
 internal static class Metals
 {
     private static readonly Dictionary<string, float> Charge = new(StringComparer.OrdinalIgnoreCase)
@@ -36,9 +32,19 @@ internal static class Metals
             b.Metal = metal.name;
             if (Charge.TryGetValue(metal.name, out float c)) b.ChargeRate *= c;
         }
+        b.Axe = Recipes.AxeOf(b.Pickup);
+        b.AxeMetal = b.Axe?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
+        b.Stormbreaker = IsStormbreaker(b);
+        if (Config.Debug && b.Axe != null) Core.Log.Msg($"{b.OwnerName}'s hammer has a {b.AxeMetal} {b.Axe.Entity?.name} blade{(b.Stormbreaker ? ": it's Stormbreaker" : "")}.");
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer: {b.Metal} {b.Recipe.Name}, weight {b.Weight:F2}; flies x{speed:F2}, turns x{turn:F2}, "
             + $"knocks back {Knockback.Meters(b):F1} m; Thor charges x{b.ChargeRate:F2}.");
     }
+
+    // Stormbreaker: a mythril Metal Hammer Head and a mythril Axe Head Curve on a Rod Long (forged together: Forge.cs).
+    public static bool IsStormbreaker(Bound b) =>
+        b.Axe?.Entity?.Prefab != null && b.Axe.Entity.Prefab.Hash == 50322 && b.Recipe.Handle.Prefab == 44066 && b.Recipe.Head.Prefab == 22876
+        && string.Equals(b.Metal, "Mythril", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(b.AxeMetal, "Mythril", StringComparison.OrdinalIgnoreCase);
 
     // Like a bow's arrow: the standard weight flies at the configured speeds, heavier slower, lighter faster.
     public static float SpeedFor(float weight) =>

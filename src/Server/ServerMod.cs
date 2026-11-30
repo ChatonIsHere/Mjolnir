@@ -145,6 +145,7 @@ public class ServerMod : MelonMod
                 Binding.TickHammer(b);
                 Flight.Tick(b, dt);
                 Discharge.Tick(b, dt);
+                Forge.Tick(b, dt);
                 Leash.Tick(b);
             }
             catch (Exception e)
@@ -168,6 +169,12 @@ public class ServerMod : MelonMod
         {
             Hammers.Unbind(b, "its trial throw is over", forget: true);
             return false;
+        }
+        // An axe blade put on or taken off: it's weighed again and everyone told.
+        if (Recipes.AxeOf(b.Pickup) != b.Axe)
+        {
+            Metals.Apply(b);
+            Tassel.Send(b);
         }
         return true;
     }

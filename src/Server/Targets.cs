@@ -30,6 +30,24 @@ internal static class Targets
 
     public static int Count => Creatures.Count;
 
+    private static readonly List<NetworkEntity> NearList = new();
+
+    // Living creatures (and dummies) within radius of a point, flat, and height above or below it. The list is reused.
+    public static List<NetworkEntity> Near(Vector3 at, float radius, float height)
+    {
+        ScanOnce();
+        NearList.Clear();
+        foreach (var c in Creatures)
+        {
+            if (c.Health == null || c.Entity == null || c.Entity.IsBeingDestroyed || c.Health.Health <= 0f) continue;
+            var d = c.Entity.transform.position - at;
+            if (Mathf.Abs(d.y) > height) continue;
+            d.y = 0f;
+            if (d.sqrMagnitude <= radius * radius) NearList.Add(c.Entity.PrefabRoot ?? c.Entity);
+        }
+        return NearList;
+    }
+
     private static int Mask => _mask != -1 ? _mask : _mask = LayerMask.GetMask("Default", "Terrain");
 
     public static void Spawned(Agent agent) => Core.Guard("creature spawned", () => Add(agent != null ? agent.HealthObject : null));

@@ -3,10 +3,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Steering around things for a hammer with somewhere to be: a sphere cast along the way it wants to go, and if
-// anything but its goal is in the way, the clear direction nearest to it from a cone fanning out around that line.
-// Boxed in, it goes up and over. A detour is kept for a moment so it doesn't twitch between two ways round. On top,
-// a gentle push away from what's close below and to the sides keeps it off the ground and clear of walls.
+// Steering round obstacles: a sphere cast along the wanted way, else the nearest clear direction in a cone, else up
+// and over. Detours are held briefly, and a gentle push keeps it off the ground and walls.
 internal static class Avoidance
 {
     private const float Radius = 0.2f;

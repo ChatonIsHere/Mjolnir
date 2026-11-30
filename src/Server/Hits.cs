@@ -72,7 +72,7 @@ internal static class Hits
         // Practising: a throw that finds its mark completes the practice.
         if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
-        if (b.Overcharged) Blast.Explode(b, hit.Point, health);
+        if (b.Overcharged) Blast.Charged(b, hit.Point, health, target);
         return true;
     }
 

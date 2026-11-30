@@ -85,6 +85,15 @@ internal sealed class Bound
     public FlightProfile Flight;
     // A Rope Clump tied on (Tassel.cs), and the true Mjolnir's stream: the trigger held in that hand, the next zap.
     public bool Tassel;
+    // An axe blade beside the head (an axe-hammer), its metal, and whether it's Stormbreaker; a charged throw chains once.
+    public Alta.Crafting.CraftingPart Axe;
+    public string AxeMetal = "";
+    public bool Stormbreaker;
+    public bool Chained;
+    // Where its head was last physics step, while it might be striking a blade on an anvil (Forge.cs).
+    public Vector3 ForgeHead;
+    // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
+    public bool TriggerHeld;
     public bool Firing;
     public Controller FireHand;
     public float NextStreamHit;

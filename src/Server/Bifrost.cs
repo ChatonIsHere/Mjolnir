@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Alta.Intelligence;
+using Alta.Networking;
+using Runeworks;
+using UnityEngine;
+
+namespace Mjolnir;
+
+// Stormbreaker's Bifrost: two circles, round its owner and round itself, swap their players, creatures and loose
+// items under a rainbow column. Players are carried up and lowered; the hammer then flies to its owner's hand.
+internal static class Bifrost
+{
+    private const float Height = 4f;
+    private static readonly Collider[] Found = new Collider[256];
+    private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+    private sealed class Moving
+    {
+        public NetworkEntity Entity;
+        public Transform Root;
+        public Rigidbody Body;
+        public PlayerController Player;
+        public Vector3 Offset;
+        public Vector3 To;
+        public bool Grounded;
+    }
+
+    // A call with the trigger held (Recall.Trigger): it opens only with charge left, the hammer lying on the ground
+    // under open sky, open sky over its owner too, and nothing solid between their eyes and it. sight false skips that
+    // last one, for the console.
+    public static bool Try(Bound b, Player player, bool sight = true)
+    {
+        if (!b.Stormbreaker || !b.Overcharged || b.Pickup.IsInteractedWith || b.Flying || !Recall.Playing(player)) return false;
+        var pc = player.PlayerController;
+        if (pc == null) return false;
+        if (!Ground(b.Body.position, b.Pickup.transform, out var under) || b.Body.position.y - under.y > 2f)
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't lying on the ground.");
+            return false;
+        }
+        if (!Sky.Open(pc.Head.position) || !Sky.Open(b.Body.position))
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: no open sky over {(Sky.Open(pc.Head.position) ? "Stormbreaker" : "them")}.");
+            return false;
+        }
+        if (sight && !Flight.Sees(pc.Head.position, b.Body.worldCenterOfMass, Avoidance.SolidFor(b)))
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker is out of sight.");
+            return false;
+        }
+        Open(b, player, pc);
+        return true;
+    }
+
+    private const int RiseMs = 1500, LowerMs = 1500;
+
+    private static async void Open(Bound b, Player player, PlayerController pc)
+    {
+        try
+        {
+            float radius = Config.BifrostRadius, lift = Config.BifrostLift;
+            var here = Ground(pc.PlayerFeetPosition, null, out var a) ? a : pc.PlayerFeetPosition;
+            var there = Ground(b.Body.position, b.Pickup.transform, out var t) ? t : b.Body.position;
+            Binding.EndOvercharge(b);
+            Flight.Stop(b);
+            float seconds = (RiseMs + LowerMs) / 1000f + 1.5f;
+            Column(here, radius, seconds);
+            Column(there, radius, seconds);
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName} opens the Bifrost between {here:F1} and {there:F1} ({Vector3.Distance(here, there):F0} m).");
+            // The players are read now, while they're on the ground, and carried up the column.
+            var fromHere = Gather(here, radius, b, players: true);
+            var fromThere = Gather(there, radius, b, players: true);
+            if (lift > 0f)
+                foreach (var m in fromHere.Concat(fromThere))
+                    if (m.Player?.NetworkPlayer is { } p) Carry(p, up: true, lift);
+            await Task.Delay(lift > 0f ? RiseMs + 100 : 500);
+            // Then the creatures and loose items, and everything swaps.
+            fromHere.AddRange(Gather(here, radius, b, players: false));
+            fromThere.AddRange(Gather(there, radius, b, players: false));
+            int moved = Move(fromHere, there) + Move(fromThere, here);
+            if (Config.Debug) Core.Log.Msg($"The Bifrost swapped {fromHere.Count} and {fromThere.Count} ({moved} moved).");
+            // Each player lowered from the sky once their game has put them at the other end.
+            var arriving = fromHere.Concat(fromThere).Where(m => m.Player != null).ToList();
+            for (int waited = 0; arriving.Count > 0 && waited < 80; waited++)
+            {
+                await Task.Delay(100);
+                for (int i = arriving.Count - 1; i >= 0; i--)
+                {
+                    var m = arriving[i];
+                    if (m.Player == null)
+                    {
+                        arriving.RemoveAt(i);
+                        continue;
+                    }
+                    var feet = m.Player.PlayerFeetPosition;
+                    if (new Vector2(feet.x - m.To.x, feet.z - m.To.z).sqrMagnitude > 9f) continue;
+                    arriving.RemoveAt(i);
+                    if (lift > 0f && m.Player.NetworkPlayer is { } p) Carry(p, up: false, lift);
+                }
+            }
+            if (Hammers.OfOwner(b.Owner) == b && pc != null && Recall.Playing(player))
+            {
+                var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
+                if (!hand.Interactor.IsInteracting) Flight.Recall(b, player, hand);
+            }
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"Bifrost: {e}");
+        }
+    }
+
+    // The Bifrost's swirling column over the circle, and its mark burnt into the ground for half a minute.
+    private static void Column(Vector3 at, float radius, float seconds)
+    {
+        Fx.Play("bifrost", at, new FxOptions { Duration = seconds, Scale = radius / 2f });
+        Fx.Play("bifrost-scorch", at, new FxOptions { Duration = 30f, Silent = true, Delay = 0.15f, Scale = radius / 2f });
+    }
+
+    private static void Carry(Player p, bool up, float height) =>
+        Wire.Send(p, WireKind.Lift, 0, up, height.ToString(System.Globalization.CultureInfo.InvariantCulture), millis: (uint)(up ? RiseMs : LowerMs));
+
+    // Players up and about, creatures, and loose items (not held, docked, fixed or part of something), in the circle.
+    private static List<Moving> Gather(Vector3 centre, float radius, Bound b, bool players)
+    {
+        var list = new List<Moving>();
+        var seen = new HashSet<Transform>();
+        foreach (var p in Player.AllPlayers)
+        {
+            if (!players) break;
+            if (p is not Player player || !Recall.Playing(player) || player.PlayerController is not { } pc) continue;
+            var feet = pc.PlayerFeetPosition;
+            if (!Inside(feet, centre, radius)) continue;
+            list.Add(new Moving { Player = pc, Offset = feet - centre, Grounded = true });
+            seen.Add(pc.transform);
+        }
+        if (players) return list;
+        foreach (var root in Targets.Near(centre, radius, Height))
+        {
+            var agent = root.GetComponentInChildren<Agent>();
+            var t = agent?.Rigidbody != null ? agent.Rigidbody.transform : root.transform;
+            if (!seen.Add(t)) continue;
+            list.Add(new Moving { Entity = root, Root = t, Offset = t.position - centre, Grounded = true });
+        }
+        int n = Physics.OverlapSphereNonAlloc(centre, radius + 1f, Found, ~0, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var body = Found[i]?.attachedRigidbody;
+            Found[i] = null;
+            if (body == null || body.isKinematic) continue;
+            var pickup = body.GetComponentInParent<Pickup>();
+            var top = pickup?.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+            if (top == null || top == b.Pickup || top.Entity == null || top.IsInteractedWith || top.IsDocked || top.Rigidbody == null) continue;
+            if (!Inside(top.transform.position, centre, radius) || !seen.Add(top.transform)) continue;
+            list.Add(new Moving { Entity = top.Entity, Root = top.transform, Body = top.Rigidbody, Offset = top.transform.position - centre });
+        }
+        return list;
+    }
+
+    private static int Move(List<Moving> things, Vector3 centre)
+    {
+        int moved = 0;
+        foreach (var m in things)
+        {
+            try
+            {
+                var to = centre + m.Offset;
+                if (m.Grounded && Ground(to, m.Player != null ? m.Player.transform : m.Root, out var g)) to = g;
+                m.To = to;
+                if (m.Player != null)
+                {
+                    m.Player.ForceTeleportTo(to);
+                }
+                else if (m.Root != null)
+                {
+                    m.Root.position = to;
+                    if (m.Body != null)
+                    {
+                        m.Body.position = to;
+                        m.Body.velocity = Vector3.zero;
+                    }
+                    m.Entity?.ForcePositionSync();
+                }
+                else continue;
+                moved++;
+            }
+            catch (Exception e)
+            {
+                Core.Log.Warning($"Bifrost couldn't move {m.Entity?.SafeName ?? "a player"}: {e.Message}");
+            }
+        }
+        return moved;
+    }
+
+    private static bool Inside(Vector3 p, Vector3 centre, float radius)
+    {
+        var d = p - centre;
+        if (Mathf.Abs(d.y) > Height) return false;
+        d.y = 0f;
+        return d.sqrMagnitude <= radius * radius;
+    }
+
+    // The ground under (or just above) a point, skipping anything that moves and the thing itself.
+    private static bool Ground(Vector3 at, Transform self, out Vector3 ground)
+    {
+        ground = at;
+        int n = Physics.RaycastNonAlloc(at + Vector3.up * 3f, Vector3.down, Hits, 10f, ~0, QueryTriggerInteraction.Ignore);
+        float best = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            var h = Hits[i];
+            if (h.collider == null || h.collider.attachedRigidbody != null || (self != null && h.collider.transform.IsChildOf(self))) continue;
+            if (h.distance < best)
+            {
+                best = h.distance;
+                ground = h.point;
+            }
+        }
+        return best < float.MaxValue;
+    }
+}

@@ -57,6 +57,11 @@ internal enum WireKind : uint
     // Server to client: this hammer's lightning streams to an entity (Text: its id) or a point (Text "x,y,z"), or
     // stops (not On).
     Stream = 19,
+    // Server to client: Stormbreaker's chain lightning from this hammer through these entities in order (Text: ids).
+    Chain = 20,
+    // Server to client: the Bifrost carries you up (On, before it moves you) or lowers you (not On, once you've
+    // arrived), over Millis, from Text metres up.
+    Lift = 21,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -66,6 +71,11 @@ internal enum HammerFlags : uint
     None = 0,
     Tassel = 1,
     TrueMjolnir = 2,
+    // An axe blade beside the head.
+    Axe = 4,
+    Stormbreaker = 8,
+    // Only in the copy sent to its owner: this one is yours (so your game knows what the trigger calls).
+    Yours = 16,
 }
 
 // Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
@@ -108,7 +118,7 @@ internal static class Wire
     private static bool IsFromClient(WireKind kind) =>
         kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire;
 
-    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream;
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.Lift;
 
     public static void Start()
     {
@@ -165,7 +175,7 @@ internal static class Wire
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
         if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State) stream.SerializeBits(ref message.Level, 7);
-        if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback) stream.SerializeBits(ref message.Millis, 12);
+        if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)

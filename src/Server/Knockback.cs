@@ -7,10 +7,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Heavy hammers knock what they hit back. How far comes from the hammer's whole weight (metals included): nothing
-// below KnockbackFromWeight, the full KnockbackMeters at KnockbackFullWeight, less for anything bigger than a person.
-// A creature slides back over KnockbackSeconds on the server, stopping short of walls and ledges, its walker held
-// still meanwhile (the way the game's own Phantom is knocked back). A player (PvP only) is moved by their own game.
+// Heavy hammers knock what they hit back, by weight (metals included), less for big creatures. Creatures slide on
+// the server with their walker held, stopping at walls and ledges; players (PvP) are moved by their own game.
 internal static class Knockback
 {
     // About a person: anything this size or smaller takes the full push; twice as big, half.

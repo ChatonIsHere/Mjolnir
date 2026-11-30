@@ -4,10 +4,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Admins (Config.AdminRoles) get an admin app on their tablet: every bound hammer on the server, what to do with it,
-// and Odin mode. In Odin mode they can hold, throw, empower and call any bound hammer as if it were theirs; a call
-// goes to whichever hammer the arm points at instead of their own. A hammer an admin in Odin mode holds won't go to
-// its owner's call: it sparks instead.
+// Admins get a tablet app listing every bound hammer, and Odin mode: hold, throw and call any hammer (a call goes to
+// the one the arm points at). A hammer an Odin admin holds sparks instead of going to its owner.
 internal static class Odin
 {
     private sealed class State
@@ -225,6 +223,21 @@ internal static class Odin
 
     private static void Act(Player admin, State s, int owner, string action)
     {
+        string done = Do(admin, s, owner, action);
+        Note(admin, done);
+        if (action != "debug") List(admin);
+    }
+
+    // A tablet action (summon, goto, hover, drop, unbind) on owner's hammer for this player, from the console.
+    public static string Do(Player player, int owner, string action)
+    {
+        int id = player.UserInfo.Identifier;
+        if (!States.TryGetValue(id, out var s)) States[id] = s = new State();
+        return Do(player, s, owner, action);
+    }
+
+    private static string Do(Player admin, State s, int owner, string action)
+    {
         var b = Hammers.OfOwner(owner);
         var print = Store.Of(owner);
         string who = b?.OwnerName ?? print?.OwnerName ?? owner.ToString(CultureInfo.InvariantCulture);
@@ -283,8 +296,7 @@ internal static class Odin
                 break;
         }
         Core.Log.Msg($"{admin.UserInfo.Username} (admin): {action} {who}: {done}");
-        Note(admin, done);
-        if (action != "debug") List(admin);
+        return done;
     }
 
     // Calls it to the admin's empty hand, right first.

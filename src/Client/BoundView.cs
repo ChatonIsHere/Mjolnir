@@ -5,10 +5,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Which hammers here are bound, from the server (Wire State, every 10 s and on change): each gets the scorched knot
-// on both sides of its head (Runeworks decals), glowing with Thor's charge, and a tassel drawn on its handle if it has
-// one. A hammer that isn't loaded yet gets them when it is; one the server stops mentioning is forgotten. All of it
-// is children of the hammer, so it goes when the hammer does.
+// Bound hammers here, from the server's State messages: each gets the scorched knot on its head, glowing with
+// Thor's charge, and a tassel if it has one. All drawn as children of the hammer, so they go with it.
 internal static class BoundView
 {
     private const float ForgetSeconds = 25f;
@@ -31,6 +29,15 @@ internal static class BoundView
     private static Material _rope;
 
     public static bool IsTrueMjolnir(uint entity) => Known.TryGetValue(entity, out var s) && (s.Flags & (uint)HammerFlags.TrueMjolnir) != 0;
+
+    // Our own Stormbreaker, if we have one here.
+    public static uint MyStormbreaker()
+    {
+        const uint mine = (uint)(HammerFlags.Stormbreaker | HammerFlags.Yours);
+        foreach (var pair in Known)
+            if ((pair.Value.Flags & mine) == mine) return pair.Key;
+        return 0;
+    }
 
     public static void Set(uint entity, bool on, uint flags)
     {
@@ -198,14 +205,27 @@ internal static class FireInput
         var me = pc != null ? pc.NetworkPlayer : null;
         uint holding = 0;
         float trigger = 0f;
+        uint storm = BoundView.MyStormbreaker();
         if (me != null)
             foreach (var c in new[] { pc.RightController, pc.LeftController })
             {
-                if (c?.Interactor?.InteractingWith is not Pickup p) continue;
+                float pull = c?.PlayerInput?.RawInput?.SecondaryAxis ?? 0f;
+                if (c?.Interactor?.InteractingWith is not Pickup p)
+                {
+                    // An empty hand calls our Stormbreaker's Bifrost (the server checks it's out of our hands).
+                    if (storm != 0 && c != null && pull > trigger)
+                    {
+                        holding = storm;
+                        trigger = pull;
+                    }
+                    continue;
+                }
                 var top = p.CraftingPart?.GetTopLevel()?.Pickup ?? p;
-                if (top.Entity == null || !BoundView.IsTrueMjolnir(top.Entity.Identifier)) continue;
+                if (top.Entity == null) continue;
+                if (top.Entity.Identifier == storm) storm = 0;
+                if (!BoundView.IsTrueMjolnir(top.Entity.Identifier)) continue;
                 holding = top.Entity.Identifier;
-                trigger = Mathf.Max(trigger, c.PlayerInput?.RawInput?.SecondaryAxis ?? 0f);
+                trigger = Mathf.Max(trigger, pull);
             }
         if (_firing != 0 && (holding != _firing || trigger < Up))
         {
@@ -295,5 +315,64 @@ internal static class StreamView
         var c = e.GetComponentInChildren<Collider>();
         to = c != null ? c.bounds.center : e.transform.position + Vector3.up * 0.8f;
         return true;
+    }
+}
+
+// Stormbreaker's chain lightning: a bolt from the sky onto the first, then arcs leaping from each to the next.
+internal static class ChainView
+{
+    private const float Seconds = 0.45f;
+
+    private sealed class Link
+    {
+        public uint Key;
+        public Vector3 From, To;
+        public float Ends;
+    }
+
+    private static readonly List<Link> Links = new();
+
+    public static void Set(uint hammer, string text)
+    {
+        var ids = (text ?? "").Split(',');
+        Vector3? last = null;
+        float ends = Time.time + Seconds;
+        for (int i = 0; i < ids.Length && i < 12; i++)
+        {
+            if (!uint.TryParse(ids[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id)) continue;
+            var e = NetworkSceneManager.Current?.GetEntity(id);
+            if (e == null) continue;
+            var c = e.GetComponentInChildren<Collider>();
+            var at = c != null ? c.bounds.center : e.transform.position + Vector3.up * 0.8f;
+            if (last == null)
+            {
+                if (Sky.Open(at)) Lightning.Strike(at);
+            }
+            else Links.Add(new Link { Key = hammer * 16u + (uint)i + 0x40000000u, From = last.Value, To = at, Ends = ends });
+            Lightning.Shock(at);
+            last = at;
+        }
+    }
+
+    public static void Tick()
+    {
+        if (Links.Count == 0) return;
+        float now = Time.time;
+        for (int i = Links.Count - 1; i >= 0; i--)
+        {
+            var l = Links[i];
+            if (now >= l.Ends)
+            {
+                Lightning.StopArc(l.Key);
+                Links.RemoveAt(i);
+            }
+            else Lightning.Arc(l.Key, l.From, l.To);
+        }
+    }
+
+    public static void Clear()
+    {
+        foreach (var l in Links) Lightning.StopArc(l.Key);
+        Links.Clear();
     }
 }

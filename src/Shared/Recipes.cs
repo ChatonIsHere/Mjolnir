@@ -131,25 +131,83 @@ internal static class Recipes
         return all;
     }
 
-    // The recipe this pickup is, or null: a top-level part with exactly one other part on it, the two being a
-    // recipe's head and handle (whichever of them the game makes the top).
-    public static HammerRecipe Match(Pickup pickup)
+    // Axe blades that can sit on a hammer's handle beside its head (an axe-hammer), straight on a side slot or on a
+    // Craft Piece Side (Handle Medium Cool and Large Branch have no axe slot of their own).
+    public static readonly uint[] AxeHeads = { 50322, 17400, 9918 };
+    private static readonly uint[] AxeAdapters = { 1274, 24046, 32160 };
+
+    // The recipe this pickup is, or null: a top-level part with one other part on it, the two being a recipe's head
+    // and handle (whichever of them the game makes the top); or a handle with a head and an axe blade.
+    public static HammerRecipe Match(Pickup pickup) => Match(pickup, out _, out _);
+
+    public static HammerRecipe Match(Pickup pickup, out CraftingPart head, out CraftingPart axe)
     {
+        head = axe = null;
         var top = pickup?.CraftingPart;
         if (top == null || top.ConnectedTo != null || top.Entity?.Prefab == null) return null;
-        CraftingPart child = null;
+        CraftingPart first = null, second = null;
         foreach (var slot in top.Slots)
         {
-            if (slot.ConnectedPart == null) continue;
-            if (child != null) return null;
-            child = slot.ConnectedPart;
+            var c = slot.ConnectedPart;
+            if (c == null) continue;
+            if (first == null) first = c;
+            else if (second == null) second = c;
+            else return null;
         }
-        if (child == null || child.Entity?.Prefab == null || HasParts(child)) return null;
-        uint a = top.Entity.Prefab.Hash, b = child.Entity.Prefab.Hash;
-        foreach (var recipe in All)
-            if ((recipe.HandlePrefab == a && recipe.HeadPrefab == b) || (recipe.HeadPrefab == a && recipe.HandlePrefab == b))
+        if (first == null || first.Entity?.Prefab == null) return null;
+        uint t = top.Entity.Prefab.Hash;
+        if (second == null)
+        {
+            if (HasParts(first)) return null;
+            uint f = first.Entity.Prefab.Hash;
+            foreach (var recipe in All)
+            {
+                if (recipe.HandlePrefab == t && recipe.HeadPrefab == f) head = first;
+                else if (recipe.HeadPrefab == t && recipe.HandlePrefab == f) head = top;
+                else continue;
                 return recipe;
+            }
+            return null;
+        }
+        // Two parts on the handle: a head, and an axe blade (or a craft piece carrying only one).
+        foreach (var (h, other) in new[] { (first, second), (second, first) })
+        {
+            if (h.Entity?.Prefab == null || HasParts(h)) continue;
+            var blade = Blade(other);
+            if (blade == null) continue;
+            foreach (var recipe in All)
+                if (recipe.HandlePrefab == t && recipe.HeadPrefab == h.Entity.Prefab.Hash)
+                {
+                    head = h;
+                    axe = blade;
+                    return recipe;
+                }
+        }
         return null;
+    }
+
+    // The axe blade this part is, or carries as a craft piece's only part.
+    private static CraftingPart Blade(CraftingPart part)
+    {
+        if (part?.Entity?.Prefab == null) return null;
+        uint hash = part.Entity.Prefab.Hash;
+        if (System.Array.IndexOf(AxeHeads, hash) >= 0) return HasParts(part) ? null : part;
+        if (System.Array.IndexOf(AxeAdapters, hash) < 0) return null;
+        CraftingPart only = null;
+        foreach (var slot in part.Slots)
+        {
+            if (slot.ConnectedPart == null) continue;
+            if (only != null) return null;
+            only = slot.ConnectedPart;
+        }
+        return only?.Entity?.Prefab != null && System.Array.IndexOf(AxeHeads, only.Entity.Prefab.Hash) >= 0 && !HasParts(only) ? only : null;
+    }
+
+    // An axe-hammer's blade, or null.
+    public static CraftingPart AxeOf(Pickup pickup)
+    {
+        Match(pickup, out _, out var axe);
+        return axe;
     }
 
     // The head and handle of a matched hammer, whichever is the top part.
@@ -157,15 +215,18 @@ internal static class Recipes
     {
         head = handle = null;
         var top = pickup?.CraftingPart;
-        if (top == null || recipe == null) return false;
-        CraftingPart child = null;
-        foreach (var slot in top.Slots)
-            if (slot.ConnectedPart != null) child = slot.ConnectedPart;
-        if (child == null) return false;
+        if (top == null || recipe == null || top.Entity?.Prefab == null) return false;
         bool topIsHead = top.Entity.Prefab.Hash == recipe.HeadPrefab;
-        head = topIsHead ? top : child;
-        handle = topIsHead ? child : top;
-        return true;
+        foreach (var slot in top.Slots)
+        {
+            var c = slot.ConnectedPart;
+            if (c?.Entity?.Prefab == null) continue;
+            if (topIsHead) handle = c;
+            else if (c.Entity.Prefab.Hash == recipe.HeadPrefab) head = c;
+        }
+        if (topIsHead) head = top;
+        else handle = top;
+        return head != null && handle != null;
     }
 
     // The Training Hammer from the practice area: thrown while practising, it flies like a bound one.

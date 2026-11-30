@@ -3,10 +3,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Heartcall and the hammer. Unbound: with Mjolnir (Worthy) owned and a valid hammer in hand, charge Heartcall (hold the
-// hammer to your heart), then raise it above your head quickly to bind it. Already yours: charging Heartcall on it
-// empowers it for a while, and with Thor the same raise calls lightning down onto it, building while it's held up.
-// Read on the server from the player's Heartcall input and synced hands.
+// Heartcall on a valid hammer, then raising it overhead, binds it (with Worthy). On your own hammer, Heartcall
+// empowers it, and with Thor the same raise calls lightning down onto it, building while held up.
 internal static class Binding
 {
     private const float CheckInterval = 0.1f;

@@ -5,14 +5,23 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// An overcharged hammer's impact: an Explosive blast round the point, wider and harder the more charge it built (at a
-// full charge, BlastRadius and BlastDamage), credited to the thrower, through each target's
-// own DetectImpact (type multipliers, armour, and PvP rules for players), the way the game's area skills do it. Never
-// the owner. Fixed buffers, so it allocates nothing it keeps.
+// An overcharged hammer's impact: an Explosive blast, wider and harder with more charge, through each target's own
+// DetectImpact (armour, PvP rules), never hurting the owner. Also the WarHammer's sweep.
 internal static class Blast
 {
     private static readonly Collider[] Found = new Collider[96];
     private static readonly HashSet<HealthObject> Done = new();
+
+    // A charged hammer striking something alive: Stormbreaker chains its lightning (once a throw), any other blasts.
+    public static void Charged(Bound b, Vector3 at, HealthObject direct, Alta.Networking.NetworkEntity target)
+    {
+        if (!b.Stormbreaker) Explode(b, at, direct);
+        else if (!b.Chained)
+        {
+            b.Chained = true;
+            Chain.Strike(b, target, at);
+        }
+    }
 
     public static void Explode(Bound b, Vector3 at, HealthObject direct)
     {
@@ -102,7 +111,7 @@ internal static class Blast
             if (b.Overcharged)
             {
                 for (int k = i + 1; k < n; k++) Found[k] = null;
-                Explode(b, c.bounds.center, health);
+                Charged(b, c.bounds.center, health, root);
                 break;
             }
             if (!b.Flying)

@@ -52,6 +52,7 @@ internal static class Flight
         b.SpinFlat = over.sqrMagnitude > 0.0001f && Mathf.Abs(Vector3.Dot(b.SpinAxis, Vector3.up)) > Mathf.Abs(Vector3.Dot(b.SpinAxis, over.normalized));
         b.Targeted.Clear();
         b.Hits = 0;
+        b.Chained = false;
         b.Lock = null;
         b.Caller = null;
         b.Distance = 0f;
@@ -297,6 +298,8 @@ internal static class Flight
 
     private const float SweepMeters = 1.6f;
     private const float SpinRate = 16f;
+    // Stormbreaker whirls: about five turns a second.
+    private const float StormSpin = 32f;
 
     // Spinning end over end: a WarHammer on its way, until it's close enough to the hand to turn handle first.
     private static bool Spinning(Bound b) =>
@@ -320,10 +323,10 @@ internal static class Flight
         }
         if (v.sqrMagnitude < 1f) return;
         // A WarHammer spins end over end on purpose; a rough branch handle tumbles on the way out.
-        bool tumble = b.Recipe.Handle.Kind == HandleKind.Rough && b.Mode is Mode.Thrown or Mode.Homing;
+        bool tumble = (b.Recipe.Handle.Kind == HandleKind.Rough || b.Axe != null) && b.Mode is Mode.Thrown or Mode.Homing;
         if ((b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b)) || tumble)
         {
-            body.angularVelocity = Tumble(b, v) * (tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
+            body.angularVelocity = Tumble(b, v) * (b.Stormbreaker ? StormSpin : b.Axe != null ? 14f : tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
             return;
         }
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
@@ -455,7 +458,8 @@ internal static class Flight
         // the last metre too long.
         var grip = GripPoint(b);
         float gripGap = (grip - hand).magnitude;
-        if (gripGap > UprightMeters || b.Lock != null) b.UprightSince = 0f;
+        // A little slack before the clock restarts: a long handle hovers right about a metre off.
+        if (gripGap > UprightMeters + 0.5f || b.Lock != null) b.UprightSince = 0f;
         else if (b.UprightSince == 0f)
         {
             b.UprightSince = now;
@@ -619,6 +623,13 @@ internal static class Flight
         if (b.Lock != null && b.Lock.Id == target.Identifier) b.Lock = null;
         b.Hits++;
         if (b.Mode is not (Mode.Thrown or Mode.Homing)) return;
+        // An axe-hammer cleaves through what it hits (up to four), then comes back on its own.
+        if (b.Axe != null)
+        {
+            if (b.Hits <= 3) PassThrough(b, target);
+            else if (!Rebound(b)) Stop(b);
+            return;
+        }
         switch (b.Recipe.Head.Kind)
         {
             case HeadKind.Nimble when b.Hits <= 2 && Ricochet(b):
@@ -634,7 +645,7 @@ internal static class Flight
     }
 
     // A Tonfa handle comes back to the thrower on its own when its flight out is over.
-    private static bool Boomerang(Bound b) => b.Recipe.Handle.Boomerang && Rebound(b);
+    private static bool Boomerang(Bound b) => (b.Recipe.Handle.Boomerang || b.Axe != null) && Rebound(b);
 
     // Off to the nearest other target within 8 m, any direction.
     private static bool Ricochet(Bound b)
@@ -697,7 +708,8 @@ internal static class Flight
         if (b.Mode != Mode.Thrown || Time.time < b.DashUntil + 0.2f) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
         if (detector != null && detector.HasHealth) return;
-        if (b.Overcharged)
+        // Stormbreaker never blasts: its charge is for its chain lightning and the Bifrost.
+        if (b.Overcharged && !b.Stormbreaker)
         {
             var at = collision.contactCount > 0 ? collision.GetContact(0).point : b.Body.position;
             Blast.Explode(b, at, null);
@@ -797,7 +809,7 @@ internal static class Flight
 
     // Nothing the hammer would hit between the two points; players and items don't count (the caller's own body is
     // at one end).
-    private static bool Sees(Vector3 from, Vector3 to, int mask)
+    public static bool Sees(Vector3 from, Vector3 to, int mask)
     {
         var way = to - from;
         float length = way.magnitude;

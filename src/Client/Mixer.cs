@@ -6,11 +6,8 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// Mjolnir's own sounds (bind, charge, catch), played straight through Windows: the game has Unity's audio switched
-// off and plays everything through Wwise, and a Wwise bank of our own needs Wwise 2019.2 to build. Each sound follows
-// its hammer: louder close by, quieter out to FarMeters, and panned by where it is from your head, worked out each
-// frame. A background thread mixes and keeps about AheadBuffers of sound queued, so a game hitch doesn't cut it up; it
-// writes nothing while nothing plays. Clips are raw 16-bit mono PCM at Rate, built into the DLL.
+// Mjolnir's own sounds, played through Windows (the game's Unity audio is off and Wwise needs its own banks). Each
+// follows its hammer with distance fade and pan; a background thread mixes ahead so hitches don't cut it up.
 internal static class Mixer
 {
     private const int Rate = 44100;
