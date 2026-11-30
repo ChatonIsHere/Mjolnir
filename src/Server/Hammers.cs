@@ -94,6 +94,11 @@ internal sealed class Bound
     public Vector3 ForgeHead;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
     public bool TriggerHeld;
+    // Its owner's hand sweeping it along (Recall.Guide): which way and how fast, until when, and how far a hover has
+    // been raised or lowered.
+    public Vector3 GuideVelocity;
+    public float GuideUntil;
+    public float HoverRaise;
     public bool Firing;
     public Controller FireHand;
     public float NextStreamHit;

@@ -27,13 +27,14 @@ internal static class Recall
         public bool Flicked;
         // Which hands the client says hold something (1 left, 2 right).
         public uint Busy;
-        // The hand that last held their hammer, and when: a grip it starts just after letting go is a throw's
-        // follow-through, not a flick.
-        public Controller LastHeldBy;
+        // When they last held their own hammer: no gestures while they hold it, nor just after it leaves their hand.
         public float LastHeldAt = -10f;
+        // The gripping hand relative to the head last check, for how fast it's moving (guiding).
+        public Vector3 LastRel;
+        public float LastRelAt = -1f;
     }
 
-    private const float FollowThroughSeconds = 0.5f;
+    private const float AfterHoldSeconds = 0.5f;
 
     private static readonly Dictionary<int, State> States = new();
     private static readonly AccessTools.FieldRef<HandGestureController, float> GripAxis =
@@ -93,13 +94,8 @@ internal static class Recall
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
         bool able = pc != null && pc.IsAlive && Playing(player) && (Skill.Has(player) || Odin.IsOn(id));
-        if (pc != null && Hammers.OfOwner(id) is { } own)
-            foreach (var c in new[] { pc.LeftController, pc.RightController })
-                if (c?.Interactor?.InteractingWith is Pickup p && (p == own.Pickup || p.CraftingPart?.GetTopLevel()?.Pickup == own.Pickup))
-                {
-                    s.LastHeldBy = c;
-                    s.LastHeldAt = Time.time;
-                }
+        if (pc != null && Hammers.OfOwner(id) is { } own && Weight.HeldBy(own, id)) s.LastHeldAt = Time.time;
+        if (Time.time - s.LastHeldAt < AfterHoldSeconds) able = false;
         bool forced = Time.time < s.ForcedUntil;
         // Once it grips, that hand is followed while it grips, wherever it goes.
         var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
@@ -121,8 +117,10 @@ internal static class Recall
             s.Hand = hand;
             s.Since = now;
         }
-        bool followThrough = hand == s.LastHeldBy && s.Since - s.LastHeldAt < FollowThroughSeconds;
-        if (!s.Latched && !forced && !followThrough && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
+        if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
+        // A deliberate sweep of the held-out hand guides a hovering or returning hammer that way; the call waits until
+        // the hand is still.
+        if (!forced && Guide(player, id, pc, hand, s, now)) s.OutSince = now;
         if (!Out(hand, pc.Head.position)) s.OutSince = -1f;
         else if (s.OutSince < 0f) s.OutSince = now;
         if (!s.Latched && s.OutSince >= 0f && now - s.Since >= Config.RecallHoldSeconds && now - s.OutSince >= Config.RecallHoldSeconds)
@@ -198,8 +196,27 @@ internal static class Recall
         s.Flicked = true;
         if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.OfOwner(id)) is not { } b) return true;
         var way = move.normalized;
-        if (way.y > 0.7f) Flight.Hover(b, player);
+        // Nearly straight up hovers; up and to the side is a dash that way.
+        if (way.y > 0.92f) Flight.Hover(b, player);
         else Flight.Dash(b, player, way);
+        return true;
+    }
+
+    // The held-out hand's speed: between GuideMinSpeed and a flick's, the hammer it's steering moves with it.
+    private static bool Guide(Player player, int id, PlayerController pc, Controller hand, State s, float now)
+    {
+        var rel = hand.transform.position - pc.Head.position;
+        float dt = now - s.LastRelAt;
+        var last = s.LastRel;
+        s.LastRel = rel;
+        s.LastRelAt = now;
+        if (dt <= 0f || dt > 0.2f || s.Flicked) return false;
+        var velocity = (rel - last) / dt;
+        float speed = velocity.magnitude;
+        if (speed < Config.GuideMinSpeed || speed > Config.FlickMeters / Config.FlickSeconds) return false;
+        if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.OfOwner(id)) is not { } b) return false;
+        if (!(b.Mode == Mode.Hover || (b.Mode == Mode.Returning && b.Caller == player))) return false;
+        Flight.Guide(b, velocity);
         return true;
     }
 

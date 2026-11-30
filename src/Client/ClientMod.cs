@@ -55,7 +55,8 @@ public class ClientMod : MelonMod
     private static void Sparks(uint entity)
     {
         Overcharged.TryGetValue(entity, out float charge);
-        if (!FlightView.IsFlying(entity) && charge <= 0f) Lightning.Stop(entity);
+        // Only a Thor charge crackles; plain flight doesn't.
+        if (charge <= 0f) Lightning.Stop(entity);
         else if (Heads.Of(entity) is { } head) Lightning.Crackle(entity, head, charge);
     }
 

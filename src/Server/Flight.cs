@@ -134,6 +134,7 @@ internal static class Flight
     public static void Hover(Bound b, Player owner)
     {
         if (!Free(b)) return;
+        b.HoverRaise = 0f;
         b.Lock = null;
         b.Caller = null;
         b.HoverUntil = Time.time + Config.HoverSeconds;
@@ -141,6 +142,20 @@ internal static class Flight
         Begin(b, Mode.Hover);
         if (Config.Debug) Core.Log.Msg($"{owner.UserInfo.Username} flicked their hammer up: it hovers for {Config.HoverSeconds:F0} s.");
     }
+
+    // Swept along by its owner's held-out hand: a hover drifts that way (up and down too, and it stays up while
+    // guided), a call curves that way.
+    public static void Guide(Bound b, Vector3 velocity)
+    {
+        float now = Time.time;
+        b.GuideVelocity = velocity;
+        b.GuideUntil = now + 0.2f;
+        if (b.Mode != Mode.Hover) return;
+        b.HoverRaise = Mathf.Clamp(b.HoverRaise + velocity.y * Config.GuideGain * Time.fixedDeltaTime, -0.8f, 4f);
+        b.HoverUntil = Mathf.Max(b.HoverUntil, now + 2f);
+    }
+
+    private static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
 
     // A flick any other way: off it goes that way, from the ground or the air, with a wide lock-on cone for a moment.
     // A fresh throw: every creature can be hit again, and it flies its full time.
@@ -279,7 +294,8 @@ internal static class Flight
                     Stop(b);
                     return;
                 }
-                var at = HoverPoint(b, pos);
+                var at = HoverPoint(b, now < b.GuideUntil ? pos + Flat(b.GuideVelocity) * Config.GuideGain : pos);
+                at.y += b.HoverRaise;
                 float d = (at - pos).magnitude;
                 Steer(body, d > 0.01f ? (at - pos) * (Mathf.Min(6f, Mathf.Sqrt(2f * 20f * d)) / d) : Vector3.zero, 25f, dt);
                 break;
@@ -465,7 +481,7 @@ internal static class Flight
             b.UprightSince = now;
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer is within a metre of the hand ({distance:F2} m from its middle), turning upright.");
         }
-        if (gripGap <= Config.CatchRadius || (b.UprightSince > 0f && now - b.UprightSince > UprightCatchSeconds))
+        if (gripGap <= Config.CatchRadius || (b.UprightSince > 0f && now - b.UprightSince > UprightCatchSeconds && gripGap <= UprightMeters))
         {
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer caught by {(gripGap <= Config.CatchRadius ? "the handle" : "waiting")}: handle {gripGap:F2} m from the hand"
                 + $"{(b.UprightSince > 0f ? $", {now - b.UprightSince:F2} s upright" : "")}.");
@@ -544,8 +560,9 @@ internal static class Flight
             }
         }
         float speed = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * distance) + 1f);
-        // Close in, it aims to put the handle's middle in the hand, not its own middle.
+        // Close in, it aims to put the handle's middle in the hand, not its own middle. Guided, it curves that way.
         var goal = distance < HandleFirstMeters ? hand + (pos - grip) : hand;
+        if (now < b.GuideUntil && distance > 3f) goal += b.GuideVelocity * (Config.GuideGain * 1.5f);
         SteerAround(b, goal, pc.Entity.PrefabRoot, Mathf.Min(speed, Mathf.Sqrt(2f * f.SteerAcceleration * gripGap) + 1f),
             f.SteerAcceleration * 1.5f, dt);
     }
