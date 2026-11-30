@@ -47,11 +47,9 @@ internal static class BoundView
             Known.Remove(entity);
             return;
         }
-        if (!Known.TryGetValue(entity, out var s))
-        {
-            Known[entity] = s = new Seen();
-            Core.Log.Msg($"Bound hammer {entity} here (flags {flags}).");
-        }
+        bool seen = Known.TryGetValue(entity, out var s);
+        if (!seen) Known[entity] = s = new Seen();
+        if (!seen || s.Flags != flags) Core.Log.Msg($"Bound hammer {entity} here (flags {(HammerFlags)flags}).");
         if (s.Flags != flags && s.Tassel != null)
         {
             Object.Destroy(s.Tassel);
@@ -151,36 +149,65 @@ internal static class BoundView
         return best;
     }
 
-    // A loop of rope round the hand end of the handle, with three short strands hanging from it.
+    // A wrist strap: rope wound round the end of the handle, and a long loop hanging from it.
     private static GameObject TasselOn(Transform handle, Collider grip, Vector3 toHand)
     {
-        var b = grip.bounds;
-        float half = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(toHand.x), Mathf.Abs(toHand.y), Mathf.Abs(toHand.z))));
-        var end = b.center + toHand * (half * 0.85f);
+        // The end of the handle: the collider's surface straight out along it, and how thick it is there.
+        var end = grip.ClosestPoint(grip.bounds.center + toHand * 2f);
+        var side = Vector3.Cross(toHand, Mathf.Abs(toHand.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+        var probe = end - toHand * 0.03f + side * 0.2f;
+        float radius = Mathf.Clamp(0.2f - Vector3.Distance(probe, grip.ClosestPoint(probe)), 0.008f, 0.04f) + 0.003f;
         var go = new GameObject("Mjolnir tassel");
         go.transform.SetParent(handle, false);
-        go.transform.position = end;
+        go.transform.position = end - toHand * 0.03f;
         go.transform.rotation = Quaternion.LookRotation(toHand);
         _rope ??= new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { color = RopeColour, hideFlags = HideFlags.DontUnloadUnusedAsset };
-        const float radius = 0.022f;
-        var ring = Line(go, "loop", 0.012f, 13);
-        for (int i = 0; i < 13; i++)
+        const int wrapPoints = 31;
+        var wrap = Line(go, "wrap", 0.008f, wrapPoints);
+        for (int i = 0; i < wrapPoints; i++)
         {
-            float a = i / 12f * Mathf.PI * 2f;
-            ring.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f));
+            float t = i / (wrapPoints - 1f), a = t * Mathf.PI * 2f * 2.5f;
+            wrap.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, (t - 0.5f) * 0.03f));
         }
-        for (int k = 0; k < 3; k++)
+        var loop = Line(go, "loop", 0.009f, Strap.Points);
+        loop.useWorldSpace = true;
+        go.AddComponent<Strap>().Set(loop, new Vector3(0f, -radius, 0.012f));
+        return go;
+    }
+
+    // The strap's loop, hanging from the wrap and swinging a little behind the handle's moves.
+    private sealed class Strap : MonoBehaviour
+    {
+        public const int Points = 25;
+        private const float Length = 0.16f, Width = 0.035f;
+        private LineRenderer _line;
+        private Vector3 _from, _hang = Vector3.down;
+
+        public void Set(LineRenderer line, Vector3 from)
         {
-            float a = (k / 3f + 0.08f) * Mathf.PI * 2f;
-            var strand = Line(go, "strand", 0.008f, 4);
-            var start = new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f);
-            for (int i = 0; i < 4; i++)
+            _line = line;
+            _from = from;
+            LateUpdate();
+        }
+
+        private void LateUpdate()
+        {
+            if (_line == null) return;
+            var t = transform;
+            var top = t.TransformPoint(_from);
+            // Mostly down, a little out past the end of the handle; it lags so a swing shows.
+            var goal = (Vector3.down + t.forward * 0.35f).normalized;
+            _hang = Vector3.Slerp(_hang, goal, Mathf.Clamp01(Time.deltaTime * 6f)).normalized;
+            var across = Vector3.Cross(_hang, t.right).sqrMagnitude > 0.01f ? t.right : t.up;
+            across = Vector3.ProjectOnPlane(across, _hang).normalized;
+            // A teardrop: pointed where it's tied, round at the bottom.
+            for (int i = 0; i < Points; i++)
             {
-                float t = i / 3f;
-                strand.SetPosition(i, start * (1f + 0.6f * t) + Vector3.forward * (0.09f + 0.02f * k) * t);
+                float a = i / (Points - 1f) * Mathf.PI * 2f;
+                float x = Width * Mathf.Sin(a) * Mathf.Sin(a * 0.5f), y = Length * (1f - Mathf.Cos(a)) * 0.5f;
+                _line.SetPosition(i, top + across * x + _hang * y);
             }
         }
-        return go;
     }
 
     private static LineRenderer Line(GameObject parent, string name, float width, int points)
@@ -241,6 +268,7 @@ internal static class FireInput
         {
             _firing = holding;
             Wire.SendToServer(me, WireKind.Fire, holding, true);
+            Core.Log.Msg($"Trigger pulled on {holding}{(holding == BoundView.MyStormbreaker() ? " (Stormbreaker)" : "")}.");
         }
     }
 

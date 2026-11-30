@@ -32,28 +32,33 @@ internal static class Bifrost
     // both, and nothing solid between its owner's eyes and it. sight false skips that last one, for the console.
     public static bool Try(Bound b, Player player, bool sight = true)
     {
-        if (!b.Stormbreaker || !b.Overcharged || b.Pickup.IsInteractedWith || !Recall.Playing(player)) return false;
+        if (!b.Stormbreaker || b.Pickup.IsInteractedWith || !Recall.Playing(player)) return false;
+        if (!b.Overcharged)
+        {
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker has no Thor charge.");
+            return false;
+        }
         var pc = player.PlayerController;
         if (pc == null) return false;
         // Only from a hover (a flick up first), so a call with the trigger held by chance stays a call.
         if (b.Mode != Mode.Hover)
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't hovering.");
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't hovering.");
             return false;
         }
         if (!Ground(b.Body.position, b.Pickup.transform, out _))
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: no ground under Stormbreaker.");
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: no ground under Stormbreaker.");
             return false;
         }
         if (!Sky.Open(pc.Head.position) || !Sky.Open(b.Body.position))
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: no open sky over {(Sky.Open(pc.Head.position) ? "Stormbreaker" : "them")}.");
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: no open sky over {(Sky.Open(pc.Head.position) ? "Stormbreaker" : "them")}.");
             return false;
         }
         if (sight && !Flight.Sees(pc.Head.position, b.Body.worldCenterOfMass, Avoidance.SolidFor(b)))
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker is out of sight.");
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker is out of sight.");
             return false;
         }
         Open(b, player, pc);
@@ -74,7 +79,7 @@ internal static class Bifrost
             float seconds = (RiseMs + LowerMs) / 1000f + 1.5f;
             Column(here, radius, seconds);
             Column(there, radius, seconds);
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName} opens the Bifrost between {here:F1} and {there:F1} ({Vector3.Distance(here, there):F0} m).");
+            Core.Log.Msg($"{b.OwnerName} opens the Bifrost between {here:F1} and {there:F1} ({Vector3.Distance(here, there):F0} m).");
             // The players are read now, while they're on the ground, and carried up the column.
             var fromHere = Gather(here, radius, b, players: true);
             var fromThere = Gather(there, radius, b, players: true);

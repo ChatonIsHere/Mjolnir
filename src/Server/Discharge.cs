@@ -19,6 +19,7 @@ internal static class Discharge
         if (b.Stormbreaker)
         {
             b.TriggerHeld = m.On && !Weight.HeldBy(b, b.Owner);
+            if (m.On) Core.Log.Msg($"{b.OwnerName} holds the trigger for Stormbreaker's Bifrost{(b.TriggerHeld ? "" : " (ignored: it's in their hand)")}.");
             return;
         }
         Set(b, player, m.On);
@@ -32,13 +33,19 @@ internal static class Discharge
             Stop(b);
             return;
         }
-        if (b.Firing || !Tassel.IsTrueMjolnir(b) || !b.Overcharged || b.Flying) return;
+        if (b.Firing) return;
         var hand = HandOn(b, player);
-        if (hand == null) return;
+        string no = !Tassel.IsTrueMjolnir(b) ? "it isn't the true Mjolnir" : !b.Overcharged ? "it has no Thor charge"
+            : b.Flying ? "it's flying" : hand == null ? "it isn't in their hand" : null;
+        if (no != null)
+        {
+            Core.Log.Msg($"{b.OwnerName} pulled the trigger on their hammer, but {no}.");
+            return;
+        }
         b.FireHand = hand;
         b.Firing = true;
         b.NextStreamHit = 0f;
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName} streams lightning from the true Mjolnir ({b.Overcharge:P0} charged).");
+        Core.Log.Msg($"{b.OwnerName} streams lightning from the true Mjolnir ({b.Overcharge:P0} charged).");
     }
 
     public static void Stop(Bound b)
