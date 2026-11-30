@@ -11,7 +11,10 @@
     <!-- Mjolnir's own sounds: raw 16-bit mono PCM at 44.1 kHz, made from assets/sounds/source with ffmpeg
          (ffmpeg -i bind.mp3 -ac 1 -ar 44100 -f s16le bind.pcm). -->
     <EmbeddedResource Include="assets\sounds\*.pcm" LogicalName="Mjolnir.Sounds.%(Filename).pcm" />
-    <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll from its releases in lib/ as TabletUILib.dll. -->
+    <!-- The admin app's icon on the tablet wheel. -->
+    <EmbeddedResource Include="assets\icon-128.png" LogicalName="Mjolnir.Tablet.png" />
+    <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll (1.2.0 or later) from its releases in lib/ as
+         TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
     <!-- Runeworks, the shared effects library (required): Mjolnir's lightning and the open-sky check. -->

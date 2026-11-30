@@ -3,9 +3,8 @@ using TabletUILib;
 
 namespace Mjolnir;
 
-// The admin app on the tablet, with TabletUILib (optional: this class only loads when it's there). It appears once the
-// server says we're an admin, and only shows what the server sends and asks the server to act: every decision is the
-// server's.
+// The admin app, on the bubble menu with the Mjolnir badge (TabletUILib, optional: this class only loads when it's
+// there). It appears once the server says we're an admin; it only shows what the server sends and asks it to act.
 internal static class AdminTablet
 {
     private sealed class Row
@@ -27,7 +26,7 @@ internal static class AdminTablet
         if (on && !_added)
         {
             _added = true;
-            TabletUI.AddApp("Mjolnir", "ODIN", Home);
+            TabletUI.Wheel.App("Mjolnir", "ODIN", Home).Image("Mjolnir.Tablet.png", "Mjolnir");
         }
         Refresh();
     }
