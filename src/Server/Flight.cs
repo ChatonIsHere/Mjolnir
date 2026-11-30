@@ -391,8 +391,15 @@ internal static class Flight
     }
 
     // Grabbing height above the ground under the hammer, or where it is if there's no ground below.
-    private static Vector3 HoverPoint(Bound b, Vector3 pos) =>
-        Ground(b, pos, 40f, out float y) ? new Vector3(pos.x, y + Config.HoverHeight, pos.z) : pos;
+    // Bobbing gently up and down while it hovers.
+    private const float BobMeters = 0.06f, BobSeconds = 2.4f;
+
+    private static Vector3 HoverPoint(Bound b, Vector3 pos)
+    {
+        if (!Ground(b, pos, 40f, out float y)) return pos;
+        float since = Time.time - (b.HoverUntil - Config.HoverSeconds);
+        return new Vector3(pos.x, y + Config.HoverHeight + BobMeters * Mathf.Sin(since * 2f * Mathf.PI / BobSeconds), pos.z);
+    }
 
     private static readonly RaycastHit[] Hits = new RaycastHit[16];
 

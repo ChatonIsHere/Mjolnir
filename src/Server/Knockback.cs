@@ -48,7 +48,7 @@ internal static class Knockback
         if (root.GetComponentInChildren<PlayerController>() is { } pc)
         {
             var player = pc.NetworkPlayer;
-            if (!Targets.Pvp || player?.UserInfo == null || b.Spares(player.UserInfo.Identifier)) return;
+            if (!Targets.Pvp || player?.UserInfo == null || b.Spares(player.UserInfo.Identifier) || !Recall.Playing(player)) return;
             var move = Clear(pc.transform, pc.PlayerFeetPosition, way, meters, pc.gameObject.layer) - pc.PlayerFeetPosition;
             if (move.sqrMagnitude < 0.01f) return;
             Wire.Send(player, WireKind.Knockback, b.Entity.Identifier, true,

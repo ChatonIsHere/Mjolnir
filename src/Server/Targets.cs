@@ -121,7 +121,8 @@ internal static class Targets
             {
                 if (p is not Player player || player.UserInfo == null || b.Spares(player.UserInfo.Identifier)) continue;
                 var pc = player.PlayerController;
-                if (pc == null || !pc.IsAlive || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
+                // Up and about only: not downed, dead or a spirit (a downed player can't be hurt, so it would circle them).
+                if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(player) || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
                 var aim = pc.Head.position - Vector3.up * 0.4f;
                 if (Ahead(from, direction, aim, range, cone, vertical, pc.Entity, out float d) && d < bestDistance)
                 {

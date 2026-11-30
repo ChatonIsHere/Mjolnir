@@ -33,7 +33,7 @@ internal sealed class Target
         get
         {
             if (Entity == null || Entity.IsBeingDestroyed) return false;
-            if (Player != null) return Player.PlayerController != null && Player.PlayerController.IsAlive;
+            if (Player != null) return Player.PlayerController != null && Player.PlayerController.IsAlive && Mjolnir.Recall.Playing(Player);
             return Health != null && Health.Health > 0f;
         }
     }
