@@ -206,6 +206,7 @@ internal static class Flight
         if (b.CatchSounded && !b.Catching && b.Entity != null) Wire.Sound(SoundId.Catch, b.Entity.Identifier, false);
         b.CatchSounded = false;
         b.Catching = false;
+        b.UprightSince = 0f;
         b.Pulled = null;
         b.Lock = null;
         b.Caller = null;
