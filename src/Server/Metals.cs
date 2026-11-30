@@ -20,17 +20,35 @@ internal static class Metals
         ["Orchi Alloy"] = 1.1f,
     };
 
+    // The true Mjolnir's handle (with a mythril Hammer Head and a tassel). Bound, its handle turns mythril too.
+    public const uint MjolnirHandle = 19180;
+    private static readonly HashSet<string> MetalNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Iron", "Copper", "Silver", "Gold", "Mythril", "Tin", "Brass", "Aluminium", "White Gold Alloy", "Orchi Alloy",
+        "Darksteel Alloy", "Evinon Steel Alloy", "Red Iron Alloy",
+    };
+
     public static void Apply(Bound b)
     {
+        Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle);
+        var headMetal = head?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial;
+        var handlePart = handle?.GetComponent<PhysicalMaterialPart>();
+        // A mythril Hammer Head on a Handle Medium Straight: binding makes the whole hammer mythril.
+        if (b.Recipe.Head.Prefab == 43146 && b.Recipe.Handle.Prefab == MjolnirHandle && handlePart != null
+            && string.Equals(headMetal?.name, "Mythril", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(handlePart.PhysicalMaterial?.name, "Mythril", StringComparison.OrdinalIgnoreCase))
+            handlePart.SetMaterial(headMetal);
         b.Weight = b.Pickup.TotalWeight;
         float speed = SpeedFor(b.Weight), turn = Mathf.Pow(speed, 1.4f);
         b.Flight = b.Recipe.Flight.Weighed(speed, turn);
-        b.ChargeRate = b.Recipe.Handle.Kind == HandleKind.Metal ? 1.25f : 1f;
+        // A metal handle (by kind, or a handle made of metal) conducts Thor's charge faster.
+        bool metalHandle = b.Recipe.Handle.Kind == HandleKind.Metal || (handlePart?.PhysicalMaterial != null && MetalNames.Contains(handlePart.PhysicalMaterial.name));
+        b.ChargeRate = metalHandle ? 1.25f : 1f;
         b.Metal = "";
-        if (Recipes.Parts(b.Pickup, b.Recipe, out var head, out _) && head.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial is { } metal)
+        if (headMetal != null)
         {
-            b.Metal = metal.name;
-            if (Charge.TryGetValue(metal.name, out float c)) b.ChargeRate *= c;
+            b.Metal = headMetal.name;
+            if (Charge.TryGetValue(headMetal.name, out float c)) b.ChargeRate *= c;
         }
         b.Axe = Recipes.AxeOf(b.Pickup);
         b.AxeMetal = b.Axe?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";

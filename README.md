@@ -53,9 +53,10 @@ Every part matters:
 
 ### Legendary hammers
 
-- **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Cool with a tassel. Tie the tassel by touching a
-  Rope Clump to your bound hammer's handle (short and medium handles only). Charged with Thor, hold it, point and
-  pull the trigger to stream lightning at the nearest creature you aim at, for as long as the charge lasts.
+- **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Straight with a tassel. Binding it turns the handle
+  mythril too. Tie the tassel by touching a Rope Clump to your bound hammer's handle (short and medium handles only).
+  Charged with Thor, hold it, point and pull the trigger to stream lightning at the nearest creature you aim at, for
+  as long as the charge lasts.
 - **Stormbreaker:** a mythril Metal Hammer Head and a mythril Axe Head Curve on a Rod Long. The game won't let a
   second head on, so it's forged: under open sky, lay the blade on an anvil and strike it with your charged hammer.
   Thrown, it whirls, cleaves through up to four creatures and comes back by itself. Its charged hits chain lightning

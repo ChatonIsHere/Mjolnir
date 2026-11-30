@@ -192,8 +192,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, and a craft piece to put it on (- for none).")]
-    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-")
+    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), and the handle's material (- to leave it).")]
+    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-")
     {
         uint handlePrefab = Part(handle, 0), headPrefab = Part(head, 0), axePrefab = Part(axe, 0), adapterPrefab = Part(adapter, 0);
         if (handlePrefab == 0 || headPrefab == 0) return $"No part called {(handlePrefab == 0 ? handle : head)}.";
@@ -204,7 +204,13 @@ public static class Commands
         var headPart = headEntity?.CommonPickup?.CraftingPart;
         if (handlePart == null || headPart == null) return "Couldn't spawn the handle and head.";
         if (!Metal(headEntity, headMetal)) return $"No metal called {headMetal}.";
-        if (!Join(handlePart, headPart) && !Join(headPart, handlePart)) return $"The head didn't fit. Handle: {Describe(handlePart)}.";
+        if (!Metal(handleEntity, handleMetal)) return $"No material called {handleMetal}.";
+        if (headSlot >= 0)
+        {
+            if (headSlot >= handlePart.Slots.Length || handlePart.Slots[headSlot].IsUsed || !handlePart.Slots[headSlot].TryConnect(headPart, true))
+                return $"Couldn't force the head into slot {headSlot}. Handle: {Describe(handlePart)}.";
+        }
+        else if (!Join(handlePart, headPart) && !Join(headPart, handlePart)) return $"The head didn't fit. Handle: {Describe(handlePart)}.";
         string withAxe = "";
         if (axePrefab > 0)
         {
@@ -295,7 +301,7 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on Handle Medium Cool, tasselled) or stormbreaker (mythril Metal Hammer Head and mythril Axe Head Curve on a Rod Long). It replaces any hammer they had bound.")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head and mythril Axe Head Curve on a Rod Long). It replaces any hammer they had bound.")]
     private static string Unique(Player player, string which)
     {
         bool storm = which.Trim().ToLowerInvariant() switch
@@ -304,7 +310,7 @@ public static class Commands
             "stormbreaker" => true,
             _ => throw new System.ArgumentException("mjolnir or stormbreaker"),
         };
-        string given = storm ? Give(player, "44066", "22876", "Mythril") : Give(player, "61856", "43146", "Mythril");
+        string given = storm ? Give(player, "44066", "22876", "Mythril") : Give(player, "19180", "43146", "Mythril");
         // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;
         if (pickup == null) return given;
