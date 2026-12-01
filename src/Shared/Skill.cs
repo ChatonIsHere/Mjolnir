@@ -29,6 +29,10 @@ internal static class Skill
     public const uint ThorSlotHash = 47153;
     public const uint ThorCost = 1;
     public const string ThorName = "Thor";
+    // Thor flight: spin a strapped hammer and thrust to fly. A third slot, beside Thor (it needs Thor).
+    public const uint FlightSlotHash = 47154;
+    public const uint FlightCost = 1;
+    public const string FlightName = "Stormrider";
 
     // The practice area: Heartcall's Training Hammer and Power Hit's Leveling Dummy.
     public const uint TrainingHammer = 47018;
@@ -44,6 +48,7 @@ internal static class Skill
     public static MjolnirSkill Instance { get; private set; }
     public static ProgressionSlot Slot { get; private set; }
     public static ProgressionSlot ThorSlot { get; private set; }
+    public static ProgressionSlot FlightSlot { get; private set; }
 
     public static void Register() => CustomSkillsAPI.Core.SetUpProgressionSlots += Add;
 
@@ -62,7 +67,8 @@ internal static class Skill
                 + string.Join(", ", tree.Slots.Select(s => $"{s.Name} ({s.Hash})")));
             return;
         }
-        if (ProfessionSkill.All.Any(s => s.Hash == SkillHash) || tree.GetSlot(SlotHash, out _) || tree.GetSlot(ThorSlotHash, out _))
+        if (ProfessionSkill.All.Any(s => s.Hash == SkillHash) || tree.GetSlot(SlotHash, out _) || tree.GetSlot(ThorSlotHash, out _)
+            || tree.GetSlot(FlightSlotHash, out _))
         {
             Core.Log.Error($"Skill hash {SkillHash} or slot hash {SlotHash} or {ThorSlotHash} is already taken, so the Mjolnir skill isn't added.");
             return;
@@ -82,9 +88,11 @@ internal static class Skill
             new Vector3(0f, 0.40f, -0.22f), ProgressionPath.Forging, glyph);
         ThorSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, ThorName, ThorCost, new List<uint> { SlotHash }, ThorSlotHash,
             new Vector3(0f, 0.52f, -0.30f), ProgressionPath.Forging, glyph);
+        FlightSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, FlightName, FlightCost, new List<uint> { ThorSlotHash }, FlightSlotHash,
+            new Vector3(0.12f, 0.58f, -0.30f), ProgressionPath.Forging, glyph);
         Instance = skill;
         Core.Log.Msg($"Mjolnir added to the Forging tree: {WorthyName} after {heartcall.Name} ({heartcall.Hash}), cost {Cost}, "
-            + $"and {ThorName} after it, cost {ThorCost}.");
+            + $"{ThorName} after it, cost {ThorCost}, and {FlightName} beside Thor, cost {FlightCost}.");
     });
 
     // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
@@ -131,6 +139,12 @@ internal static class Skill
         return player.ProgressionManager.IsSlotAvailable(Slot) is SkillStatus.Owned or SkillStatus.OwnedLocked
             or SkillStatus.TestingOwned or SkillStatus.TestingLockedOwned;
     }
+
+    // This slot owned (or lent while practising the orb).
+    public static bool OwnsSlot(Player player, ProgressionSlot slot) =>
+        Instance != null && slot != null && player?.ProgressionManager != null && player.ProgressionManager.SkillUnlocked(Instance)
+        && player.ProgressionManager.IsSlotAvailable(slot) is SkillStatus.Owned or SkillStatus.OwnedLocked
+            or SkillStatus.TestingOwned or SkillStatus.TestingLockedOwned;
 
     // 1 with Worthy, 2 with Thor too (practising counts while it lasts).
     public static int Level(Player player) =>

@@ -7,7 +7,8 @@ namespace Mjolnir;
 
 // A flying hammer goes where no player is, and the game saves anything that moves into an unloaded chunk away into
 // it. So while it flies, and for LeashSeconds after it lands, the chunk it's in and the one it's moving into are kept
-// loaded, and it isn't let into a chunk until that chunk has loaded. Then it can always fly back when called.
+// loaded, and it isn't let into a chunk until that chunk has loaded. Then it can always fly back when called. The same
+// while it's held: a hand moving faster than chunks load (Thor flight, a teleport) would otherwise lose it.
 internal static class Leash
 {
     private const float Interval = 0.2f;
@@ -17,7 +18,7 @@ internal static class Leash
     public static int Count => Holds.Count;
 
     private static bool Active(Bound b) =>
-        (b.Flying || Time.time < b.LeashUntil) && !b.Pickup.IsDocked && !b.Pickup.IsInteractedWith;
+        (b.Flying || Time.time < b.LeashUntil || b.Pickup.IsInteractedWith) && !b.Pickup.IsDocked;
 
     public static void Tick(Bound b)
     {

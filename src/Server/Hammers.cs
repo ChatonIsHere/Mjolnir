@@ -94,6 +94,12 @@ internal sealed class Bound
     public Vector3 ForgeHead;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
     public bool TriggerHeld;
+    // Spun by its strap in its owner's hand (ThorFlight): momentum now, the last real spin and when, and when it was
+    // last spun up enough to fly.
+    public float SpinMomentum, SpinLast, SpinSeen = -10f, SpinFullAt = -10f;
+    // Flying its owner (Thor flight): who, since when, and the next sweep for creatures in the way.
+    public Player FlightPlayer;
+    public float FlightStart, NextFlightSweep;
     public bool Firing;
     public Controller FireHand;
     public float NextStreamHit;
@@ -124,6 +130,8 @@ internal sealed class Bound
     public float StrikeAt;
     // The handle's collider: its middle is where a hand takes it. Found when it's bound.
     public Collider Grip;
+    // All its solid colliders (Flight.Lowest), found when first needed and again after its parts change.
+    public Collider[] Solids;
     // In the last metre to the hand since then (0: not), for the catch that can't wait any longer.
     public float UprightSince;
     // A call: the catch sound has started (timed to end on the catch), and whether it's being caught now.
@@ -252,6 +260,7 @@ internal static class Hammers
         b.Caller = null;
         b.Pulled = null;
         b.Thrower = null;
+        ThorFlight.End(b, "it was unbound");
         if (!b.Trial)
         {
             if (forget) Store.Forget(b.Owner);

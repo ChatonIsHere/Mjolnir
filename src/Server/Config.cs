@@ -17,7 +17,8 @@ internal static class Config
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
-        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift;
+        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
+        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -74,6 +75,12 @@ internal static class Config
     public static float StreamDamagePerSecond => _streamDamage.Value;
     public static float BifrostRadius => _bifrostRadius.Value;
     public static float BifrostLift => System.Math.Max(0f, _bifrostLift.Value);
+    public static float GroundLiftMeters => _groundLift.Value;
+    public static float SpinThrowSpeed => _spinThrow.Value;
+    public static float FlightSpeed => _flightSpeed.Value;
+    public static float FlightMinMomentum => _flightMomentum.Value;
+    public static float FlightSeconds => _flightSeconds.Value;
+    public static float FlightGravity => _flightGravity.Value;
     public static RecallFromHolder FromHolder =>
         _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
     public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
@@ -137,7 +144,7 @@ internal static class Config
         _bindAbove = Entry("BindAboveHead", 0.15f, "How far (m) above the head the hand holding the hammer must go.");
         _weightRef = Entry("WeightReference", 1.75f, "A hammer this heavy (the game's weight, metals included) flies at the speeds above: a standard iron Hammer Head on a Rod Medium.");
         _weightExp = Entry("WeightSpeedExponent", 0.4f, "How much weight slows a hammer: speed x (WeightReference / weight) to this power. Turning goes 1.4 times as hard.");
-        _weightMin = Entry("WeightSpeedMin", 0.6f, "The slowest a heavy hammer gets, as a share of the speeds above.");
+        _weightMin = Entry("WeightSpeedMin", 0.9f, "The slowest a heavy hammer gets, as a share of the speeds above.");
         _weightMax = Entry("WeightSpeedMax", 1.35f, "The fastest a light hammer gets, as a share of the speeds above.");
         _knockFrom = Entry("KnockbackFromWeight", 2.5f, "Hammers lighter than this don't knock anything back.");
         _knockFull = Entry("KnockbackFullWeight", 7f, "Hammers this heavy knock back the full KnockbackMeters.");
@@ -149,6 +156,12 @@ internal static class Config
         _streamDamage = Entry("StreamDamagePerSecond", 2f, "True Mjolnir: damage each second of the stream, as a multiple of the head's own combat damage.");
         _bifrostRadius = Entry("BifrostRadius", 4f, "Stormbreaker: the radius (m) of the two circles the Bifrost swaps, round its owner and round itself.");
         _bifrostLift = Entry("BifrostLift", 30f, "Stormbreaker: the Bifrost carries the players it swaps this many metres up, and lowers them from as high at the other end (0: no lift).");
+        _groundLift = Entry("GroundLiftMeters", 4f, "A thrown hammer that isn't chasing anything levels out half a metre above the ground instead of diving into it, once it's within this (m); 0: off.");
+        _spinThrow = Entry("SpinThrowSpeed", 22f, "Let go of a strapped hammer mid-spin: it leaves at up to this speed (m/s) at full spin, along the circle.");
+        _flightSpeed = Entry("FlightSpeed", 20f, "Thor flight: launch speed (m/s) at full spin, for a hammer of WeightReference (heavier slower).");
+        _flightMomentum = Entry("FlightMinMomentum", 0.6f, "Thor flight: how much spin (0-1) it takes before a thrust launches you.");
+        _flightSeconds = Entry("FlightSeconds", 10f, "Thor flight: the longest a flight lasts (s) before you're let down where you are.");
+        _flightGravity = Entry("FlightGravity", 4.5f, "Thor flight: how fast (m/s per s) the arc bends back down (the game's own gravity is 9.8).");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");

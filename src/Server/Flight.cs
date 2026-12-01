@@ -32,6 +32,19 @@ internal static class Flight
         if (body == null) return;
         var v = body.velocity;
         float speed = v.magnitude;
+        // Let go mid-spin by its strap: off along the circle, hard, however slowly the hand itself was going.
+        float spun = ThorFlight.Momentum(b);
+        if (spun > 0.2f && speed > 1f)
+        {
+            float fast = Mathf.Lerp(Config.ThrowSpeed, Config.SpinThrowSpeed, spun);
+            if (fast > speed)
+            {
+                v *= fast / speed;
+                speed = fast;
+                body.velocity = v;
+            }
+            if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} let go mid-spin ({spun:P0}): {speed:F1} m/s.");
+        }
         if (speed > Config.MaxThrowSpeed)
         {
             v *= Config.MaxThrowSpeed / speed;
@@ -45,11 +58,17 @@ internal static class Flight
         }
         // It leaves the hand as fast as it was thrown, then flies at its own pace: heavy slower, light faster.
         body.velocity = v * b.Flight.SpeedScale;
-        // The spin the hand gave it, for a tumbler to start from (none: end over end).
+        // A tumbler spins in a true plane from the start, picked by how it was thrown: from the hand's own spin
+        // (a sidearm throw spins flat, an overarm one head over handle), else from how the handle lay (level and across
+        // the throw: flat).
         var spin = body.angularVelocity;
         var over = Vector3.Cross(v, Vector3.up);
-        b.SpinAxis = spin.sqrMagnitude > 1f ? spin.normalized : (over.sqrMagnitude > 0.0001f ? over.normalized : Vector3.right);
-        b.SpinFlat = over.sqrMagnitude > 0.0001f && Mathf.Abs(Vector3.Dot(b.SpinAxis, Vector3.up)) > Mathf.Abs(Vector3.Dot(b.SpinAxis, over.normalized));
+        var head = body.rotation * b.HeadAxis;
+        if (over.sqrMagnitude < 0.0001f) b.SpinFlat = false;
+        else if (spin.sqrMagnitude > 1f) b.SpinFlat = Mathf.Abs(Vector3.Dot(spin.normalized, Vector3.up)) > Mathf.Abs(Vector3.Dot(spin.normalized, over.normalized));
+        else b.SpinFlat = Mathf.Abs(head.y) < 0.4f && Mathf.Abs(Vector3.Dot(head, v.normalized)) < 0.6f;
+        var plane = b.SpinFlat ? Vector3.up : (over.sqrMagnitude > 0.0001f ? over.normalized : Vector3.right);
+        b.SpinAxis = Vector3.Dot(spin, plane) < 0f ? -plane : plane;
         b.Targeted.Clear();
         b.Hits = 0;
         b.Chained = false;
@@ -255,6 +274,7 @@ internal static class Flight
         {
             case Mode.Thrown:
                 if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), 150f, dt);
+                else LiftOffGround(b, body, pos, dt);
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
@@ -326,7 +346,11 @@ internal static class Flight
         bool tumble = (b.Recipe.Handle.Kind == HandleKind.Rough || b.Axe != null) && b.Mode is Mode.Thrown or Mode.Homing;
         if ((b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b)) || tumble)
         {
-            body.angularVelocity = Tumble(b, v) * (b.Stormbreaker ? StormSpin : b.Axe != null ? 14f : tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate);
+            var axis = Tumble(b, v);
+            var head = body.rotation * b.HeadAxis;
+            var inPlane = Vector3.ProjectOnPlane(head, axis);
+            var align = inPlane.sqrMagnitude > 0.0001f ? Vector3.Cross(head, inPlane.normalized) * AlignGain : Vector3.zero;
+            body.angularVelocity = axis * (b.Stormbreaker ? StormSpin : b.Axe != null ? 14f : tumble && b.Recipe.Head.Kind != HeadKind.Maul ? 11f : SpinRate) + align;
             return;
         }
         bool handleFirst = b.Mode == Mode.Returning && b.Lock == null && b.CallerHand != null
@@ -335,9 +359,11 @@ internal static class Flight
         Face(body, body.rotation * b.HeadAxis, want, Vector3.zero);
     }
 
-    // The axis a tumbler spins about: it starts as thrown and turns (SettleDegrees a second, so a couple of seconds at
-    // most) to a true end-over-end spin (across its flight, level) or a flat one (straight up), the one it began nearer.
-    private const float SettleDegrees = 45f;
+    // The axis a tumbler spins about: end over end (across its flight, level) or flat (straight up), as it was thrown,
+    // following the flight as it curves (SettleDegrees a second).
+    private const float SettleDegrees = 360f;
+    // How hard the handle is pulled into the spin's plane, so it turns head over handle rather than round a cone.
+    private const float AlignGain = 8f;
 
     private static Vector3 Tumble(Bound b, Vector3 v)
     {
@@ -397,11 +423,63 @@ internal static class Flight
     // Bobbing gently up and down while it hovers.
     private const float BobMeters = 0.06f, BobSeconds = 2.4f;
 
+    // At least HoverClearance between the bottom of the handle and the ground, however long the handle.
+    private const float HoverClearance = 0.5f;
+
     private static Vector3 HoverPoint(Bound b, Vector3 pos)
     {
         if (!Ground(b, pos, 40f, out float y)) return pos;
         float since = Time.time - (b.HoverUntil - Config.HoverSeconds);
-        return new Vector3(pos.x, y + Config.HoverHeight + BobMeters * Mathf.Sin(since * 2f * Mathf.PI / BobSeconds), pos.z);
+        float below = Mathf.Max(0f, pos.y - Lowest(b, pos.y));
+        float height = Mathf.Max(Config.HoverHeight, below + HoverClearance);
+        return new Vector3(pos.x, y + height + BobMeters * Mathf.Sin(since * 2f * Mathf.PI / BobSeconds), pos.z);
+    }
+
+    // How high its lowest point is above the ground below (NaN with no ground found).
+    public static float Clearance(Bound b) =>
+        Ground(b, b.Body.worldCenterOfMass, 40f, out float y) ? Lowest(b, b.Body.position.y) - y : float.NaN;
+
+    // The bottom of its lowest solid collider (a long handle is often several boxes, so not just the biggest one).
+    private static float Lowest(Bound b, float otherwise)
+    {
+        if (b.Solids == null)
+        {
+            var all = b.Pickup.GetComponentsInChildren<Collider>();
+            int n = 0;
+            foreach (var c in all)
+                if (c != null && !c.isTrigger) all[n++] = c;
+            System.Array.Resize(ref all, n);
+            b.Solids = all;
+        }
+        float low = float.MaxValue;
+        foreach (var c in b.Solids)
+            if (c != null && c.enabled && c.bounds.min.y < low) low = c.bounds.min.y;
+        return low < float.MaxValue ? low : otherwise;
+    }
+
+    // Thrown low or downward by mistake, it levels out above the ground instead of diving into it, keeping its speed:
+    // the lower its lowest point, the slower it may fall, to nothing LiftFloor above the ground (below that it rises a
+    // little). Not while it chases a target or dashes, which go where they're sent.
+    private const float LiftFloor = 0.5f, LiftEasing = 25f, LiftMost = 150f;
+
+    private static void LiftOffGround(Bound b, Rigidbody body, Vector3 pos, float dt)
+    {
+        float meters = Config.GroundLiftMeters;
+        var v = body.velocity;
+        // The ground below, or a quarter of a second ahead if that's higher (rising ground).
+        var ahead = pos + new Vector3(v.x, 0f, v.z) * 0.25f;
+        bool below = Ground(b, pos, meters, out float y);
+        if (Ground(b, ahead, meters, out float yAhead) && (!below || yAhead > y)) y = yAhead;
+        else if (!below) return;
+        float h = Lowest(b, pos.y) - y;
+        float allowed = h > LiftFloor ? -Mathf.Sqrt(2f * LiftEasing * (h - LiftFloor)) : Mathf.Min(1.5f, (LiftFloor - h) * 3f);
+        if (v.y >= allowed) return;
+        float speed = v.magnitude;
+        v.y = Mathf.MoveTowards(v.y, allowed, LiftMost * dt);
+        var flat = new Vector3(v.x, 0f, v.z);
+        float across = speed * speed - v.y * v.y;
+        if (flat.sqrMagnitude > 0.0001f && across > 0f) flat *= Mathf.Sqrt(across) / flat.magnitude;
+        body.velocity = new Vector3(flat.x, v.y, flat.z);
     }
 
     private static readonly RaycastHit[] Hits = new RaycastHit[16];
@@ -427,11 +505,29 @@ internal static class Flight
     private static Vector3 HeadAxis(Bound b)
     {
         if (!Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle)) return b.HeadAxis;
-        // Along the handle, pointing the way the head is from the middle of the hammer.
+        // Along the handle, pointing from the middle of the handle to the middle of the head. (Not from the centre of
+        // mass: on a heavy head with an axe blade beside it, that's nearly at the head, and the sign could flip.)
         var along = handle.LengthAxis;
-        if (Vector3.Dot(head.transform.position - b.Body.worldCenterOfMass, along) < 0f) along = -along;
+        var grip = b.Grip != null ? b.Grip : FindGrip(b);
+        var from = grip != null ? grip.bounds.center : handle.transform.position;
+        if (Vector3.Dot(Middle(head.transform) - from, along) < 0f) along = -along;
         var local = b.Body.transform.InverseTransformDirection(along);
         return local.sqrMagnitude > 0.0001f ? local.normalized : b.HeadAxis;
+    }
+
+    // The middle of a part's solid colliders (its transform if it has none).
+    private static Vector3 Middle(Transform part)
+    {
+        bool any = false;
+        var box = new Bounds();
+        foreach (var c in part.GetComponentsInChildren<Collider>())
+        {
+            if (c == null || c.isTrigger) continue;
+            if (any) box.Encapsulate(c.bounds);
+            else box = c.bounds;
+            any = true;
+        }
+        return any ? box.center : part.position;
     }
 
     private static void Return(Bound b, Rigidbody body, Vector3 pos, FlightProfile f, float now, float dt)

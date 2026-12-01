@@ -10,12 +10,13 @@ lightning. Install it on the server and every client.
 
 ### Skills
 
-Two skills in the Forging tree, after Heartcall:
+Three skills in the Forging tree, after Heartcall:
 
 | Skill | Cost | What it gives |
 | --- | --- | --- |
 | Worthy | 2 | Binding a hammer, throwing it, calling it back, flicks, and empowering it with Heartcall. |
 | Thor | 1 | Calling lightning down onto your hammer and everything that comes with the charge. |
+| Stormrider | 1 | Thor flight (beside Thor, which it needs). |
 
 ### Binding
 
@@ -30,13 +31,22 @@ Hebios Handle Naginata.
 ### Throwing and calling
 
 - **Throw it** hard and it flies without gravity, locking onto a creature in a narrow cone ahead. Each creature is
-  hit once a throw, and the damage grows with the distance flown (from 5 m to the full bonus at 25 m).
+  hit once a throw, and the damage grows with the distance flown (from 5 m to the full bonus at 25 m). Thrown low or
+  downward by mistake, it levels out half a metre above the ground instead of diving in (not while it chases a
+  creature). Hammers that tumble spin in a true plane picked by how you threw: overarm head over handle, sidearm flat.
 - **Call it** by holding an empty hand out, gripping, for half a second. It flies back and turns upright for the
   catch. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
-- **Flick** a gripping empty hand up to make it hover where it is, or sideways to send it off that way.
+- **Flick** a gripping empty hand up to make it hover where it is (high enough for its handle, however long), or
+  sideways to send it off that way.
 - **Heartcall** charged on your own hammer empowers it for 10 seconds: a wider cone, more range, a higher damage cap.
 - **Thor:** after Heartcall, raise the hammer overhead and lightning strikes it, building a charge the longer you
   hold it up (open sky only). A charged hammer explodes where it hits, harder and wider the more charge it built.
+- **Spin** a hammer with a tassel by circling the hand that holds it, steadily. The spin builds over a couple of
+  seconds (you feel it in the hand, with a thump when it's full). Let go mid-spin and it flies off hard along the
+  circle.
+- **Thor flight** (Stormrider): spin it up fully, stop, and thrust it up and forward within a second and a half. It
+  carries you in an arc the way you thrust. Walls make you skid along them, creatures in the way get hit, and you land
+  where the arc meets the ground. Let go and you drop from where you are (the game's own fall damage).
 
 ### Hammer builds
 
@@ -81,7 +91,8 @@ mode, which lets an admin hold, throw and call any hammer; a call goes to whiche
 
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
-`goto`, `give`, `tassel`, `overcharge` and `unique` (a finished true Mjolnir or Stormbreaker, bound).
+`goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir or Stormbreaker, bound) and `learn` (the
+Mjolnir skills without spending points). `spin`, `fly` and `shape` are for testing.
 
 ## Settings
 
@@ -92,11 +103,14 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `ThrowSpeed` | 4.5 | Release speed (m/s) that counts as a throw. |
 | `HomingConeDegrees`, `HomingRangeMeters` | 8, 30 | How far to either side, and how far ahead, a thrown hammer looks for a target. |
 | `DamageFullMeters`, `DamageMaxMultiplier` | 25, 2.25 | Flight distance for the full damage bonus, and that bonus. |
-| `WeightSpeedExponent` | 0.4 | How much weight slows a hammer. |
+| `WeightSpeedExponent`, `WeightSpeedMin` | 0.4, 0.9 | How much weight slows a hammer, and the slowest a heavy one gets. |
+| `GroundLiftMeters` | 4 | How close to the ground a free-flying hammer starts levelling out (0: off). |
 | `KnockbackMeters` | 3.5 | How far the heaviest hammer knocks a person-sized creature back. |
 | `BlastRadius`, `BlastDamage` | 4, 1.25 | A full Thor charge's blast. |
 | `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
+| `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
+| `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
 
@@ -105,7 +119,9 @@ Each client has `SoundVolume` under `[MjolnirClient]`.
 ## Network
 
 Mjolnir uses entity message 104 on each player's entity. The server decides every throw, hit and call; clients only
-draw what it sends and report their trigger and which hands hold things the server can't see. Clients need the mod
+draw what it sends and report their trigger, their spin and thrust, and which hands hold things the server can't
+see. A flyer's own game moves their body along the arc the server launched (as the game has players move
+themselves); the server checks the skill, strap, hold and spin first and knows who is flying. Clients need the mod
 to see flights and the skills, so servers should require it.
 
 ## Building

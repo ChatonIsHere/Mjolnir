@@ -30,6 +30,13 @@ internal static class BoundView
 
     public static bool IsTrueMjolnir(uint entity) => Known.TryGetValue(entity, out var s) && (s.Flags & (uint)HammerFlags.TrueMjolnir) != 0;
 
+    // Ours and strapped (it can be spun by the strap).
+    public static bool IsMineStrapped(uint entity)
+    {
+        const uint want = (uint)(HammerFlags.Tassel | HammerFlags.Yours);
+        return Known.TryGetValue(entity, out var s) && (s.Flags & want) == want;
+    }
+
     // Our own Stormbreaker, if we have one here.
     public static uint MyStormbreaker()
     {
@@ -153,10 +160,18 @@ internal static class BoundView
     private static GameObject TasselOn(Transform handle, Collider grip, Vector3 toHand)
     {
         // The end of the handle: the collider's surface straight out along it, and how thick it is there.
-        var end = grip.ClosestPoint(grip.bounds.center + toHand * 2f);
+        // ClosestPoint gives back the point it was asked about when it can't work on this collider: then the bounds.
+        var far = grip.bounds.center + toHand * 2f;
+        var end = grip.ClosestPoint(far);
+        if ((end - far).sqrMagnitude < 0.0001f)
+        {
+            var e = grip.bounds.extents;
+            end = grip.bounds.center + toHand * Mathf.Abs(Vector3.Dot(e, new Vector3(Mathf.Abs(toHand.x), Mathf.Abs(toHand.y), Mathf.Abs(toHand.z))));
+        }
         var side = Vector3.Cross(toHand, Mathf.Abs(toHand.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
         var probe = end - toHand * 0.03f + side * 0.2f;
-        float radius = Mathf.Clamp(0.2f - Vector3.Distance(probe, grip.ClosestPoint(probe)), 0.008f, 0.04f) + 0.003f;
+        var touch = grip.ClosestPoint(probe);
+        float radius = ((touch - probe).sqrMagnitude < 0.0001f ? 0.018f : Mathf.Clamp(0.2f - Vector3.Distance(probe, touch), 0.008f, 0.04f)) + 0.003f;
         var go = new GameObject("Mjolnir tassel");
         go.transform.SetParent(handle, false);
         go.transform.position = end - toHand * 0.03f;

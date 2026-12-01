@@ -62,6 +62,14 @@ internal enum WireKind : uint
     // Server to client: the Bifrost carries you up (On, before it moves you) or lowers you (not On, once you've
     // arrived), over Millis, from Text metres up.
     Lift = 21,
+    // Client to server: how spun up the strapped hammer in your hand is (Level 0-100), sent as it changes.
+    Spin = 22,
+    // Client to server: a hard thrust after a spin asks to fly that way (On, Text "x,y,z"), or the flight is over
+    // (not On: landed). The server checks the skill, strap, hold and spin before anything happens.
+    Launch = 23,
+    // Server to client: fly (On) from where you are at this velocity, bending down at this gravity, for at most this
+    // long (Text "vx,vy,vz,gravity,seconds"), holding the hammer; or stop flying (not On).
+    Fly = 24,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -116,9 +124,11 @@ internal static class Wire
     public static int Count => Syncs.Count;
 
     private static bool IsFromClient(WireKind kind) =>
-        kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire;
+        kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire
+            or WireKind.Spin or WireKind.Launch;
 
-    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.Lift;
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.Lift
+        or WireKind.Launch or WireKind.Fly;
 
     public static void Start()
     {
@@ -153,10 +163,10 @@ internal static class Wire
     }
 
     // Client: to the server, about our own player.
-    public static void SendToServer(Player me, WireKind kind, uint entity, bool on, string text = null)
+    public static void SendToServer(Player me, WireKind kind, uint entity, bool on, string text = null, uint level = 0)
     {
         if (me == null || !Syncs.TryGetValue(me, out var sync)) return;
-        Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text }));
+        Core.Guard("wire send", () => sync.SendToChunks(new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text, Level = level }));
     }
 
     public static void SendToAll(WireKind kind, uint entity, bool on, uint level = 0, string text = null)
@@ -175,7 +185,7 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin) stream.SerializeBits(ref message.Level, 7);
         if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
@@ -190,7 +200,7 @@ internal static class Wire
             if (from != null) Core.Guard("wire from client", () => from(owner, message));
             return;
         }
-        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire) return;
+        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire or WireKind.Spin or WireKind.Launch) return;
         var received = Received;
         if (received != null) Core.Guard("wire receive", () => received(message));
     }

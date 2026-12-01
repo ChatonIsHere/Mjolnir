@@ -60,6 +60,7 @@ public class ServerMod : MelonMod
         Odin.Start();
         Regrab.Start();
         Discharge.Start();
+        ThorFlight.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",
@@ -118,6 +119,7 @@ public class ServerMod : MelonMod
         Odin.Left(player);
         Regrab.Left(player);
         Binding.Left(player);
+        ThorFlight.Left(player);
         foreach (var b in Hammers.Snapshot())
         {
             if (b.Caller == player || b.Pulled == player) Flight.Stop(b);
@@ -145,6 +147,7 @@ public class ServerMod : MelonMod
                 Binding.TickHammer(b);
                 Flight.Tick(b, dt);
                 Discharge.Tick(b, dt);
+                ThorFlight.Tick(b);
                 Forge.Tick(b, dt);
                 Leash.Tick(b);
             }
@@ -238,6 +241,12 @@ internal static class Throws
                 b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
             }
             else if (!Odin.IsOn(id) && (b.Owner != id || !Skill.Has(player))) return;
+            // Let go mid-flight: no throw, they just fall (the game's own fall damage).
+            if (ThorFlight.Flying(b))
+            {
+                ThorFlight.End(b, "let go");
+                return;
+            }
             Odin.Used(player, b);
             Binding.Released(b);
             Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);

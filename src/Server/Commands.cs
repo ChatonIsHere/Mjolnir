@@ -23,7 +23,9 @@ public static class Commands
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
                 + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Stormbreaker ? ", Stormbreaker" : b.Axe != null ? $", {b.AxeMetal} axe-hammer" : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
                 + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
-                + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}.");
+                + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}"
+                + $"{(Flight.Clearance(b) is float c && !float.IsNaN(c) ? $", handle {c:F2} m off the ground" : "")}{(ThorFlight.Flying(b) ? ", flying its owner" : "")}"
+                + $"{(ThorFlight.Momentum(b) > 0f ? $", spun {ThorFlight.Momentum(b):P0}" : "")}.");
         return s.ToString();
     }
 
@@ -90,8 +92,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("throw", "Throw the player's bound hammer from their head, the way they're looking, at this speed.")]
-    private static string Throw(Player player, float speed = 15f)
+    [Command("throw", "Throw the player's bound hammer from their head, the way they're looking (tipped down this many degrees), at this speed.")]
+    private static string Throw(Player player, float speed = 15f, float down = 0f)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         var pc = player.PlayerController;
@@ -102,7 +104,7 @@ public static class Commands
         b.Entity.transform.position = at;
         b.Body.position = at;
         b.Body.isKinematic = false;
-        b.Body.velocity = pc.Head.forward * speed;
+        b.Body.velocity = Quaternion.AngleAxis(down, pc.Head.right) * pc.Head.forward * speed;
         b.Entity.ForcePositionSync();
         Flight.Thrown(b, player, null, 1f);
         return b.Flying ? $"Thrown at {speed:F1} m/s." : $"{speed:F1} m/s is too slow for a throw (ThrowSpeed {Config.ThrowSpeed}).";
@@ -480,6 +482,53 @@ public static class Commands
     private static string OdinCmd(Player player, bool on) => Odin.Force(player, on);
 
     [ServerOnly]
+    [Command("shape", "Show where the player's bound hammer's parts are: origin, centre of mass, head, handle and the ground below, and which way is head.")]
+    private static string Shape(Player player)
+    {
+        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle);
+        var grip = b.Grip != null ? b.Grip : Flight.FindGrip(b);
+        var s = new System.Text.StringBuilder($"{b.Entity.SafeName}: origin y {b.Body.position.y:F2}, centre of mass y {b.Body.worldCenterOfMass.y:F2}, head way {(b.Body.rotation * b.HeadAxis):F2}");
+        if (head != null) s.Append($", head {head.name} at y {head.transform.position.y:F2}");
+        if (grip != null) s.Append($", handle collider {grip.name} ({grip.GetType().Name}) y {grip.bounds.min.y:F2} to {grip.bounds.max.y:F2}");
+        if (handle != null) s.Append($", handle part {handle.name} at y {handle.transform.position.y:F2}");
+        float c = Flight.Clearance(b);
+        if (!float.IsNaN(c) && grip != null) s.Append($", ground y {grip.bounds.min.y - c:F2}");
+        return s.ToString() + ".";
+    }
+
+    [Command("learn", "Unlock the player's next Mjolnir skill slots (Worthy, Thor, Stormrider) without spending points, as far as they're allowed.")]
+    private static string Learn(Player player)
+    {
+        var pm = player.ProgressionManager;
+        if (pm == null || Skill.Slot == null) return "No progression for them, or no Mjolnir skill.";
+        var got = new System.Collections.Generic.List<string>();
+        foreach (var slot in new[] { Skill.Slot, Skill.ThorSlot, Skill.FlightSlot })
+        {
+            if (slot == null || Skill.OwnsSlot(player, slot)) continue;
+            if (pm.IsSlotAvailable(slot) != SkillStatus.Allowed) break;
+            pm.UnlockSlot(slot, isConsumingPoints: false);
+            got.Add(slot.Name);
+        }
+        return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now (they may need Heartcall first).";
+    }
+
+    [Command("spin", "Set how spun up (0-1) the player's strapped hammer is, as their game would report it, for tests.")]
+    private static string SpinCmd(Player player, float momentum)
+    {
+        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        ThorFlight.Spun(b, momentum);
+        return $"Spin {b.SpinMomentum:P0}{(b.Tassel ? "" : " (no strap: it doesn't count)")}.";
+    }
+
+    [Command("fly", "Ask for Thor flight for the player as a thrust after a spin would (x y z: the thrust's way), for tests.")]
+    private static string FlyCmd(Player player, float x = 0f, float y = 1f, float z = 1f)
+    {
+        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        ThorFlight.Launch(b, player, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", x, y, z));
+        return ThorFlight.Flying(b) ? "Flying." : "Refused (see the log).";
+    }
+
     [Command("hover", "Make the player's bound hammer hover where it is, as a flick up would.")]
     private static string HoverCmd(Player player)
     {

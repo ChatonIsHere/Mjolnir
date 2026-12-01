@@ -30,6 +30,7 @@ internal static class Metals
 
     public static void Apply(Bound b)
     {
+        b.Solids = null;
         Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle);
         var headMetal = head?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial;
         var handlePart = handle?.GetComponent<PhysicalMaterialPart>();

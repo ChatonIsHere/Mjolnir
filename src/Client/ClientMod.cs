@@ -106,6 +106,10 @@ public class ClientMod : MelonMod
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
+            case WireKind.Fly:
+                if (m.On) FlyView.Begin(m.Entity, m.Text);
+                else FlyView.Stop();
+                break;
             case WireKind.Lift:
                 if (float.TryParse(m.Text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float height))
                     Lift.Begin(m.On, m.Millis / 1000f, height);
@@ -172,6 +176,8 @@ public class ClientMod : MelonMod
         KnockView.Tick();
         BoundView.Tick();
         FireInput.Tick();
+        SpinInput.Tick();
+        FlyView.Tick();
         StreamView.Tick();
         ChainView.Tick();
         Lift.Tick();
@@ -214,6 +220,8 @@ public class ClientMod : MelonMod
         KnockView.Clear();
         BoundView.Clear();
         FireInput.Clear();
+        SpinInput.Clear();
+        FlyView.Clear();
         StreamView.Clear();
         ChainView.Clear();
         Lift.Clear();
