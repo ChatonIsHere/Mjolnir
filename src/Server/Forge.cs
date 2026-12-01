@@ -5,10 +5,16 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Forging Stormbreaker: under open sky, a charged mythril Metal Hammer Head on a Rod Long strikes a mythril Axe Head
-// GreatCurve on an anvil, and lightning fuses the blade on (a slot players can't fill). After that it's an ordinary item.
+// GreatCurve lying on an anvil with a Craft Piece Side beside it, and lightning fuses them on: the piece onto the
+// handle's side slot beside the head, the blade onto the piece, so it stands out to the side (neither goes there by
+// hand). After that it's an ordinary item.
 internal static class Forge
 {
     private const uint MetalHead = 22876, RodLong = 44066, GreatCurve = 10056;
+    // The Craft Piece Sides (1, 2 and 4 way): any of them carries the blade.
+    private static readonly uint[] Pieces = { 1274, 24046, 32160 };
+    // How far from the blade its piece may lie on the anvil.
+    private const float PieceMeters = 0.5f;
     // How close the head must come to the blade, how fast it must be moving (a strike, not a touch), and how far the
     // blade may lie from an anvil.
     private const float StrikeMeters = 0.35f, StrikeSpeed = 1.5f, AnvilMeters = 1.2f;
@@ -33,7 +39,8 @@ internal static class Forge
         if (speed < StrikeSpeed) return;
         var blade = BladeNear(at, StrikeMeters, needAnvil: true);
         // The fusing is lightning: it needs open sky over the anvil.
-        if (blade != null && Sky.Open(blade.transform.position)) Fuse(b, blade);
+        if (blade != null && Sky.Open(blade.transform.position) && PieceNear(blade.transform.position, PieceMeters) is { } piece)
+            Fuse(b, blade, piece);
     }
 
     // A loose mythril Axe Head GreatCurve within reach of the point (lying near an anvil, if asked).
@@ -69,18 +76,43 @@ internal static class Forge
         return anvil;
     }
 
-    // The blade onto the handle's free axe slot, with lightning.
-    public static bool Fuse(Bound b, CraftingPart blade)
+    // A loose Craft Piece Side with nothing on it, within reach of the point.
+    public static CraftingPart PieceNear(Vector3 at, float reach)
     {
-        if (!Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle) || blade.Insert == null) return false;
+        int n = Physics.OverlapSphereNonAlloc(at, reach, Found, ~0, QueryTriggerInteraction.Ignore);
+        CraftingPart piece = null;
+        for (int i = 0; i < n && piece == null; i++)
+        {
+            var pickup = Found[i]?.attachedRigidbody?.GetComponentInParent<Pickup>();
+            var part = pickup?.CraftingPart;
+            if (part?.Entity?.Prefab == null || Array.IndexOf(Pieces, part.Entity.Prefab.Hash) < 0 || part.ConnectedTo != null) continue;
+            if (pickup.IsInteractedWith || pickup.IsDocked || HasParts(part)) continue;
+            piece = part;
+        }
+        for (int i = 0; i < n; i++) Found[i] = null;
+        return piece;
+    }
+
+    // The piece onto the handle's side axe slot and the blade onto the piece, with lightning.
+    public static bool Fuse(Bound b, CraftingPart blade, CraftingPart piece)
+    {
+        if (!Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle) || blade.Insert == null || piece == null) return false;
         JointSlot slot = null;
         foreach (var s in handle.Slots)
-            if (!s.IsUsed && s.Supports(blade.Insert.Type)) slot = s;
-        // The GreatCurve fits a handle's end, which the head has: it goes on the side axe slot all the same.
-        if (slot == null)
-            foreach (var s in handle.Slots)
-                if (!s.IsUsed && AxeSlot(s)) slot = s;
-        if (slot == null || !slot.TryConnect(blade, true)) return false;
+            if (!s.IsUsed && AxeSlot(s)) slot = s;
+        if (slot == null || !slot.TryConnect(piece, true)) return false;
+        bool on = false;
+        foreach (var s in piece.Slots)
+            if (!s.IsUsed && s.TryConnect(blade, true))
+            {
+                on = true;
+                break;
+            }
+        if (!on)
+        {
+            Core.Log.Warning($"Forging {b.OwnerName}'s hammer: the blade wouldn't go on the craft piece.");
+            return false;
+        }
         Binding.EndOvercharge(b);
         Metals.Apply(b);
         Tassel.Send(b);

@@ -274,6 +274,12 @@ internal static class FireInput
                 holding = top.Entity.Identifier;
                 trigger = Mathf.Max(trigger, pull);
             }
+        // Which input is the trigger on this player's controllers: while they hold the true Mjolnir, once a second.
+        if (holding != 0 && holding != storm && Time.time >= _nextLog)
+        {
+            _nextLog = Time.time + 1f;
+            Core.Log.Msg($"Holding the true Mjolnir. Left {Inputs(pc.LeftController)}; right {Inputs(pc.RightController)}.");
+        }
         if (_firing != 0 && (holding != _firing || trigger < Up))
         {
             Wire.SendToServer(me, WireKind.Fire, _firing, false);
@@ -288,6 +294,14 @@ internal static class FireInput
     }
 
     public static void Clear() => _firing = 0;
+
+    private static float _nextLog;
+
+    private static string Inputs(Controller c)
+    {
+        var i = c?.PlayerInput?.RawInput;
+        return i == null ? "none" : $"trigger {i.SecondaryAxis:F2}, grip {i.GrabAxis:F2}, strength {i.GrabStrength:F2}, grab {i.Grab.State}, assist {i.GrabAssist.State}, hard {i.HardGrab.State}";
+    }
 }
 
 // The true Mjolnir's stream, as the server aims it: a bolt from the head to the creature (or point), sparks there.
