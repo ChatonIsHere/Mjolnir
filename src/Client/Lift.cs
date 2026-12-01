@@ -3,8 +3,7 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Stormbreaker's Bifrost carries you: up the column before the swap, and lowered from as high at the other end (the
-// same as Heimdall's teleports). Our own body is ours to move, through the game's forced locomotion, which also resets
-// the fall height every frame, so the drop does no harm; the comfort vignette is told we moved.
+// same as Heimdall's teleports). Carry moves our body so that it sticks and nothing counts as a fall.
 internal static class Lift
 {
     // How long to hold at the top waiting for the move, at most.
@@ -22,6 +21,7 @@ internal static class Lift
         _seconds = Mathf.Max(0.2f, seconds);
         _height = Mathf.Min(height, 60f);
         _start = Time.time;
+        if (!_on) Carry.Begin(pc);
         _on = true;
         _last = _base;
         // Arriving: up in the column at once, then down.
@@ -34,7 +34,7 @@ internal static class Lift
         var pc = PlayerController.Current;
         if (pc == null)
         {
-            _on = false;
+            Finish();
             return;
         }
         float t = (Time.time - _start) / _seconds;
@@ -44,7 +44,7 @@ internal static class Lift
             // The move came (the game put us somewhere else), or it never did: let go.
             if ((pc.PlayerFeetPosition - _last).sqrMagnitude > 25f || t > 1f + HoldSeconds / _seconds)
             {
-                _on = false;
+                Finish();
                 return;
             }
             Move(pc, _base + Vector3.up * (_height * k * k));
@@ -53,16 +53,22 @@ internal static class Lift
         {
             // Fast at first, gently at the end.
             Move(pc, _base + Vector3.up * (_height * (1f - k) * (1f - k)));
-            if (k >= 1f) _on = false;
+            if (k >= 1f) Finish();
         }
     }
 
-    public static void Clear() => _on = false;
+    public static void Clear() => Finish();
+
+    private static void Finish()
+    {
+        if (!_on) return;
+        _on = false;
+        Carry.End();
+    }
 
     private static void Move(PlayerController pc, Vector3 feet)
     {
         _last = feet;
-        pc.LocomotionController.MoveTo(feet, LocomotionFunction.ForcedLocomotion);
-        pc.MarkMovedForViewComfort();
+        Carry.Move(pc, feet);
     }
 }

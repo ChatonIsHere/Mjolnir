@@ -194,8 +194,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), and the handle's material (- to leave it).")]
-    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-")
+    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), the handle's material (- to leave it), and a handle slot to force the blade into (-1 for the usual fit).")]
+    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-", int axeSlot = -1)
     {
         uint handlePrefab = Part(handle, 0), headPrefab = Part(head, 0), axePrefab = Part(axe, 0), adapterPrefab = Part(adapter, 0);
         if (handlePrefab == 0 || headPrefab == 0) return $"No part called {(handlePrefab == 0 ? handle : head)}.";
@@ -228,7 +228,12 @@ public static class Commands
                 if (piecePart == null || !Join(handlePart, piecePart)) return $"The craft piece didn't fit. Handle: {Describe(handlePart)}.";
                 into = piecePart;
             }
-            if (!Join(into, bladePart)) return $"The axe blade didn't fit. Into: {Describe(into)}.";
+            if (axeSlot >= 0)
+            {
+                if (axeSlot >= handlePart.Slots.Length || handlePart.Slots[axeSlot].IsUsed || !handlePart.Slots[axeSlot].TryConnect(bladePart, true))
+                    return $"Couldn't force the blade into slot {axeSlot}. Handle: {Describe(handlePart)}.";
+            }
+            else if (!Join(into, bladePart)) return $"The axe blade didn't fit. Into: {Describe(into)}.";
             withAxe = $" with a {blade.SafeName}";
         }
         var top = handlePart.GetTopLevel().Pickup;

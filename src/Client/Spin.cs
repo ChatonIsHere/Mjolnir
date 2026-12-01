@@ -190,9 +190,9 @@ internal static class SpinInput
     private static Vector3 Flight(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;
 }
 
-// Thor flight, as the server launched it: our own body carried along an arc while we hold the hammer. Walls turn it
-// into a skid along them; ground below ends it; letting go drops us where we are (the game's own fall, and its fall
-// damage). The comfort vignette is told we moved.
+// Thor flight, as the server launched it: our own body carried (Carry) along an arc while we hold the hammer. Walls
+// turn it into a skid along them; ground below ends it; letting go drops us where we are (the game's own fall, and
+// its fall damage, from there).
 internal static class FlyView
 {
     private const float Radius = 0.3f, Low = 0.35f, High = 1.5f, Skid = 0.9f;
@@ -217,14 +217,22 @@ internal static class FlyView
         var pc = PlayerController.Current;
         if (pc == null) return;
         _feet = pc.PlayerFeetPosition;
+        if (!_on) Carry.Begin(pc);
         _on = true;
         Core.Log.Msg($"Flying at {_velocity.magnitude:F0} m/s.");
     }
 
     // Told by the server (it saw us let go, or time ran out): stop without telling it back.
-    public static void Stop() => _on = false;
+    public static void Stop() => Finish();
 
-    public static void Clear() => _on = false;
+    public static void Clear() => Finish();
+
+    private static void Finish()
+    {
+        if (!_on) return;
+        _on = false;
+        Carry.End();
+    }
 
     public static void Tick()
     {
@@ -237,9 +245,8 @@ internal static class FlyView
         }
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         _velocity += Vector3.down * (_gravity * dt);
-        // Where we are on the arc, kept here and set each frame (the game's own gravity and grounding pull the body
-        // between frames, so steps added to where it is now would never climb). Moved far off it sideways by the game
-        // (a teleport): the flight is over.
+        // Where we are on the arc, kept here and set each frame. Moved far off it sideways by the game (a teleport):
+        // the flight is over.
         var feet = _feet;
         var off = pc.PlayerFeetPosition - feet;
         off.y = 0f;
@@ -268,7 +275,7 @@ internal static class FlyView
 
     private static void End(PlayerController pc, string why)
     {
-        _on = false;
+        Finish();
         var me = pc != null ? pc.NetworkPlayer : null;
         Wire.SendToServer(me, WireKind.Launch, _entity, false);
         Core.Log.Msg($"Flight over: {why}.");
@@ -277,8 +284,7 @@ internal static class FlyView
     private static void Move(PlayerController pc, Vector3 feet)
     {
         _feet = feet;
-        pc.LocomotionController.MoveTo(feet, LocomotionFunction.ForcedLocomotion);
-        pc.MarkMovedForViewComfort();
+        Carry.Move(pc, feet);
     }
 
     // Something solid in the way of the body (a capsule from the ankles to the chest), not ourselves or the hammer.

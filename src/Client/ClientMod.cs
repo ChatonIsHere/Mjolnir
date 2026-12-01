@@ -36,6 +36,7 @@ public class ClientMod : MelonMod
         Wire.Received += Received;
         Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
             typeof(FlightView), prefix: nameof(FlightView.Lerp));
+        Carry.Patch();
         LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
     }
 
@@ -347,13 +348,14 @@ internal static class PullView
 
     public static void Set(uint entity, bool on)
     {
-        _on = false;
+        Clear();
         if (!on) return;
         var hand = HandOn(entity, out var hammer);
         if (hand == null) return;
         _entity = entity;
         _offset = HandPosition(hand) - hammer.transform.position;
         _on = true;
+        Carry.Begin(PlayerController.Current);
     }
 
     public static void Tick()
@@ -363,16 +365,22 @@ internal static class PullView
         var pc = PlayerController.Current;
         if (hand == null || pc == null)
         {
-            _on = false;
+            Clear();
             return;
         }
         var step = hammer.transform.position + _offset - HandPosition(hand);
         if (step.sqrMagnitude < 0.0001f) return;
         if (step.sqrMagnitude > MaxStep * MaxStep) step *= MaxStep / step.magnitude;
-        pc.LocomotionController.MoveTo(pc.PlayerFeetPosition + step, LocomotionFunction.ForcedLocomotion);
+        // Carried, so it can lift us too and a drop on the way isn't a fall.
+        Carry.Move(pc, pc.PlayerFeetPosition + step);
     }
 
-    public static void Clear() => _on = false;
+    public static void Clear()
+    {
+        if (!_on) return;
+        _on = false;
+        Carry.End();
+    }
 
     // Our hand holding that entity, if one is.
     private static Controller HandOn(uint entity, out Pickup hammer)
