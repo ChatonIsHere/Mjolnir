@@ -132,8 +132,9 @@ internal static class Recipes
     }
 
     // Axe blades that can sit on a hammer's handle beside its head (an axe-hammer), straight on a side slot or on a
-    // Craft Piece Side (Handle Medium Cool and Large Branch have no axe slot of their own).
-    public static readonly uint[] AxeHeads = { 50322, 17400, 9918 };
+    // Craft Piece Side (Handle Medium Cool and Large Branch have no axe slot of their own). The Axe Head GreatCurve
+    // (10056) is made for a handle's end, so it only gets there forged on (Stormbreaker).
+    public static readonly uint[] AxeHeads = { 50322, 17400, 9918, 10056 };
     private static readonly uint[] AxeAdapters = { 1274, 24046, 32160 };
 
     // The recipe this pickup is, or null: a top-level part with one other part on it, the two being a recipe's head

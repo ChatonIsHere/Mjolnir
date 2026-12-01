@@ -5,10 +5,10 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Forging Stormbreaker: under open sky, a charged mythril Metal Hammer Head on a Rod Long strikes a mythril Axe Head
-// Curve on an anvil, and lightning fuses the blade on (a slot players can't fill). After that it's an ordinary item.
+// GreatCurve on an anvil, and lightning fuses the blade on (a slot players can't fill). After that it's an ordinary item.
 internal static class Forge
 {
-    private const uint MetalHead = 22876, RodLong = 44066, AxeCurve = 50322;
+    private const uint MetalHead = 22876, RodLong = 44066, GreatCurve = 10056;
     // How close the head must come to the blade, how fast it must be moving (a strike, not a touch), and how far the
     // blade may lie from an anvil.
     private const float StrikeMeters = 0.35f, StrikeSpeed = 1.5f, AnvilMeters = 1.2f;
@@ -36,7 +36,7 @@ internal static class Forge
         if (blade != null && Sky.Open(blade.transform.position)) Fuse(b, blade);
     }
 
-    // A loose mythril Axe Head Curve within reach of the point (lying near an anvil, if asked).
+    // A loose mythril Axe Head GreatCurve within reach of the point (lying near an anvil, if asked).
     public static CraftingPart BladeNear(Vector3 at, float reach, bool needAnvil)
     {
         int n = Physics.OverlapSphereNonAlloc(at, reach, Found, ~0, QueryTriggerInteraction.Ignore);
@@ -45,7 +45,7 @@ internal static class Forge
         {
             var pickup = Found[i]?.attachedRigidbody?.GetComponentInParent<Pickup>();
             var part = pickup?.CraftingPart;
-            if (part?.Entity?.Prefab == null || part.Entity.Prefab.Hash != AxeCurve || part.ConnectedTo != null) continue;
+            if (part?.Entity?.Prefab == null || part.Entity.Prefab.Hash != GreatCurve || part.ConnectedTo != null) continue;
             if (pickup.IsInteractedWith || pickup.IsDocked || HasParts(part)) continue;
             if (!string.Equals(part.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name, "Mythril", StringComparison.OrdinalIgnoreCase)) continue;
             blade = part;
@@ -76,6 +76,10 @@ internal static class Forge
         JointSlot slot = null;
         foreach (var s in handle.Slots)
             if (!s.IsUsed && s.Supports(blade.Insert.Type)) slot = s;
+        // The GreatCurve fits a handle's end, which the head has: it goes on the side axe slot all the same.
+        if (slot == null)
+            foreach (var s in handle.Slots)
+                if (!s.IsUsed && AxeSlot(s)) slot = s;
         if (slot == null || !slot.TryConnect(blade, true)) return false;
         Binding.EndOvercharge(b);
         Metals.Apply(b);
@@ -86,6 +90,13 @@ internal static class Forge
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
         Core.Log.Msg($"{b.OwnerName} forged Stormbreaker{(b.Stormbreaker ? "" : " (but it isn't: check the metals)")}.");
         return true;
+    }
+
+    private static bool AxeSlot(JointSlot slot)
+    {
+        foreach (var t in slot.Types)
+            if (t != null && t.name == "Slot AxeType") return true;
+        return false;
     }
 
     private static bool HasParts(CraftingPart part)

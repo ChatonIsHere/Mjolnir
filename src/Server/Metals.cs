@@ -59,9 +59,9 @@ internal static class Metals
             + $"knocks back {Knockback.Meters(b):F1} m; Thor charges x{b.ChargeRate:F2}.");
     }
 
-    // Stormbreaker: a mythril Metal Hammer Head and a mythril Axe Head Curve on a Rod Long (forged together: Forge.cs).
+    // Stormbreaker: a mythril Metal Hammer Head and a mythril Axe Head GreatCurve on a Rod Long (forged together: Forge.cs).
     public static bool IsStormbreaker(Bound b) =>
-        b.Axe?.Entity?.Prefab != null && b.Axe.Entity.Prefab.Hash == 50322 && b.Recipe.Handle.Prefab == 44066 && b.Recipe.Head.Prefab == 22876
+        b.Axe?.Entity?.Prefab != null && b.Axe.Entity.Prefab.Hash == 10056 && b.Recipe.Handle.Prefab == 44066 && b.Recipe.Head.Prefab == 22876
         && string.Equals(b.Metal, "Mythril", StringComparison.OrdinalIgnoreCase)
         && string.Equals(b.AxeMetal, "Mythril", StringComparison.OrdinalIgnoreCase);
 

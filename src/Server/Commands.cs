@@ -182,14 +182,14 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head Curve within 3 m, as an anvil strike with a charged hammer would, for tests.")]
+    [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve within 3 m, as an anvil strike with a charged hammer would, for tests.")]
     private static string ForgeCommand(Player player)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         if (!Forge.Candidate(b)) return "It isn't a mythril Metal Hammer Head on a Rod Long without a blade.";
         var blade = Forge.BladeNear(b.Body.position, 3f, needAnvil: false);
-        if (blade == null) return "No loose mythril Axe Head Curve within 3 m.";
+        if (blade == null) return "No loose mythril Axe Head GreatCurve within 3 m.";
         return Forge.Fuse(b, blade) ? $"Forged: {(b.Stormbreaker ? "Stormbreaker" : "an axe-hammer")}." : "The blade wouldn't go on.";
     }
 
@@ -308,7 +308,7 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head and mythril Axe Head Curve on a Rod Long). It replaces any hammer they had bound.")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head and mythril Axe Head GreatCurve on a Rod Long). It replaces any hammer they had bound.")]
     private static string Unique(Player player, string which)
     {
         bool storm = which.Trim().ToLowerInvariant() switch
@@ -324,7 +324,7 @@ public static class Commands
         var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
         if (storm)
         {
-            var blade = SpawnHelper.Spawn(50322u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
+            var blade = SpawnHelper.Spawn(10056u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
             var bladePart = blade?.CommonPickup?.CraftingPart;
             if (bladePart == null || !Metal(blade, "Mythril") || !Forge.Fuse(b, bladePart)) return "Couldn't put the blade on.";
         }
