@@ -158,6 +158,8 @@ internal static class Flight
         b.Lock = null;
         b.Caller = null;
         b.HoverUntil = Time.time + Config.HoverSeconds;
+        b.HoverBelow = 0f;
+        b.HoverBase = float.NaN;
         b.Distance = 0f;
         Begin(b, Mode.Hover);
         if (Config.Debug) Core.Log.Msg($"{owner.UserInfo.Username} flicked their hammer up: it hovers for {Config.HoverSeconds:F0} s.");
@@ -305,9 +307,12 @@ internal static class Flight
                     Stop(b);
                     return;
                 }
-                var at = HoverPoint(b, pos);
-                float d = (at - pos).magnitude;
-                Steer(body, d > 0.01f ? (at - pos) * (Mathf.Min(6f, Mathf.Sqrt(2f * 20f * d)) / d) : Vector3.zero, 25f, dt);
+                // It rides its point: the bob's own speed, plus a pull toward it that eases off as it nears, so it
+                // settles instead of overshooting and correcting every step.
+                var at = HoverPoint(b, pos, dt, out var drift);
+                var want = drift + (at - pos) * HoverPull;
+                if (want.sqrMagnitude > 36f) want = want.normalized * 6f;
+                Steer(body, want, 25f, dt);
                 break;
         }
         if (!b.Flying) return;
@@ -448,13 +453,22 @@ internal static class Flight
     // At least HoverClearance between the bottom of the handle and the ground, however long the handle.
     private const float HoverClearance = 0.5f;
 
-    private static Vector3 HoverPoint(Bound b, Vector3 pos)
+    private const float HoverPull = 4f;
+
+    // Its height is settled once: how far it hangs below its middle only grows (as it stands up, not as it wobbles),
+    // and the height eases toward where that puts it. drift: how fast the bob itself moves it now.
+    private static Vector3 HoverPoint(Bound b, Vector3 pos, float dt, out Vector3 drift)
     {
-        if (!Ground(b, pos, 40f, out float y)) return pos;
-        float since = Time.time - (b.HoverUntil - Config.HoverSeconds);
-        float below = Mathf.Max(0f, pos.y - Lowest(b, pos.y));
-        float height = Mathf.Max(Config.HoverHeight, below + HoverClearance);
-        return new Vector3(pos.x, y + height + BobMeters * Mathf.Sin(since * 2f * Mathf.PI / BobSeconds), pos.z);
+        float since = Time.time - (b.HoverUntil - Config.HoverSeconds), w = 2f * Mathf.PI / BobSeconds;
+        drift = Vector3.up * (BobMeters * w * Mathf.Cos(since * w));
+        if (Ground(b, pos, 40f, out float y))
+        {
+            b.HoverBelow = Mathf.Max(b.HoverBelow, pos.y - Lowest(b, pos.y));
+            float goal = y + Mathf.Max(Config.HoverHeight, b.HoverBelow + HoverClearance);
+            b.HoverBase = float.IsNaN(b.HoverBase) ? goal : Mathf.MoveTowards(b.HoverBase, goal, 2f * dt);
+        }
+        else if (float.IsNaN(b.HoverBase)) b.HoverBase = pos.y;
+        return new Vector3(pos.x, b.HoverBase + BobMeters * Mathf.Sin(since * w), pos.z);
     }
 
     // How high its lowest point is above the ground below (NaN with no ground found).

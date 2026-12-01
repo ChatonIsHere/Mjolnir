@@ -132,6 +132,8 @@ internal sealed class Bound
     public Collider Grip;
     // All its solid colliders (Flight.Lowest), found when first needed and again after its parts change.
     public Collider[] Solids;
+    // Hovering: how far it hangs below its middle (the most seen), and the height it holds, eased (Flight.HoverPoint).
+    public float HoverBelow, HoverBase = float.NaN;
     // In the last metre to the hand since then (0: not), for the catch that can't wait any longer.
     public float UprightSince;
     // A call: the catch sound has started (timed to end on the catch), and whether it's being caught now.
