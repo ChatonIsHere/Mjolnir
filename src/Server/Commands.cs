@@ -191,13 +191,13 @@ public static class Commands
         var blade = Forge.BladeNear(b.Body.position, 3f, needAnvil: false);
         if (blade == null) return "No loose mythril Axe Head GreatCurve within 3 m.";
         var piece = Forge.PieceNear(b.Body.position, 3f);
-        if (piece == null) return "No loose Craft Piece Side within 3 m.";
+        if (piece == null) return "No loose Craft Piece Side 2Way or 4Way within 3 m.";
         return Forge.Fuse(b, blade, piece) ? $"Forged: {(b.Stormbreaker ? "Stormbreaker" : "an axe-hammer")}." : "The blade wouldn't go on.";
     }
 
     [ServerOnly]
-    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), the handle's material (- to leave it), and a handle slot to force the blade into (-1 for the usual fit).")]
-    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-", int axeSlot = -1)
+    [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), the handle's material (- to leave it), a handle slot to force the blade (or its craft piece) into (-1 for the usual fit), and the craft piece's slot for the blade (-1: the first that takes it).")]
+    private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-", int axeSlot = -1, int pieceSlot = -1)
     {
         uint handlePrefab = Part(handle, 0), headPrefab = Part(head, 0), axePrefab = Part(axe, 0), adapterPrefab = Part(adapter, 0);
         if (handlePrefab == 0 || headPrefab == 0) return $"No part called {(handlePrefab == 0 ? handle : head)}.";
@@ -232,7 +232,12 @@ public static class Commands
                 if (axeSlot >= 0 ? axeSlot >= handlePart.Slots.Length || !handlePart.Slots[axeSlot].TryConnect(piecePart, true) : !Join(handlePart, piecePart))
                     return $"The craft piece didn't fit. Handle: {Describe(handlePart)}.";
                 into = piecePart;
-                if (!Join(into, bladePart))
+                if (pieceSlot >= 0)
+                {
+                    if (pieceSlot >= into.Slots.Length || !into.Slots[pieceSlot].TryConnect(bladePart, true))
+                        return $"Couldn't force the blade into the piece's slot {pieceSlot}: {Describe(into)}.";
+                }
+                else if (!Join(into, bladePart))
                 {
                     foreach (var slot in into.Slots)
                         if (!slot.IsUsed && slot.TryConnect(bladePart, true)) break;
@@ -321,7 +326,7 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side). It replaces any hammer they had bound.")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way). It replaces any hammer they had bound.")]
     private static string Unique(Player player, string which)
     {
         bool storm = which.Trim().ToLowerInvariant() switch
@@ -339,7 +344,7 @@ public static class Commands
         {
             var blade = SpawnHelper.Spawn(10056u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
             var bladePart = blade?.CommonPickup?.CraftingPart;
-            var piece = SpawnHelper.Spawn(1274u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.5f, Quaternion.identity);
+            var piece = SpawnHelper.Spawn(24046u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.5f, Quaternion.identity);
             var piecePart = piece?.CommonPickup?.CraftingPart;
             if (bladePart == null || piecePart == null || !Metal(blade, "Mythril") || !Metal(piece, "Mythril") || !Forge.Fuse(b, bladePart, piecePart))
                 return "Couldn't put the blade on.";

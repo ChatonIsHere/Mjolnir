@@ -193,7 +193,9 @@ internal static class SpinInput
         if (!changed && !(_momentum > 0f && now >= _nextSend)) return;
         _sent = _momentum;
         _nextSend = now + 0.3f;
-        Wire.SendToServer(me, WireKind.Spin, _entity, true, level: (uint)Mathf.RoundToInt(_momentum * 100f));
+        Wire.SendToServer(me, WireKind.Spin, _entity, true,
+            string.Format(CultureInfo.InvariantCulture, "{0:F2},{1:F2},{2:F2}", _normal.x, _normal.y, _normal.z),
+            (uint)Mathf.RoundToInt(_momentum * 100f));
     }
 
     private static Vector3 Flight(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;

@@ -5,20 +5,21 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Forging Stormbreaker: under open sky, a charged mythril Metal Hammer Head on a Rod Long strikes a mythril Axe Head
-// GreatCurve lying on an anvil with a Craft Piece Side beside it, and lightning fuses them on: the piece onto the
+// GreatCurve lying on an anvil with a Craft Piece Side 2Way or 4Way beside it, and lightning fuses them on: the piece onto the
 // handle's side slot beside the head, the blade onto the piece, so it stands out to the side (neither goes there by
 // hand). After that it's an ordinary item.
 internal static class Forge
 {
     private const uint MetalHead = 22876, RodLong = 44066, GreatCurve = 10056;
-    // The Craft Piece Sides (1, 2 and 4 way): any of them carries the blade.
-    private static readonly uint[] Pieces = { 1274, 24046, 32160 };
+    // The Craft Piece Sides with a top slot (2 and 4 way; the 1 way only hangs the blade underneath).
+    private static readonly uint[] Pieces = { 24046, 32160 };
+    private const int TopSlot = 1;
     // How far from the blade its piece may lie on the anvil.
     private const float PieceMeters = 0.5f;
     // How close the head must come to the blade, how fast it must be moving (a strike, not a touch), and how far the
     // blade may lie from an anvil.
     private const float StrikeMeters = 0.35f, StrikeSpeed = 1.5f, AnvilMeters = 1.2f;
-    private static readonly Collider[] Found = new Collider[64];
+    private static readonly Collider[] Found = new Collider[256];
 
     public static bool Candidate(Bound b) =>
         b.Axe == null && !b.Trial && b.Recipe.Head.Prefab == MetalHead && b.Recipe.Handle.Prefab == RodLong
@@ -101,13 +102,8 @@ internal static class Forge
         foreach (var s in handle.Slots)
             if (!s.IsUsed && AxeSlot(s)) slot = s;
         if (slot == null || !slot.TryConnect(piece, true)) return false;
-        bool on = false;
-        foreach (var s in piece.Slots)
-            if (!s.IsUsed && s.TryConnect(blade, true))
-            {
-                on = true;
-                break;
-            }
+        // On the piece's top slot, so the blade stands level with the head.
+        bool on = piece.Slots.Length > TopSlot && !piece.Slots[TopSlot].IsUsed && piece.Slots[TopSlot].TryConnect(blade, true);
         if (!on)
         {
             Core.Log.Warning($"Forging {b.OwnerName}'s hammer: the blade wouldn't go on the craft piece.");

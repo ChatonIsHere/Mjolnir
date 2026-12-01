@@ -24,7 +24,11 @@ internal static class ThorFlight
         if (kind is not (WireKind.Spin or WireKind.Launch) || player?.UserInfo == null) return;
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null || b.Entity == null || b.Entity.Identifier != m.Entity) return;
-        if (kind == WireKind.Spin) Spun(b, m.Level / 100f);
+        if (kind == WireKind.Spin)
+        {
+            Spun(b, m.Level / 100f);
+            Show(b, player, m.Text);
+        }
         else if (m.On) Launch(b, player, m.Text);
         else if (b.FlightPlayer == player) End(b, "landed");
     };
@@ -42,6 +46,15 @@ internal static class ThorFlight
             b.SpinSeen = now;
         }
         if (momentum >= Config.FlightMinMomentum) b.SpinFullAt = now;
+    }
+
+    // Everyone else is told, so their games draw it whirling round the spinner's hand.
+    private static void Show(Bound b, Player spinner, string axis)
+    {
+        uint level = (uint)Mathf.RoundToInt(b.SpinMomentum * 100f);
+        foreach (var p in Player.AllPlayers)
+            if (p is Player other && other != spinner && other.UserInfo != null)
+                Wire.Send(other, WireKind.SpinShow, b.Entity.Identifier, level > 0, TryVector(axis, out _) ? axis : "0,1,0", level);
     }
 
     // How spun up it was a moment ago (its game reports the spin stopping as the hand lets go).

@@ -62,7 +62,8 @@ internal enum WireKind : uint
     // Server to client: the Bifrost carries you up (On, before it moves you) or lowers you (not On, once you've
     // arrived), over Millis, from Text metres up.
     Lift = 21,
-    // Client to server: how spun up the strapped hammer in your hand is (Level 0-100), sent as it changes.
+    // Client to server: how spun up the strapped hammer in your hand is (Level 0-100) and round which way it circles
+    // (Text "x,y,z"), sent as it changes.
     Spin = 22,
     // Client to server: a hard thrust after a spin asks to fly that way (On, Text "x,y,z"), or the flight is over
     // (not On: landed). The server checks the skill, strap, hold and spin before anything happens.
@@ -72,6 +73,9 @@ internal enum WireKind : uint
     Fly = 24,
     // Server to client: your call worked, the hammer is coming to this hand (Level: 1 left, 2 right). Felt in the hand.
     Called = 25,
+    // Server to client: someone else's hammer is being spun (On, Level 0-100, Text: the axis "x,y,z"), or stopped (not
+    // On), so every game shows it whirling round their hand.
+    SpinShow = 26,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -130,7 +134,7 @@ internal static class Wire
             or WireKind.Spin or WireKind.Launch;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow;
 
     public static void Start()
     {
@@ -187,7 +191,7 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called or WireKind.SpinShow) stream.SerializeBits(ref message.Level, 7);
         if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
