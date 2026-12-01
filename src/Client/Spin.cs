@@ -26,6 +26,14 @@ internal static class SpinInput
     private static Vector3 _lastPoint, _velocity, _velocityBefore;
     private static float _lastAt, _velocityBeforeAt;
     private static bool _circling;
+    private static Vector3 _normal;
+
+    // For SpinView: the hand and hammer spinning, how far spun up, whether it's circling now, and round which way.
+    public static Controller Hand => _hand;
+    public static uint Entity => _entity;
+    public static float Momentum => _momentum;
+    public static bool Spinning => _circling;
+    public static Vector3 Normal => _normal;
 
     public static void Tick()
     {
@@ -139,6 +147,7 @@ internal static class SpinInput
         radius /= n;
         if (crossLength < 1e-6f || radius < LeastRadius || radius > MostRadius || normal.magnitude / crossLength < Roundness) return false;
         normal.Normalize();
+        _normal = normal;
         // How far the way the hand travels turns (true for a part of a circle too, unlike angles round the centre).
         float swept = 0f;
         for (int i = 0; i < n - 3; i++)

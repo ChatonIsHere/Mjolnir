@@ -10,7 +10,7 @@ namespace Mjolnir;
 internal static class BoundView
 {
     private const float ForgetSeconds = 25f;
-    private static readonly Color RopeColour = new(0.52f, 0.4f, 0.27f, 1f);
+    internal static readonly Color RopeColour = new(0.52f, 0.4f, 0.27f, 1f);
     private static readonly Color ChargeGlow = new(0.45f, 0.75f, 1f, 1f);
 
     private sealed class Seen

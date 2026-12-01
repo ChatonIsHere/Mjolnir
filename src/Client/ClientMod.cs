@@ -107,6 +107,9 @@ public class ClientMod : MelonMod
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
+            case WireKind.Called:
+                if (m.On) CallFeel.Begin(m.Entity, m.Level == 1);
+                break;
             case WireKind.Fly:
                 if (m.On) FlyView.Begin(m.Entity, m.Text);
                 else FlyView.Stop();
@@ -178,6 +181,8 @@ public class ClientMod : MelonMod
         BoundView.Tick();
         FireInput.Tick();
         SpinInput.Tick();
+        SpinView.Tick();
+        CallFeel.Tick();
         FlyView.Tick();
         StreamView.Tick();
         ChainView.Tick();
@@ -222,6 +227,8 @@ public class ClientMod : MelonMod
         BoundView.Clear();
         FireInput.Clear();
         SpinInput.Clear();
+        SpinView.Clear();
+        CallFeel.Clear();
         FlyView.Clear();
         StreamView.Clear();
         ChainView.Clear();

@@ -70,6 +70,8 @@ internal enum WireKind : uint
     // Server to client: fly (On) from where you are at this velocity, bending down at this gravity, for at most this
     // long (Text "vx,vy,vz,gravity,seconds"), holding the hammer; or stop flying (not On).
     Fly = 24,
+    // Server to client: your call worked, the hammer is coming to this hand (Level: 1 left, 2 right). Felt in the hand.
+    Called = 25,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -185,7 +187,7 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called) stream.SerializeBits(ref message.Level, 7);
         if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;

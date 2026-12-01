@@ -18,7 +18,7 @@ internal static class Config
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
-        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity;
+        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -76,6 +76,9 @@ internal static class Config
     public static float BifrostRadius => _bifrostRadius.Value;
     public static float BifrostLift => System.Math.Max(0f, _bifrostLift.Value);
     public static float GroundLiftMeters => _groundLift.Value;
+    public static float ThrowCruiseSpeed => _cruise.Value;
+    public static float ThrowAcceleration => _throwAccel.Value;
+    public static float DashAcceleration => _dashAccel.Value;
     public static float SpinThrowSpeed => _spinThrow.Value;
     public static float FlightSpeed => _flightSpeed.Value;
     public static float FlightMinMomentum => _flightMomentum.Value;
@@ -121,7 +124,7 @@ internal static class Config
         _chargeStrike = Entry("ChargeStrikeSeconds", 0.6f, "Thor: how far into the charge sound the first bolt comes.");
         _catchLead = Entry("CatchLeadSeconds", 1.7f, "A call: how far into the catch sound the catch is; it starts that long before the hammer's due.");
         _leash = Entry("LeashSeconds", 120f, "How long (s) after it lands the chunk a hammer is in stays loaded, so it can still fly back when called.");
-        _recallRamp = Entry("RecallRampSeconds", 1f, "A called hammer builds up to full speed over this long (0: at once).");
+        _recallRamp = Entry("RecallRampSeconds", 1.6f, "A called hammer builds up to full speed over this long (0: at once).");
         _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
         _heartRaise = Entry("HeartRaise", 0.12f, "Moves Heartcall's heart spot up by this much (m), for everyone on the server.");
         _heartRadius = Entry("HeartRadius", 0.2f, "How close (m) to the heart spot counts for Heartcall (the game's own is 0.15).");
@@ -157,6 +160,9 @@ internal static class Config
         _bifrostRadius = Entry("BifrostRadius", 4f, "Stormbreaker: the radius (m) of the two circles the Bifrost swaps, round its owner and round itself.");
         _bifrostLift = Entry("BifrostLift", 30f, "Stormbreaker: the Bifrost carries the players it swaps this many metres up, and lowers them from as high at the other end (0: no lift).");
         _groundLift = Entry("GroundLiftMeters", 4f, "A thrown hammer that isn't chasing anything levels out half a metre above the ground instead of diving into it, once it's within this (m); 0: off.");
+        _cruise = Entry("ThrowCruiseSpeed", 18f, "A thrown hammer picks up speed to this (m/s, for a hammer of WeightReference; heavier slower), unless thrown faster.");
+        _throwAccel = Entry("ThrowAcceleration", 15f, "How fast (m/s per s) a thrown hammer picks up speed to its cruise.");
+        _dashAccel = Entry("DashAcceleration", 20f, "A flick: how fast (m/s per s) the hammer builds up to DashSpeed (it starts from the speed it had).");
         _spinThrow = Entry("SpinThrowSpeed", 22f, "Let go of a strapped hammer mid-spin: it leaves at up to this speed (m/s) at full spin, along the circle.");
         _flightSpeed = Entry("FlightSpeed", 20f, "Thor flight: launch speed (m/s) at full spin, for a hammer of WeightReference (heavier slower).");
         _flightMomentum = Entry("FlightMinMomentum", 0.6f, "Thor flight: how much spin (0-1) it takes before a thrust launches you.");

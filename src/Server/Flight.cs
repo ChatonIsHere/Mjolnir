@@ -131,6 +131,8 @@ internal static class Flight
         b.StuckSince = Time.time;
         PlanSkyRoute(b, caller);
         Begin(b, Mode.Returning);
+        if (b.Entity != null)
+            Wire.Send(caller, WireKind.Called, b.Entity.Identifier, true, level: hand == caller.PlayerController?.LeftController ? 1u : 2u);
         if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called {(caller.UserInfo.Identifier == b.Owner ? "their" : b.OwnerName + "'s")} hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
         return true;
     }
@@ -273,8 +275,12 @@ internal static class Flight
         switch (b.Mode)
         {
             case Mode.Thrown:
-                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), 150f, dt);
-                else LiftOffGround(b, body, pos, dt);
+                if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), Config.DashAcceleration, dt);
+                else
+                {
+                    LiftOffGround(b, body, pos, dt);
+                    Cruise(b, body, f, dt);
+                }
                 if (now >= b.NextScan)
                 {
                     b.NextScan = now + ScanInterval;
@@ -285,7 +291,7 @@ internal static class Flight
                 break;
 
             case Mode.Homing:
-                SteerAround(b, b.Lock.Aim, b.Lock.Entity.PrefabRoot, Mathf.Max(body.velocity.magnitude, f.MinFlightSpeed),
+                SteerAround(b, b.Lock.Aim, b.Lock.Entity.PrefabRoot, Mathf.Max(CruiseSpeed(b, body, f, dt), f.MinFlightSpeed),
                     f.SteerAcceleration, dt);
                 break;
 
@@ -422,6 +428,22 @@ internal static class Flight
     // Grabbing height above the ground under the hammer, or where it is if there's no ground below.
     // Bobbing gently up and down while it hovers.
     private const float BobMeters = 0.06f, BobSeconds = 2.4f;
+
+    // A thrown hammer leaves at the speed it was thrown and picks up speed to its cruise (heavier slower), never slowing
+    // to it if it was thrown faster.
+    private static float CruiseSpeed(Bound b, Rigidbody body, FlightProfile f, float dt)
+    {
+        float speed = body.velocity.magnitude, cruise = Config.ThrowCruiseSpeed * f.SpeedScale;
+        return speed >= cruise ? speed : Mathf.MoveTowards(speed, cruise, Config.ThrowAcceleration * dt);
+    }
+
+    private static void Cruise(Bound b, Rigidbody body, FlightProfile f, float dt)
+    {
+        float speed = body.velocity.magnitude;
+        if (speed < 0.5f) return;
+        float want = CruiseSpeed(b, body, f, dt);
+        if (want > speed) body.velocity *= want / speed;
+    }
 
     // At least HoverClearance between the bottom of the handle and the ground, however long the handle.
     private const float HoverClearance = 0.5f;
