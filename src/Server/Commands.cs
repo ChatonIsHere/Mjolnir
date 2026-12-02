@@ -17,7 +17,7 @@ public static class Commands
         s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
             .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, ")
-            .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}. Debug {(Config.Debug ? "on" : "off")}.")
+            .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
@@ -544,6 +544,25 @@ public static class Commands
             got.Add(slot.Name);
         }
         return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now (they may need Heartcall first).";
+    }
+
+    [Command("targets", "Set which players hammers go after (PvP on): Always, Combat (the game's combat state) or Fights (in a fight with the owner). Saved.")]
+    private static string TargetsCmd(string which)
+    {
+        if (!System.Enum.TryParse(which?.Trim(), true, out PlayerTargets t)) return "Always, Combat or Fights.";
+        Config.SetPlayerTargets(t);
+        return $"Hammers now go after players: {Config.PlayerTargets}.";
+    }
+
+    [Command("fight", "Start a fight as the attacker's hit on the victim would, for tests: the hammer's record of it (PlayerTargets Fights) and the game's combat state for both (Combat).")]
+    private static string FightCmd(Player attacker, Player victim)
+    {
+        if (attacker?.UserInfo == null || victim?.UserInfo == null || attacker == victim) return "Name two players.";
+        Foes.Mark(attacker.UserInfo.Identifier, victim.UserInfo.Identifier);
+        foreach (var p in new[] { attacker, victim })
+            if (p.StateManager != null && p.StateManager.CurrentStateType == Alta.PlayerStates.PlayerStateType.Playing)
+                p.StateManager.SetState(Alta.PlayerStates.PlayerStateType.Combat);
+        return $"{attacker.UserInfo.Username} hit {victim.UserInfo.Username}: states {attacker.StateManager?.CurrentStateType} and {victim.StateManager?.CurrentStateType}, targets {Config.PlayerTargets}.";
     }
 
     [Command("storm", "Pretend there's a storm this strong (0-1; rain at its height is 1) for Thor's lightning, or -1 to go back to TownRain's weather, for tests.")]

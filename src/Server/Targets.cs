@@ -137,8 +137,8 @@ internal static class Targets
         {
             foreach (var p in Player.AllPlayers)
             {
-                // Only someone already in a fight with the owner: a first hit has to be aimed.
-                if (p is not Player player || player.UserInfo == null || b.Spares(player.UserInfo.Identifier) || !Foes.Of(b, player.UserInfo.Identifier)) continue;
+                // Only those PlayerTargets allows (by default someone already in a fight with the owner: a first hit has to be aimed).
+                if (p is not Player player || player.UserInfo == null || b.Spares(player.UserInfo.Identifier) || !Foes.Targetable(b, player)) continue;
                 var pc = player.PlayerController;
                 // Up and about only: not downed, dead or a spirit (a downed player can't be hurt, so it would circle them).
                 if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(player) || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;

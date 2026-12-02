@@ -2,6 +2,17 @@ using MelonLoader;
 
 namespace Mjolnir;
 
+// Which players (PvP on) a hammer will home on, lock onto or chain to.
+internal enum PlayerTargets
+{
+    // Any player, as any creature.
+    Always,
+    // Players in the game's own combat state (hurt or hurting anything lately).
+    Combat,
+    // Only players in a fight with the hammer's owner: a hit either way within CombatSeconds (Foes.cs).
+    Fights,
+}
+
 internal enum RecallFromHolder
 {
     // Drag whoever is holding the hammer along with it.
@@ -19,7 +30,7 @@ internal static class Config
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat;
-    private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
+    private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble;
 
     public static float ThrowSpeed => _throwSpeed.Value;
@@ -91,6 +102,15 @@ internal static class Config
     public static float FlightMinMomentum => _flightMomentum.Value;
     public static float FlightSeconds => _flightSeconds.Value;
     public static float FlightGravity => _flightGravity.Value;
+    public static PlayerTargets PlayerTargets =>
+        System.Enum.TryParse(_playerTargets.Value?.Trim(), true, out PlayerTargets t) ? t : PlayerTargets.Fights;
+
+    public static void SetPlayerTargets(PlayerTargets t)
+    {
+        _playerTargets.Value = t.ToString();
+        _cat.SaveToFile(false);
+    }
+
     public static RecallFromHolder FromHolder =>
         _fromHolder.Value?.Trim().ToLowerInvariant() == "rip" ? RecallFromHolder.Rip : RecallFromHolder.Pull;
     public static bool Debug { get => _debug.Value; set => _debug.Value = value; }
@@ -171,7 +191,7 @@ internal static class Config
         _groundLift = Entry("GroundLiftMeters", 4f, "A thrown hammer that isn't chasing anything levels out half a metre above the ground instead of diving into it, once it's within this (m); 0: off.");
         _stormStrike = Entry("StormStrikeDamage", 0.6f, "With TownRain: in a storm, each hit by the true Mjolnir (thrown or in the hand) brings lightning down on up to three others nearby (one at a storm's edges), each this hard, as a multiple of the head's own combat damage, before the storm's boost; 0: off.");
         _stormStrikeMeters = Entry("StormStrikeMeters", 8f, "How far (m) from what Mjolnir hit the storm's lightning finds others (more at a storm's height).");
-        _combat = Entry("CombatSeconds", 30f, "A hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds (PvP on). Creatures are always fair game.");
+        _combat = Entry("CombatSeconds", 30f, "With PlayerTargets Fights: a hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds.");
         _stormBoost = Entry("StormBoost", 0.5f, "With TownRain on the server: how much stronger Thor's lightning is at the height of a rain storm (0.5: half again; charging, blasts, chains and the stream); 0: off.");
         _stormSnow = Entry("StormSnowShare", 0.5f, "How much of that a snow storm gives (0-1).");
         _cruise = Entry("ThrowCruiseSpeed", 18f, "A thrown hammer picks up speed to this (m/s, for a hammer of WeightReference; heavier slower), unless thrown faster.");
@@ -182,6 +202,8 @@ internal static class Config
         _flightMomentum = Entry("FlightMinMomentum", 0.6f, "Thor flight: how much spin (0-1) it takes before a thrust launches you.");
         _flightSeconds = Entry("FlightSeconds", 10f, "Thor flight: the longest a flight lasts (s) before you're let down where you are.");
         _flightGravity = Entry("FlightGravity", 4.5f, "Thor flight: how fast (m/s per s) the arc bends back down (the game's own gravity is 9.8).");
+        _playerTargets = _cat.CreateEntry("PlayerTargets", "Fights", null,
+            "Which players (PvP on) a hammer homes on, locks onto or chains to: Always (any player), Combat (players in the game's combat state) or Fights (only players in a fight with its owner: a hit either way within CombatSeconds).");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");

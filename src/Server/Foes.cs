@@ -30,7 +30,15 @@ internal static class Foes
             Mark(b.Thrower?.UserInfo?.Identifier ?? b.Owner, victim.Identifier);
     }
 
-    // Can this hammer go after this player: has its owner or thrower been in a fight with them lately?
+    // Can this hammer go after this player, as PlayerTargets says?
+    public static bool Targetable(Bound b, Player player) => Config.PlayerTargets switch
+    {
+        PlayerTargets.Always => true,
+        PlayerTargets.Combat => player.StateManager?.CurrentStateType == Alta.PlayerStates.PlayerStateType.Combat,
+        _ => Of(b, player.UserInfo.Identifier),
+    };
+
+    // Has its owner or thrower been in a fight with this player lately?
     public static bool Of(Bound b, int player) =>
         Fighting(b.Owner, player) || (b.Thrower?.UserInfo is { } thrower && Fighting(thrower.Identifier, player));
 

@@ -118,7 +118,8 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |
-| `CombatSeconds` | 30 | A hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds. Creatures are always fair game. |
+| `PlayerTargets` | Fights | Which players (PvP on) a hammer homes on, locks onto or chains to: `Always` (any player), `Combat` (players in the game's combat state, from hurting or being hurt by anything) or `Fights` (only players in a fight with its owner). Creatures are always fair game. |
+| `CombatSeconds` | 30 | With `Fights`: a player is a target if the owner hit them, or they hit the owner, within this many seconds. |
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `RecallReach`, `RecallReachShare` | 0.4, 0.8 | How far (m) a hand must be out from the head to call: this share of the player's own reach, but never more than RecallReach. |
