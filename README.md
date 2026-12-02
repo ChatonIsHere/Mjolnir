@@ -62,6 +62,10 @@ Hebios Handle Naginata.
 - **Thor flight** (Stormrider): spin it up fully, stop, and thrust it up and forward within a second and a half. It
   carries you in an arc the way you thrust. Walls make you skid along them, creatures in the way get hit, and you land
   where the arc meets the ground. Let go and you drop from where you are (the game's own fall damage).
+  Reach the hammer arm out to steer: the arc bends toward where it points. Thrust again in the air to launch afresh
+  the way you thrust, which spends a quarter of Thor's charge.
+- **Helicopter glide** (Stormrider): falling, whirl the strapped hammer over your head and you come down slowly,
+  drifting the way you look; the faster the spin, the slower the fall. It works on the way down from a flight too.
 
 ### Hammer builds
 
@@ -130,6 +134,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
+| `FlightBoostCharge` | 0.25 | How much of Thor's charge a thrust in mid-flight spends to launch again (0 free, over 1 off). |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on what it hit and on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |
 | `PlayerTargets` | Fights | Which players (PvP on) a hammer homes on, locks onto, chains to or hits with a blast, sweep or Thunderclap: `Always` (any player), `Combat` (players in the game's combat state, from hurting or being hurt by anything) or `Fights` (only players in a fight with its owner). Creatures are always fair game. |

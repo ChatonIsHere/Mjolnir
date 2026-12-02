@@ -77,6 +77,13 @@ internal static class SpinInput
             _fullAt = -10f;
             _quietUntil = now + 1f;
         }
+        // In the air, a thrust asks for a boost (the server spends Thor's charge on it, if there's enough).
+        else if (FlyView.Flying && now >= _quietUntil && !_circling && Thrust(out var push))
+        {
+            Wire.SendToServer(me, WireKind.Launch, _entity, true, string.Format(CultureInfo.InvariantCulture, "{0:F2},{1:F2},{2:F2}", push.x, push.y, push.z));
+            Core.Log.Msg($"Thrust in flight: asked for a boost ({_velocity.magnitude:F1} m/s).");
+            _quietUntil = now + 1f;
+        }
     }
 
     public static void Clear()
@@ -199,21 +206,26 @@ internal static class SpinInput
             (uint)Mathf.RoundToInt(_momentum * 100f));
     }
 
-    private static Vector3 Flight(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;
+    public static Vector3 Flight(Controller c) => c.GripPoint != null ? c.GripPoint.position : c.transform.position;
 }
 
-// Thor flight, as the server launched it: our own body carried (Carry) along an arc while we hold the hammer. Walls
-// turn it into a skid along them; ground below ends it; letting go drops us where we are (the game's own fall, and
-// its fall damage, from there).
+// Thor flight, as the server launched it: our own body carried (Carry) along an arc while we hold the hammer. The arm
+// holding it, reached out, steers: the arc bends toward where it points, level only. Whirling it overhead on the way
+// down slows the fall (Glide). Walls turn it into a skid along them; ground below ends it; letting go drops us where we
+// are (the game's own fall, and its fall damage, from there).
 internal static class FlyView
 {
     private const float Radius = 0.3f, Low = 0.35f, High = 1.5f, Skid = 0.9f;
+    // Steering: the hammer hand this far out from the head, level (m), turns the arc up to this fast (degrees a second).
+    private const float SteerReach = 0.3f, SteerDegrees = 60f;
     private static readonly RaycastHit[] Hits = new RaycastHit[16];
     private static bool _on;
     private static uint _entity;
     private static Vector3 _velocity, _feet;
     private static float _gravity, _until;
     private static int _mask = -1;
+
+    public static bool Flying => _on;
 
     public static void Begin(uint entity, string text)
     {
@@ -250,13 +262,17 @@ internal static class FlyView
     {
         if (!_on) return;
         var pc = PlayerController.Current;
-        if (pc == null || pc.LocomotionController == null || !Holding(pc) || Time.time > _until)
+        var hand = pc == null ? null : Holding(pc);
+        if (pc == null || pc.LocomotionController == null || hand == null || Time.time > _until)
         {
             End(pc, "let go or out of time");
             return;
         }
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         _velocity += Vector3.down * (_gravity * dt);
+        Steer(pc, hand, dt);
+        // Whirled overhead on the way down: it falls no faster than a glide.
+        if (_velocity.y < 0f && Glide.Overhead(pc, out float spin)) _velocity.y = Mathf.Max(_velocity.y, -Glide.FallFor(spin));
         // Where we are on the arc, kept here and set each frame. Moved far off it sideways by the game (a teleport):
         // the flight is over.
         var feet = _feet;
@@ -285,6 +301,17 @@ internal static class FlyView
         Move(pc, feet + step);
     }
 
+    // The arc bends toward where the hammer arm points, level only, while it's reached out.
+    private static void Steer(PlayerController pc, Controller hand, float dt)
+    {
+        var arm = SpinInput.Flight(hand) - pc.Head.position;
+        arm.y = 0f;
+        var flat = new Vector3(_velocity.x, 0f, _velocity.z);
+        if (arm.magnitude < SteerReach || flat.sqrMagnitude < 0.01f) return;
+        var turned = Vector3.RotateTowards(flat, arm.normalized * flat.magnitude, SteerDegrees * Mathf.Deg2Rad * dt, 0f);
+        _velocity = new Vector3(turned.x, _velocity.y, turned.z);
+    }
+
     private static void End(PlayerController pc, string why)
     {
         Finish();
@@ -300,7 +327,7 @@ internal static class FlyView
     }
 
     // Something solid in the way of the body (a capsule from the ankles to the chest), not ourselves or the hammer.
-    private static bool Blocked(PlayerController pc, Vector3 feet, Vector3 step, out RaycastHit nearest)
+    public static bool Blocked(PlayerController pc, Vector3 feet, Vector3 step, out RaycastHit nearest)
     {
         nearest = default;
         float length = step.magnitude;
@@ -330,11 +357,106 @@ internal static class FlyView
         return mask;
     }
 
-    private static bool Holding(PlayerController pc)
+    // The hand holding the hammer we fly with.
+    private static Controller Holding(PlayerController pc)
     {
         foreach (var c in new[] { pc.RightController, pc.LeftController })
             if (c?.Interactor?.InteractingWith is Pickup p && (p.CraftingPart?.GetTopLevel()?.Pickup ?? p).Entity?.Identifier == _entity)
-                return true;
-        return false;
+                return c;
+        return null;
+    }
+}
+
+// Helicopter glide (Stormrider): falling while our strapped hammer whirls over our head, we come down slowly, drifting
+// the way we look; the faster the spin, the slower the fall. Carried (Carry) like flight, so the fall only counts from
+// where the glide stops: the spin dying, the hand dropping, or ground underfoot.
+internal static class Glide
+{
+    // Overhead: the hand this far above the head (m), spun up at least this much.
+    private const float AboveHead = 0.05f, LeastSpin = 0.35f;
+    // Falling speed (m/s) at the least spin and at full spin, how fast it eases there, and the drift (m/s).
+    private const float FallLeast = 6f, FallFull = 2f, Ease = 12f, Drift = 3f;
+    // It starts only falling at least this fast (m/s), with at least this much air below (m).
+    private const float StartFall = 1.5f, StartAir = 1f;
+    private static bool _on;
+    private static Vector3 _feet, _lastFeet;
+    private static float _lastAt, _fall;
+
+    // Our strapped hammer whirling over our head, enough to hold us up, and we have Stormrider.
+    public static bool Overhead(PlayerController pc, out float spin)
+    {
+        spin = SpinInput.Momentum;
+        var hand = SpinInput.Hand;
+        if (hand == null || pc?.Head == null || !SpinInput.Spinning || spin < LeastSpin) return false;
+        if (SpinInput.Flight(hand).y < pc.Head.position.y + AboveHead) return false;
+        return BoundView.CanRide(SpinInput.Entity);
+    }
+
+    // How fast (m/s) a glide falls with this much spin.
+    public static float FallFor(float spin) => Mathf.Lerp(FallLeast, FallFull, Mathf.Clamp01((spin - LeastSpin) / (1f - LeastSpin)));
+
+    public static void Tick()
+    {
+        var pc = PlayerController.Current;
+        if (pc == null || pc.LocomotionController == null || FlyView.Flying)
+        {
+            Stop("flying");
+            return;
+        }
+        float now = Time.time, dt = Mathf.Min(Time.deltaTime, 0.05f);
+        if (!_on)
+        {
+            // The game's own fall, measured at the feet.
+            var at = pc.PlayerFeetPosition;
+            float vy = _lastAt > 0f && now > _lastAt ? (at.y - _lastFeet.y) / (now - _lastAt) : 0f;
+            _lastFeet = at;
+            _lastAt = now;
+            if (vy > -StartFall || !Overhead(pc, out _) || FlyView.Blocked(pc, at, Vector3.down * StartAir, out _)) return;
+            _on = true;
+            _feet = at;
+            _fall = -vy;
+            Carry.Begin(pc);
+            Core.Log.Msg($"Gliding (falling at {-vy:F1} m/s).");
+        }
+        if (!Overhead(pc, out float spin))
+        {
+            Stop("spin or hand down");
+            return;
+        }
+        // Moved far off our path by the game (a teleport): over.
+        var off = pc.PlayerFeetPosition - _feet;
+        off.y = 0f;
+        if (off.sqrMagnitude > 25f)
+        {
+            Stop("moved by the game");
+            return;
+        }
+        _fall = Mathf.MoveTowards(_fall, FallFor(spin), Ease * dt);
+        var look = new Vector3(pc.Head.forward.x, 0f, pc.Head.forward.z);
+        var step = ((look.sqrMagnitude > 0.0001f ? look.normalized * Drift : Vector3.zero) + Vector3.down * _fall) * dt;
+        if (FlyView.Blocked(pc, _feet, step, out var hit))
+        {
+            if (hit.normal.y > 0.6f)
+            {
+                Carry.Move(pc, _feet + step.normalized * Mathf.Max(0f, hit.distance - 0.02f));
+                Stop("landed");
+                return;
+            }
+            step = Vector3.ProjectOnPlane(step, hit.normal);
+            if (FlyView.Blocked(pc, _feet, step, out _)) step = Vector3.zero;
+        }
+        _feet += step;
+        Carry.Move(pc, _feet);
+    }
+
+    public static void Clear() => Stop(null);
+
+    private static void Stop(string why)
+    {
+        _lastAt = 0f;
+        if (!_on) return;
+        _on = false;
+        Carry.End();
+        if (why != null) Core.Log.Msg($"Glide over: {why}.");
     }
 }

@@ -29,7 +29,7 @@ internal static class Config
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
         _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
-        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
+        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
@@ -113,6 +113,7 @@ internal static class Config
     public static float FlightSpeed => _flightSpeed.Value;
     public static float FlightMinMomentum => _flightMomentum.Value;
     public static float FlightSeconds => _flightSeconds.Value;
+    public static float FlightBoostCharge => _flightBoost.Value;
     public static float FlightGravity => _flightGravity.Value;
     public static PlayerTargets PlayerTargets =>
         System.Enum.TryParse(_playerTargets.Value?.Trim(), true, out PlayerTargets t) ? t : PlayerTargets.Fights;
@@ -215,6 +216,7 @@ internal static class Config
         _flightSpeed = Entry("FlightSpeed", 20f, "Thor flight: launch speed (m/s) at full spin, for a hammer of WeightReference (heavier slower).");
         _flightMomentum = Entry("FlightMinMomentum", 0.6f, "Thor flight: how much spin (0-1) it takes before a thrust launches you.");
         _flightSeconds = Entry("FlightSeconds", 10f, "Thor flight: the longest a flight lasts (s) before you're let down where you are.");
+        _flightBoost = Entry("FlightBoostCharge", 0.25f, "Thor flight: how much of Thor's charge (0-1) a thrust in the air spends to launch again the way it thrust (0 for free, more than 1 for never).");
         _flightGravity = Entry("FlightGravity", 4.5f, "Thor flight: how fast (m/s per s) the arc bends back down (the game's own gravity is 9.8).");
         _heavyDrop = _cat.CreateEntry("HeavyDrop", true, null,
             "Bound hammers let go of are heavy at the head: they lean head down as they fall, fall faster and land with a thud, then lie where they land. Coming down on a stunned creature, one rests on it and keeps it down until lifted.");

@@ -35,8 +35,11 @@ internal static class Tassel
         foreach (var p in Player.AllPlayers)
             if (p is Player player && player.UserInfo != null)
                 Wire.Send(player, WireKind.State, b.Entity.Identifier, true,
-                    level: player.UserInfo.Identifier == b.Owner ? flags | (uint)HammerFlags.Yours : flags);
+                    level: player.UserInfo.Identifier == b.Owner ? flags | (uint)HammerFlags.Yours | Rider(player) : flags);
     }
+
+    private static uint Rider(Player owner) =>
+        Skill.OwnsSlot(owner, Skill.FlightSlot) || Odin.IsOn(owner) ? (uint)HammerFlags.Rider : 0u;
 
     public static void Unsent(Bound b)
     {

@@ -40,6 +40,13 @@ internal static class BoundView
         return Known.TryGetValue(entity, out var s) && (s.Flags & want) == want;
     }
 
+    // Our own strapped hammer, and the server says we have Stormrider.
+    public static bool CanRide(uint entity)
+    {
+        const uint want = (uint)(HammerFlags.Tassel | HammerFlags.Yours | HammerFlags.Rider);
+        return Known.TryGetValue(entity, out var s) && (s.Flags & want) == want;
+    }
+
     // Our own Stormbreaker, if we have one here.
     // Ours, with no tassel yet.
     public static bool IsMineUnstrapped(uint entity) =>

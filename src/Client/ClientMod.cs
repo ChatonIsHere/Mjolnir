@@ -181,6 +181,7 @@ public class ClientMod : MelonMod
         SpinView.Tick();
         CallFeel.Tick();
         FlyView.Tick();
+        Glide.Tick();
         StreamView.Tick();
         ChainView.Tick();
         TasselHint.Tick();
@@ -232,6 +233,7 @@ public class ClientMod : MelonMod
         SpinView.Clear();
         CallFeel.Clear();
         FlyView.Clear();
+        Glide.Clear();
         StreamView.Clear();
         ChainView.Clear();
         TasselHint.Clear();

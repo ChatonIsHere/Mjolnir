@@ -98,6 +98,8 @@ internal enum HammerFlags : uint
     Stormbreaker = 8,
     // Only in the copy sent to its owner: this one is yours (so your game knows what the trigger calls).
     Yours = 16,
+    // Only in the owner's copy too: they have Stormrider (flight and the glide). The flags go in 7 bits: 64 is the last.
+    Rider = 32,
 }
 
 // Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
