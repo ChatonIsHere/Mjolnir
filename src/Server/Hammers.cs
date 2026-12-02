@@ -77,6 +77,11 @@ internal sealed class Bound
     // Creatures hit this throw (ricochets and pierces get weaker with each), its velocity before the physics step
     // (a pierce carries on with it), and the collider pairs a pass-through switched off until the flight ends.
     public int Hits;
+    // Trees a thrown Stormbreaker has felled this throw, and until when the trunk it just cut doesn't stop it.
+    public int Felled;
+    // How far (radians) a sidearm-thrown Stormbreaker has curved round this throw.
+    public float Turned;
+    public float CutUntil;
     // From the head's metal (Metals.cs): how fast Thor's charge builds. From the whole hammer's weight, metals
     // included: how it flies (its recipe's profile, weighed) and how far it knocks things back.
     public float ChargeRate = 1f;

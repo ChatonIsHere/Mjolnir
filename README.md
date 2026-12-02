@@ -98,8 +98,9 @@ Every part matters:
 - **Stormbreaker:** a mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve standing out to the
   side. The game won't let the blade on there, so it's forged: under open sky, lay the blade on an anvil with a Craft
   Piece Side 2Way or 4Way beside it and strike them with your charged hammer.
-  Thrown, it whirls, cleaves through up to four creatures and comes back by itself. Its charged hits chain lightning
-  through up to five more creatures. Flick it up to hover, then hold the trigger while calling it, and the Bifrost
+  Thrown, it whirls, cleaves through up to four creatures and comes back by itself. Thrown hard through a standing
+  tree, it fells it the way it was going and flies on (up to three trees a throw). Thrown sidearm, spinning flat, it
+  curves round like a boomerang and flies home. Its charged hits chain lightning through up to five more creatures. Flick it up to hover, then hold the trigger while calling it, and the Bifrost
   opens instead: a circle round you and a circle round the hammer swap their players, creatures and loose items.
   It needs a charge, open sky over both, and the hammer in sight.
 
@@ -142,6 +143,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `PerfectCatchSeconds`, `PerfectCatchCharge` | 0.1, 0.1 | How close (s) to the catch sound's own catch a catch by the handle must be to be perfect, and how much Thor charge (0-1) it gives back. |
+| `CurveRadius` | 9 | How tight (m) a sidearm-thrown Stormbreaker curves before it heads home (0: straight). |
 | `FlightBoostCharge` | 0.25 | How much of Thor's charge a thrust in mid-flight spends to launch again (0 free, over 1 off). |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on what it hit and on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |

@@ -71,6 +71,8 @@ internal static class Flight
         b.SpinAxis = Vector3.Dot(spin, plane) < 0f ? -plane : plane;
         b.Targeted.Clear();
         b.Hits = 0;
+        b.Felled = 0;
+        b.Turned = 0f;
         b.Chained = false;
         b.Lock = null;
         b.Caller = null;
@@ -181,6 +183,8 @@ internal static class Flight
         if (b.Mode is Mode.Idle or Mode.Hover) b.Distance = 0f;
         b.Targeted.Clear();
         b.Hits = 0;
+        b.Felled = 0;
+        b.Turned = 0f;
         b.Lock = null;
         b.Caller = null;
         b.Thrower = owner;
@@ -253,6 +257,8 @@ internal static class Flight
         b.CallerHand = null;
         b.Targeted.Clear();
         b.Hits = 0;
+        b.Felled = 0;
+        b.Turned = 0f;
         Unignore(b);
         b.ChargedSkill = null;
         b.ChargedMultiplier = 1f;
@@ -291,6 +297,7 @@ internal static class Flight
                 {
                     LiftOffGround(b, body, pos, dt);
                     Cruise(b, body, f, dt);
+                    if (b.Stormbreaker && b.SpinFlat && Curve(b, body, dt)) break;
                 }
                 if (now >= b.NextScan)
                 {
@@ -792,6 +799,25 @@ internal static class Flight
         if (!Boomerang(b)) Stop(b);
     }
 
+    // A sidearm-thrown (spinning flat) Stormbreaker curves round like a boomerang, the way its spin carries it, and once
+    // it has come round to face back it flies home to the thrower. True once it's on its way home.
+    private static bool Curve(Bound b, Rigidbody body, float dt)
+    {
+        var v = body.velocity;
+        float speed = v.magnitude;
+        var side = Vector3.Cross(b.SpinAxis, v);
+        if (speed < 1f || side.sqrMagnitude < 0.0001f || Config.CurveRadius <= 0f) return false;
+        float turn = speed / Config.CurveRadius * dt;
+        body.velocity = (v + side.normalized * (speed * turn)).normalized * speed;
+        b.Turned += turn;
+        if (b.Turned < CurveHome) return false;
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker curved round {b.Turned * Mathf.Rad2Deg:F0}°.");
+        return Rebound(b);
+    }
+
+    // How far round (radians) a curving throw comes before it heads home.
+    private const float CurveHome = 3.3f;
+
     // A Tonfa handle comes back to the thrower on its own when its flight out is over.
     private static bool Boomerang(Bound b) => (b.Recipe.Handle.Boomerang || b.Axe != null) && Rebound(b);
 
@@ -852,6 +878,8 @@ internal static class Flight
     // give-up timer and the teleport get it unstuck.
     public static void Collided(Bound b, Collision collision) => Core.Guard("hammer collision", () =>
     {
+        // A thrown Stormbreaker cuts through trees.
+        if (Clearcut.Try(b, collision)) return;
         // Locked on, it keeps steering past whatever it grazes; the give-up timer ends a lock that can't get there.
         if (b.Mode != Mode.Thrown || Time.time < b.DashUntil + 0.2f) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;

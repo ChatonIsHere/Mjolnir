@@ -93,8 +93,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("throw", "Throw the player's bound hammer from their head, the way they're looking (tipped down this many degrees), at this speed.")]
-    private static string Throw(Player player, float speed = 15f, float down = 0f)
+    [Command("throw", "Throw the player's bound hammer from their head, the way they're looking (tipped down this many degrees), at this speed, spinning flat at spin rad/s (a sidearm throw; minus for the other way) if given.")]
+    private static string Throw(Player player, float speed = 15f, float down = 0f, float spin = 0f)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         var pc = player.PlayerController;
@@ -106,6 +106,7 @@ public static class Commands
         b.Body.position = at;
         b.Body.isKinematic = false;
         b.Body.velocity = Quaternion.AngleAxis(down, pc.Head.right) * pc.Head.forward * speed;
+        b.Body.angularVelocity = Vector3.up * spin;
         b.Entity.ForcePositionSync();
         Flight.Thrown(b, player, null, 1f);
         return b.Flying ? $"Thrown at {speed:F1} m/s." : $"{speed:F1} m/s is too slow for a throw (ThrowSpeed {Config.ThrowSpeed}).";
@@ -504,6 +505,16 @@ public static class Commands
         a.Body.velocity = Vector3.zero;
         a.Entity.ForcePositionSync();
         return $"{player.UserInfo.Username}'s hammer head laid on {other.UserInfo.Username}'s (heads were {move.magnitude:F2} m apart).";
+    }
+
+    [Command("grow", "Grow a tree now at a tree spawner (its id, as spawnat gives it), for testing clear-cutting.")]
+    private static string Grow(int spawner)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)spawner);
+        var at = e != null ? e.GetComponentInChildren<Alta.Woodcutting.TreeSpawner>() : null;
+        if (at == null) return "No tree spawner with that id.";
+        at.SpawnRandom();
+        return $"Grew a tree at {e.transform.position:F1}.";
     }
 
     [Command("spawnat", "Spawn a prefab (name or hash) at a point, optionally in a metal, for setting up tests.")]
