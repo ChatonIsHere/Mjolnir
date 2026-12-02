@@ -111,6 +111,7 @@ public class ServerMod : MelonMod
         Core.Guard("targets", Targets.Tick);
         Core.Guard("knockback", Knockback.Tick);
         Core.Guard("tassel", Tassel.Tick);
+        Core.Guard("storm", Storm.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>

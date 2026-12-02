@@ -81,19 +81,19 @@ internal static class Discharge
         b.NextStreamHit = now + HitSeconds;
         var from = HeadPoint(b);
         var way = hand.transform.forward;
-        var t = Targets.Find(b, from, way, b.Flight, Config.StreamRangeMeters, Config.StreamConeDegrees);
+        var t = Targets.Find(b, from, way, b.Flight, Config.StreamRangeMeters * Storm.Reach, Config.StreamConeDegrees);
         string to;
         if (t != null && t.Alive)
         {
             to = t.Id.ToString(CultureInfo.InvariantCulture);
-            float damage = b.Tool != null ? b.Tool.Damage * Blast.HeadDamage(b) * Config.StreamDamagePerSecond * HitSeconds : 0f;
+            float damage = b.Tool != null ? b.Tool.Damage * Blast.HeadDamage(b) * Config.StreamDamagePerSecond * HitSeconds * Storm.Boost : 0f;
             if (damage > 0f && t.Health != null)
                 Core.Guard("stream hit", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
         }
         else
         {
             // Into the air, as far as the cone reaches or the first thing solid.
-            float reach = Config.StreamRangeMeters;
+            float reach = Config.StreamRangeMeters * Storm.Reach;
             if (Physics.Raycast(from, way, out var hit, reach, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore)) reach = hit.distance;
             var end = from + way * reach;
             to = string.Format(CultureInfo.InvariantCulture, "{0:F1},{1:F1},{2:F1}", end.x, end.y, end.z);

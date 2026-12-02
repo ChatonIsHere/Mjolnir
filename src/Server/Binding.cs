@@ -216,7 +216,7 @@ internal static class Binding
             Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
             if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} called lightning down onto {b.OwnerName}'s hammer.");
         }
-        else if (sky) b.Overcharge = Mathf.Min(1f, b.Overcharge + CheckInterval * b.ChargeRate / Mathf.Max(0.1f, Config.OverchargeBuildSeconds));
+        else if (sky) b.Overcharge = Mathf.Min(1f, b.Overcharge + CheckInterval * b.ChargeRate * Storm.Boost / Mathf.Max(0.1f, Config.OverchargeBuildSeconds));
         b.OverchargedUntil = now + Config.OverchargeSeconds;
         SendCharge(b);
     }

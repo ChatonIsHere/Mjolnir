@@ -81,6 +81,7 @@ Every part matters:
 | --- | --- | --- | --- |
 | [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) | client and server | required | the Worthy and Thor skills |
 | [Runeworks](https://github.com/ChatonIsHere/Runeworks) | client and server | required | lightning, the Bifrost and the scorched knot |
+| [TownRain](https://github.com/calebv2/TownRain) | server (and clients, to see the weather) | optional | storms make Thor's lightning stronger: faster charging, bigger blasts, longer chains and a harder stream |
 | [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the admin app on your tablet |
 | [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
 
@@ -111,6 +112,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
+| `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |

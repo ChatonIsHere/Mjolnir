@@ -19,17 +19,20 @@ internal static class Chain
     {
         if (b.Tool == null || first == null) return;
         float charge = b.Overcharge;
-        float damage = b.Tool.Damage * Blast.HeadDamage(b) * Config.BlastDamage * Mathf.Lerp(0.4f, 1f, charge);
+        // A storm (TownRain): harder, further, and up to two more jumps.
+        float damage = b.Tool.Damage * Blast.HeadDamage(b) * Config.BlastDamage * Mathf.Lerp(0.4f, 1f, charge) * Storm.Boost;
+        int jumps = Jumps + Mathf.RoundToInt(2f * Storm.Strength);
+        float reach = JumpMeters * Storm.Reach;
         Ids.Clear();
         Ids.Append(first.Identifier);
         // From inside the struck creature (its middle), so the sight line to the next doesn't stop on its own skin.
         var body = first.GetComponentInChildren<Collider>();
         var from = body != null ? body.bounds.center : at;
         int struck = 0;
-        for (int i = 0; i < Jumps; i++)
+        for (int i = 0; i < jumps; i++)
         {
             // Any way round: a level direction and a 180 degree cone.
-            var t = Targets.Find(b, from, Vector3.forward, b.Flight, JumpMeters, 180f);
+            var t = Targets.Find(b, from, Vector3.forward, b.Flight, reach, 180f);
             if (t == null || t.Health == null) break;
             b.Targeted.Add(t.Id);
             float d = damage * Mathf.Pow(Falloff, i);
