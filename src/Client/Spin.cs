@@ -15,7 +15,7 @@ internal static class SpinInput
     // Seconds of steady spinning from nothing to full, and from full back to nothing once it stops.
     private const float BuildSeconds = 2.5f, FadeSeconds = 1.2f;
     // A thrust: this fast (m/s), climbing at least this much (degrees), and straight (turned less than this in 0.1 s).
-    private const float ThrustSpeed = 3.5f, ThrustClimb = 10f, ThrustStraight = 30f, ThrustWindow = 1.5f, Full = 0.6f;
+    private const float ThrustSpeed = 2.5f, ThrustClimb = 10f, ThrustStraight = 30f, ThrustWindow = 1.5f, Full = 0.6f;
 
     private static readonly Vector3[] Points = new Vector3[Size];
     private static readonly float[] Times = new float[Size];

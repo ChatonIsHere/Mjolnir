@@ -49,9 +49,8 @@ public class ClientMod : MelonMod
     }
 
     private static bool _seenFlight, _seenPull, _tablet, _admin;
-    // Each charged hammer's charge (0-1), and when it next draws a bolt down.
+    // Each charged hammer's charge (0-1).
     private static readonly Dictionary<uint, float> Overcharged = new();
-    private static readonly Dictionary<uint, float> NextBolt = new();
     private static readonly List<uint> Scratch = new();
 
     // Arcs crackle on a hammer while it flies or while it's charged, more of them the more charge.
@@ -63,30 +62,18 @@ public class ClientMod : MelonMod
         else if (Heads.Of(entity) is { } head) Lightning.Crackle(entity, head, charge);
     }
 
-    // Past half charged, lightning comes down onto the hammer every so often, more often the more charge.
-    private static void Bolts()
+    // Charged hammers that have gone (unloaded, destroyed) are forgotten. Bolts onto a hammer come only from the server,
+    // while it's being charged (WireKind.Bound).
+    private static float _nextPrune;
+
+    private static void Prune()
     {
-        if (Overcharged.Count == 0) return;
-        float now = Time.time;
+        if (Overcharged.Count == 0 || Time.time < _nextPrune) return;
+        _nextPrune = Time.time + 1f;
         Scratch.Clear();
         Scratch.AddRange(Overcharged.Keys);
         foreach (var entity in Scratch)
-        {
-            float charge = Overcharged[entity];
-            if (charge < 0.5f) continue;
-            if (NextBolt.TryGetValue(entity, out float next) && now < next) continue;
-            NextBolt[entity] = now + Mathf.Lerp(2.5f, 0.8f, (charge - 0.5f) * 2f) * UnityEngine.Random.Range(0.7f, 1.3f);
-            if (Heads.Of(entity) is { } head)
-            {
-                // From the sky: none under a roof.
-                if (Sky.Open(head.position)) Lightning.Strike(head.position);
-            }
-            else
-            {
-                Overcharged.Remove(entity);
-                NextBolt.Remove(entity);
-            }
-        }
+            if (Heads.Of(entity) == null) Overcharged.Remove(entity);
     }
 
     private static void Received(WireMessage m)
@@ -115,6 +102,7 @@ public class ClientMod : MelonMod
                 break;
             case WireKind.Called:
                 if (m.On) CallFeel.Begin(m.Entity, m.Level == 1);
+                else CallFeel.End(m.Entity);
                 break;
             case WireKind.Fly:
                 if (m.On) FlyView.Begin(m.Entity, m.Text);
@@ -149,11 +137,7 @@ public class ClientMod : MelonMod
             case WireKind.Overcharged:
                 bool charged = Overcharged.ContainsKey(m.Entity);
                 if (m.On && m.Level > 0) Overcharged[m.Entity] = Mathf.Clamp01(m.Level / 100f);
-                else
-                {
-                    Overcharged.Remove(m.Entity);
-                    NextBolt.Remove(m.Entity);
-                }
+                else Overcharged.Remove(m.Entity);
                 BoundView.Charge(m.Entity, m.On ? Mathf.Clamp01(m.Level / 100f) : 0f);
                 // Charging has its own sound; the charge running out uses the game's.
                 if (charged && !Overcharged.ContainsKey(m.Entity) && Heads.Of(m.Entity) is { } held)
@@ -203,7 +187,7 @@ public class ClientMod : MelonMod
         Settings.Tick();
         Lift.Tick();
         Hands.Tick();
-        Bolts();
+        Prune();
         Mixer.Tick();
     }
 
@@ -253,7 +237,6 @@ public class ClientMod : MelonMod
         TasselHint.Clear();
         Lift.Clear();
         Overcharged.Clear();
-        NextBolt.Clear();
     }
 }
 

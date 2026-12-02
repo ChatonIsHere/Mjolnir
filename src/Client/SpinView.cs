@@ -199,7 +199,8 @@ internal static class SpinView
 }
 
 // A call felt in the calling hand: two pulses as it sets off, then a low rumble that grows as the hammer nears, and a
-// thump at the catch.
+// thump at the catch. A call that ends any other way (let go of, called off) goes quiet: the server says so, and the
+// calling hand opening says so sooner.
 internal static class CallFeel
 {
     private const float Lasts = 25f, Near = 20f;
@@ -221,6 +222,12 @@ internal static class CallFeel
 
     public static void Clear() => _on = false;
 
+    // The server ended the call without a catch.
+    public static void End(uint entity)
+    {
+        if (entity == _entity) _on = false;
+    }
+
     public static void Tick()
     {
         if (!_on) return;
@@ -236,6 +243,12 @@ internal static class CallFeel
         if (hand.Interactor?.InteractingWith is Pickup p && (p.CraftingPart?.GetTopLevel()?.Pickup ?? p).Entity?.Identifier == _entity)
         {
             hand.TriggerHaptic(0.9f, 0.12f);
+            _on = false;
+            return;
+        }
+        // The calling hand opened: the call is over (the server drops it too).
+        if (now - _start > 0.3f && hand.PlayerInput?.RawInput is { } input && !input.Grab.State)
+        {
             _on = false;
             return;
         }

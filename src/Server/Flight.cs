@@ -235,6 +235,9 @@ internal static class Flight
     public static void Stop(Bound b, bool endTrial = true)
     {
         if (!b.Flying) return;
+        // A call that ends without a catch: the caller's hand stops rumbling.
+        if (b.Mode == Mode.Returning && !b.Catching && b.Caller != null && b.Entity != null)
+            Wire.Send(b.Caller, WireKind.Called, b.Entity.Identifier, false);
         b.Mode = Mode.Idle;
         if (b.Body != null) b.Body.useGravity = true;
         if (b.Entity != null) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, false);

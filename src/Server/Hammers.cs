@@ -124,6 +124,8 @@ internal sealed class Bound
     public float RaiseUntil;
     // Held up with lightning building on it; the charge (0-1), and until when it lasts once lowered.
     public bool Charging;
+    // While it's held up charging, the next bolt down onto it (the only time the sky strikes it, besides abilities).
+    public float NextChargeBolt;
     public float Overcharge;
     public float OverchargedUntil;
     public int SentLevel;

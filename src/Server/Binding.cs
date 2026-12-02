@@ -8,6 +8,26 @@ namespace Mjolnir;
 internal static class Binding
 {
     private const float CheckInterval = 0.1f;
+    // While a hammer is held up charging, a bolt comes down onto it every this many seconds (at random between).
+    private const float ChargeBoltMin = 1f, ChargeBoltMax = 2f;
+
+    // Players whose practice at a Mjolnir orb has been counted, until they stop practising.
+    private static readonly HashSet<int> Practised = new();
+
+    // Practising at a Mjolnir orb (Worthy, Thor or Stormrider) counts at once: the practice area's Training Hammer can't
+    // be thrown well enough to test anything, so there's nothing to pass.
+    private static void Practise(Player player, int id)
+    {
+        var orb = player.ProgressionManager?.PracticingOrb;
+        if (orb == null || Skill.Instance == null || orb.Skill != Skill.Instance)
+        {
+            Practised.Remove(id);
+            return;
+        }
+        if (!Practised.Add(id)) return;
+        Skill.Instance.Executed(player);
+        Core.Log.Msg($"{player.UserInfo.Username} practised {orb.Slot?.Name ?? Skill.Name}: counted at once.");
+    }
 
     private sealed class State
     {
@@ -28,6 +48,7 @@ internal static class Binding
 
     public static void Left(Player player)
     {
+        if (player?.UserInfo != null) Practised.Remove(player.UserInfo.Identifier);
         if (player?.UserInfo != null) States.Remove(player.UserInfo.Identifier);
     }
 
@@ -46,9 +67,9 @@ internal static class Binding
                 States.Remove(id);
                 continue;
             }
+            Practise(player, id);
             if (!Skill.Owns(player))
             {
-                // Practising (the skill lent at its orb) completes with a throw that finds the dummy (Hits.cs).
                 States.Remove(id);
                 continue;
             }
@@ -180,11 +201,22 @@ internal static class Binding
                 return;
             }
             b.Charging = true;
+            b.NextChargeBolt = now + Random.Range(ChargeBoltMin, ChargeBoltMax);
             b.Overcharge = Mathf.Max(b.Overcharge, Config.OverchargeStart);
             Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
             if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username} called lightning down onto {b.OwnerName}'s hammer.");
         }
-        else if (sky) b.Overcharge = Mathf.Min(1f, b.Overcharge + CheckInterval * b.ChargeRate * Storm.Boost / Mathf.Max(0.1f, Config.OverchargeBuildSeconds));
+        // Streaming spends the charge: it doesn't build while the stream runs, or it would never run out.
+        else if (sky && !b.Firing)
+        {
+            b.Overcharge = Mathf.Min(1f, b.Overcharge + CheckInterval * b.ChargeRate * Storm.Boost / Mathf.Max(0.1f, Config.OverchargeBuildSeconds));
+            // Bolts keep coming down onto it while it's held up charging, and only then.
+            if (now >= b.NextChargeBolt)
+            {
+                b.NextChargeBolt = now + Random.Range(ChargeBoltMin, ChargeBoltMax);
+                Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
+            }
+        }
         b.OverchargedUntil = now + Config.OverchargeSeconds;
         SendCharge(b);
     }

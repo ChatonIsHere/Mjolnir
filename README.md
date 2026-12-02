@@ -18,8 +18,7 @@ Three skills in the Forging tree, after Heartcall:
 | Thor | 1 | Calling lightning down onto your hammer and everything that comes with the charge. |
 | Stormrider | 1 | Thor flight (beside Thor, which it needs). |
 
-To practise at the orb, throw the Training Hammer (or any valid hammer) hard at the dummy: a throw that homes in and
-strikes it counts.
+Practising at any of the three orbs counts as soon as it starts: there's nothing to pass.
 
 ### Binding
 
