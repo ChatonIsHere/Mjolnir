@@ -79,6 +79,9 @@ internal enum WireKind : uint
     // Server to client: in a storm (TownRain), the true Mjolnir's hit brought lightning down from the sky onto these
     // entities (Text: ids).
     StormStrike = 27,
+    // Client to server: this player's own settings (Entity: bit 1, call with a double grip), sent on joining, on a
+    // change and every 30 s. They only change how things work for the sender.
+    Prefs = 28,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -134,7 +137,7 @@ internal static class Wire
 
     private static bool IsFromClient(WireKind kind) =>
         kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire
-            or WireKind.Spin or WireKind.Launch;
+            or WireKind.Spin or WireKind.Launch or WireKind.Prefs;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
         or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow;
@@ -209,7 +212,7 @@ internal static class Wire
             if (from != null) Core.Guard("wire from client", () => from(owner, message));
             return;
         }
-        if (kind is WireKind.HandsBusy or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire or WireKind.Spin or WireKind.Launch) return;
+        if (IsFromClient(kind) && kind != WireKind.Odin) return;
         var received = Received;
         if (received != null) Core.Guard("wire receive", () => received(message));
     }

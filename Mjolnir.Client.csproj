@@ -13,6 +13,8 @@
     <EmbeddedResource Include="assets\sounds\*.pcm" LogicalName="Mjolnir.Sounds.%(Filename).pcm" />
     <!-- The admin app's icon on the tablet wheel. -->
     <EmbeddedResource Include="assets\icon-128.png" LogicalName="Mjolnir.Tablet.png" />
+    <!-- The Dox Box bubble's golden swirl, shared by all Dox Box mods (DoxBox.cs). -->
+    <EmbeddedResource Include="assets\doxbox-128.png" LogicalName="Mjolnir.DoxBox.png" />
     <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll (1.2.0 or later) from its releases in lib/ as
          TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->

@@ -3,9 +3,10 @@ using TabletUILib;
 
 namespace Mjolnir;
 
-// The admin app, on the bubble menu with the Mjolnir badge (TabletUILib, optional: this class only loads when it's
-// there). It appears once the server says we're an admin; it only shows what the server sends and asks it to act.
-internal static class AdminTablet
+// The Mjolnir app, in the Dox Box bubble with the Mjolnir badge (TabletUILib, optional: this class only loads when
+// it's there). Everyone gets their own settings; admins also get the admin pages, which only show what the server sends
+// and ask it to act.
+internal static class MjolnirTablet
 {
     private sealed class Row
     {
@@ -19,15 +20,18 @@ internal static class AdminTablet
     private static int _expected;
     private static readonly List<Row> Rows = new();
 
+    // At startup: the wheel is built once per hand menu, from what's there by then.
+    public static void Register()
+    {
+        if (_added) return;
+        _added = true;
+        DoxBox.Bubble().App("Mjolnir", "ODIN", Home).Image("Mjolnir.Tablet.png", "Mjolnir");
+    }
+
     public static void Admin(bool on)
     {
         _admin = on;
         if (!on) _odin = false;
-        if (on && !_added)
-        {
-            _added = true;
-            TabletUI.Wheel.App("Mjolnir", "ODIN", Home).Image("Mjolnir.Tablet.png", "Mjolnir");
-        }
         Refresh();
     }
 
@@ -85,8 +89,18 @@ internal static class AdminTablet
 
     private static Page Home()
     {
-        if (!_admin) return new Page("MJOLNIR", "Only for admins on this server.");
-        return new Page("MJOLNIR", string.IsNullOrEmpty(_note) ? "Admin" : _note)
+        var page = new Page("MJOLNIR", "Your settings")
+            .Toggle("Call with a double grip", () => Settings.DoubleGrip, v => Settings.DoubleGrip = v)
+            .Text("Grip once and let go, then grip and hold: your hammer comes from anywhere")
+            .Toggle("Rumble as it comes", () => Settings.CallRumble, v => Settings.CallRumble = v)
+            .Toggle("Rumble as it spins", () => Settings.SpinRumble, v => Settings.SpinRumble = v);
+        return _admin ? page.Button("Admin", "Odin mode, every bound hammer, server logs", () => TabletUI.Go(AdminHome)) : page;
+    }
+
+    private static Page AdminHome()
+    {
+        if (!_admin) return new Page("MJOLNIR ADMIN", "Only for admins on this server.");
+        return new Page("MJOLNIR ADMIN", string.IsNullOrEmpty(_note) ? "Admin" : _note)
             .Toggle("Odin mode", () => _odin, v => Wire.SendToServer(Me, WireKind.Odin, 0, v))
             .Text(_odin ? "Hold, throw and empower any hammer; call one by pointing at it" : "Your own hammer answers you")
             .Button("Bound hammers", Rows.Count > 0 ? $"{Rows.Count} last seen" : "see them all", () =>

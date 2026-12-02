@@ -210,6 +210,7 @@ internal static class CallFeel
 
     public static void Begin(uint entity, bool left)
     {
+        if (!Settings.CallRumble) return;
         _entity = entity;
         _left = left;
         _start = Time.time;

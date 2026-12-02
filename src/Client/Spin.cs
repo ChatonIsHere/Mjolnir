@@ -177,6 +177,7 @@ internal static class SpinInput
     // A pulse in the hand every so often while it spins, stronger the more it's spun up, and a thump when it's full.
     private static void Feel(Controller hand, float before, float now)
     {
+        if (!Settings.SpinRumble) return;
         if (before < Full && _momentum >= Full)
         {
             hand.TriggerHaptic(0.8f, 0.12f);

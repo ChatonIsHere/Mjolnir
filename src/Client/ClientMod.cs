@@ -31,7 +31,9 @@ public class ClientMod : MelonMod
         }
         Skill.Register();
         Mixer.Init();
+        Settings.Init();
         _tablet = RegisteredMelons.Any(m => m.Info.Name == "TabletUILib");
+        if (_tablet) TabletRegister();
         Wire.Start();
         Wire.Received += Received;
         Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
@@ -154,7 +156,7 @@ public class ClientMod : MelonMod
             case WireKind.Admin:
                 if (m.On == _admin) break;
                 _admin = m.On;
-                Core.Log.Msg(m.On ? (_tablet ? "You're a Mjolnir admin here: the Mjolnir app is on your tablet." : "You're a Mjolnir admin here; install TabletUILib for the admin app.")
+                Core.Log.Msg(m.On ? (_tablet ? "You're a Mjolnir admin here: the admin pages are in the Mjolnir app on your tablet (Dox Box bubble)." : "You're a Mjolnir admin here; install TabletUILib for the admin app.")
                     : "You're not a Mjolnir admin here.");
                 if (_tablet) TabletAdmin(m.On);
                 break;
@@ -191,6 +193,7 @@ public class ClientMod : MelonMod
         StreamView.Tick();
         ChainView.Tick();
         TasselHint.Tick();
+        Settings.Tick();
         Lift.Tick();
         Hands.Tick();
         Bolts();
@@ -204,22 +207,25 @@ public class ClientMod : MelonMod
 
     // Apart, so AdminTablet (and TabletUILib) only load when TabletUILib is installed.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void TabletAdmin(bool on) => AdminTablet.Admin(on);
+    private static void TabletAdmin(bool on) => MjolnirTablet.Admin(on);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void TabletRegister() => MjolnirTablet.Register();
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void TabletMessage(WireMessage m)
     {
         switch ((WireKind)m.Kind)
         {
-            case WireKind.Odin: AdminTablet.Odin(m.On); break;
-            case WireKind.List: AdminTablet.List((int)m.Entity); break;
-            case WireKind.Row: AdminTablet.Add(m.Text); break;
-            case WireKind.Note: AdminTablet.Note(m.Text); break;
+            case WireKind.Odin: MjolnirTablet.Odin(m.On); break;
+            case WireKind.List: MjolnirTablet.List((int)m.Entity); break;
+            case WireKind.Row: MjolnirTablet.Add(m.Text); break;
+            case WireKind.Note: MjolnirTablet.Note(m.Text); break;
         }
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void TabletClear() => AdminTablet.Clear();
+    private static void TabletClear() => MjolnirTablet.Clear();
 
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {

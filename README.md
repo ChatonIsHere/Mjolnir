@@ -85,13 +85,14 @@ Every part matters:
 | [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) | client and server | required | the Worthy and Thor skills |
 | [Runeworks](https://github.com/ChatonIsHere/Runeworks) | client and server | required | lightning, the Bifrost and the scorched knot |
 | [TownRain](https://github.com/calebv2/TownRain) | server (and clients, to see the weather) | optional | storms make Thor's lightning stronger: faster charging, bigger blasts, longer chains and a harder stream, and the true Mjolnir's hits bring lightning down on others nearby |
-| [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the admin app on your tablet |
+| [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the Mjolnir app on your tablet: your own settings, and the admin pages |
 | [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
 
 ## Admins
 
-Players with a role in `AdminRoles` (default `owner, admin`, read from TavernLib's `users.json`) get a Mjolnir app on
-their tablet: every bound hammer on the server, with summon, go to, hover, drop and unbind. It also turns on Odin
+With TabletUILib, everyone has a Mjolnir app in the Dox Box bubble (the golden swirl) on their tablet, with their
+own settings. Players with a role in `AdminRoles` (default `owner, admin`, read from TavernLib's `users.json`) also get
+its admin pages: every bound hammer on the server, with summon, go to, hover, drop and unbind. It also turns on Odin
 mode, which lets an admin hold, throw and call any hammer; a call goes to whichever hammer their arm points at.
 
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
@@ -121,10 +122,17 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `RecallReach`, `RecallReachShare` | 0.4, 0.8 | How far (m) a hand must be out from the head to call: this share of the player's own reach, but never more than RecallReach. |
-| `RecallDoubleGrip` | true | Call from anywhere with a quick grip and let go, then grip and hold. |
+| `RecallDoubleGrip` | true | Allow calling from anywhere with a quick grip and let go, then grip and hold. Each player can also turn it off for themselves. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
 
-Each client has `SoundVolume` under `[MjolnirClient]`.
+Each player has their own settings, under `[MjolnirClient]` in their game's preferences and in the tablet app:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `DoubleGripCall` | true | Call your hammer from anywhere with a quick grip and let go, then grip and hold (if the server's `RecallDoubleGrip` allows it). |
+| `CallRumble` | true | Feel your hammer coming: two pulses, then a rumble that grows until the catch. |
+| `SpinRumble` | true | Feel the pulses as a strapped hammer spins up. |
+| `SoundVolume` | 0.8 | Mjolnir's own sounds, 0 (off) to 1. |
 
 ## Network
 

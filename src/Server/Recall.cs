@@ -59,8 +59,17 @@ internal static class Recall
     // Which hands each player's client says hold something, while any do.
     private static readonly Dictionary<int, uint> BusyHands = new();
 
+    // Players who turned calling with a double grip off for themselves (Wire Prefs).
+    private static readonly HashSet<int> NoDoubleGrip = new();
+
     public static void Start() => Wire.FromClient += (player, m) =>
     {
+        if ((WireKind)m.Kind == WireKind.Prefs && player?.UserInfo != null)
+        {
+            if ((m.Entity & 1u) != 0) NoDoubleGrip.Remove(player.UserInfo.Identifier);
+            else NoDoubleGrip.Add(player.UserInfo.Identifier);
+            return;
+        }
         if ((WireKind)m.Kind != WireKind.HandsBusy || player?.UserInfo == null) return;
         uint busy = m.Entity & 3u;
         if (Config.Debug) Core.Log.Msg($"{player.UserInfo.Username}'s client says busy hands: {(busy == 0 ? "none" : busy == 1 ? "left" : busy == 2 ? "right" : "both")}.");
@@ -77,6 +86,7 @@ internal static class Recall
         if (player?.UserInfo == null) return;
         States.Remove(player.UserInfo.Identifier);
         BusyHands.Remove(player.UserInfo.Identifier);
+        NoDoubleGrip.Remove(player.UserInfo.Identifier);
     }
 
     public static void Tick()
@@ -139,7 +149,7 @@ internal static class Recall
         {
             s.Hand = hand;
             s.Since = now;
-            s.Double = Config.RecallDoubleGrip && s.PulseHand == hand && s.PulseLength <= PulseSeconds && now - s.PulseEnded <= PulseGap;
+            s.Double = Config.RecallDoubleGrip && !NoDoubleGrip.Contains(id) && s.PulseHand == hand && s.PulseLength <= PulseSeconds && now - s.PulseEnded <= PulseGap;
             s.PulseHand = null;
         }
         if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
