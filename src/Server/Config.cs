@@ -27,7 +27,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
-        _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
+        _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
@@ -47,6 +47,8 @@ internal static class Config
     public static float TeleportAfterSeconds => _teleportAfter.Value;
     public static float RecallHardSeconds => _recallHard.Value;
     public static float SkyRouteMeters => _skyRoute.Value;
+    public static float UnseenSpeed => _unseenSpeed.Value;
+    public static float UnseenDegrees => _unseenDegrees.Value;
     public static float RecallJumpMeters => _recallJump.Value;
     public static float LeashSeconds => _leash.Value;
     public static float BindStrikeSeconds => _bindStrike.Value;
@@ -156,6 +158,8 @@ internal static class Config
         _dashCone = Entry("DashConeDegrees", 30f, "A flick sideways: its lock-on cone (degrees either side) for a moment.");
         _dashConeSeconds = Entry("DashConeSeconds", 1f, "A flick sideways: how long the wide cone lasts.");
         _skyRoute = Entry("SkyRouteMeters", 80f, "Called from further than this, with open sky over it and the caller and a hill in the straight line between, it climbs over and arcs down.");
+        _unseenSpeed = Entry("UnseenReturnSpeed", 2.5f, "Called back and out of the caller's sight (behind them or hidden), it flies this many times faster and harder, until it comes into view or the last stretch (1 for never).");
+        _unseenDegrees = Entry("UnseenDegrees", 60f, "Further than this (degrees) from where the caller looks, a called hammer is out of their sight.");
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
         _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
         _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Mjolnir's admin tablet app and Odin mode.");

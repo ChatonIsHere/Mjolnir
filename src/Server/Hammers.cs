@@ -160,6 +160,9 @@ internal sealed class Bound
     // Called from far off under open sky: it climbs to this height first, then arcs down to the caller.
     public bool SkyRoute;
     public float SkyHeight;
+    // Called back and out of the caller's sight (looked at again every LookSeconds): it comes faster.
+    public bool Unseen;
+    public float NextLook;
     // A flick sideways: the way it's sent, until when it's still turning onto it, and until when its lock-on cone is wide.
     public Vector3 DashDirection;
     public float DashUntil;

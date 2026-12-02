@@ -126,6 +126,8 @@ internal static class Flight
         b.Jumps = 0;
         b.CatchSounded = false;
         b.Catching = false;
+        b.Unseen = false;
+        b.NextLook = 0f;
         b.TeleportNow = Vector3.Distance(Hand(hand), b.Body.position) > Config.RecallJumpMeters;
         b.StuckFrom = b.Body.position;
         b.StuckSince = Time.time;
@@ -619,6 +621,7 @@ internal static class Flight
         // Winds up over the first moment of the recall (braking first if it was flying away).
         float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01((now - b.RecallStarted) / Config.RecallRampSeconds);
         ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
+        float boost = Boost(b, pc, pos, distance, now);
         if (b.SkyRoute)
         {
             if (pos.y < b.SkyHeight)
@@ -627,7 +630,7 @@ internal static class Flight
                 var flat = toHand;
                 flat.y = 0f;
                 var up = (Vector3.up + (flat.sqrMagnitude > 0.01f ? flat.normalized * 0.35f : Vector3.zero)).normalized;
-                SteerAround(b, pos + up * 10f, null, f.ReturnSpeed * 1.5f * ramp, f.SteerAcceleration * 1.5f, dt);
+                SteerAround(b, pos + up * 10f, null, f.ReturnSpeed * 1.5f * boost * ramp, f.SteerAcceleration * 1.5f * boost, dt);
                 return;
             }
             b.SkyRoute = false;
@@ -649,13 +652,13 @@ internal static class Flight
             }
         }
         // Faster over a long way, and no faster than it can still stop at the hand.
-        float top = (distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed);
+        float top = (distance > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * boost;
         // The catch sound, started so its catch lands on the real one (from partway in if it's nearly there).
         if (!b.CatchSounded && !b.TeleportNow)
         {
             // From the handle's middle, as the catch is; and the sound reaches the players a little late.
             float gap = gripGap;
-            float eta = TimeToHand(b, f, gap, Vector3.Dot(body.velocity, toHand / Mathf.Max(0.01f, distance)), now) - SoundLatency;
+            float eta = TimeToHand(b, f, gap, Vector3.Dot(body.velocity, toHand / Mathf.Max(0.01f, distance)), now, boost) - SoundLatency;
             if (eta <= Config.CatchLeadSeconds)
             {
                 b.CatchSounded = true;
@@ -667,7 +670,25 @@ internal static class Flight
         // Close in, it aims to put the handle's middle in the hand, not its own middle.
         var goal = distance < HandleFirstMeters ? hand + (pos - grip) : hand;
         SteerAround(b, goal, pc.Entity.PrefabRoot, Mathf.Min(speed, Mathf.Sqrt(2f * f.SteerAcceleration * gripGap) + 1f),
-            f.SteerAcceleration * 1.5f, dt);
+            f.SteerAcceleration * 1.5f * boost, dt);
+    }
+
+    // Out of the caller's sight it comes UnseenReturnSpeed times faster and harder, until it's in view or within the last
+    // UnseenNearMeters, where it's back to its own speed for the catch they watch.
+    private const float UnseenNearMeters = 12f, LookSeconds = 0.1f;
+
+    private static float Boost(Bound b, PlayerController pc, Vector3 pos, float distance, float now)
+    {
+        if (Config.UnseenSpeed <= 1f || distance <= UnseenNearMeters || pc?.Head == null) return 1f;
+        if (now >= b.NextLook)
+        {
+            b.NextLook = now + LookSeconds;
+            var head = pc.Head;
+            bool was = b.Unseen;
+            b.Unseen = Vector3.Angle(head.forward, pos - head.position) > Config.UnseenDegrees || !Targets.Clear(head.position, pos, b.Entity);
+            if (Config.Debug && b.Unseen != was) Core.Log.Msg($"{b.OwnerName}'s hammer is {(b.Unseen ? "out of" : "in")} sight {distance:F0} m off.");
+        }
+        return b.Unseen ? Config.UnseenSpeed : 1f;
     }
 
     private static readonly Collider[] Near = new Collider[16];
@@ -692,16 +713,18 @@ internal static class Flight
     // How long until the catch, flying straight in by Return's own rules: from its speed toward the hand now, winding
     // up over the recall's first moment, faster beyond 30 m, slowing to stop at the hand, its speed changing no faster
     // than it can steer. Stops counting past the lead it's asked about.
-    private static float TimeToHand(Bound b, FlightProfile f, float distance, float speed, float now)
+    private static float TimeToHand(Bound b, FlightProfile f, float distance, float speed, float now, float boost)
     {
         const float Dt = 0.02f;
-        float left = distance - Config.CatchRadius, t = 0f, accel = f.SteerAcceleration * 1.5f;
+        float left = distance - Config.CatchRadius, t = 0f;
         while (left > 0f && t < Config.CatchLeadSeconds + 0.5f)
         {
             float since = now + t - b.RecallStarted;
             float ramp = Config.RecallRampSeconds <= 0f ? 1f : Mathf.Clamp01(since / Config.RecallRampSeconds);
             ramp = Mathf.Max(0.1f, ramp * ramp * (3f - 2f * ramp));
-            float top = (left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed);
+            // Out of sight, faster until the last stretch (as if it stays out of sight).
+            float near = left > UnseenNearMeters ? boost : 1f;
+            float top = (left > 30f ? f.ReturnSpeed * 1.5f : f.ReturnSpeed) * near, accel = f.SteerAcceleration * 1.5f * near;
             float want = Mathf.Min(top * ramp, Mathf.Sqrt(2f * f.SteerAcceleration * left) + 1f);
             speed = Mathf.MoveTowards(speed, want, accel * Dt);
             left -= Mathf.Max(0.1f, speed) * Dt;

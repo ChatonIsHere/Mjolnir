@@ -40,7 +40,7 @@ Hebios Handle Naginata.
 - **Call it** by holding an empty hand out, gripping, for half a second. "Out" is measured against your own arm:
   once you've reached out, most of your reach is enough, so shorter arms don't have to stretch as far. Or, from
   anywhere, grip once quickly and let go, then grip and hold. It flies back and turns upright for the
-  catch. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
+  catch, faster while it's out of your sight. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
 - **Flick** a gripping empty hand up to make it hover where it is (high enough for its handle, however long), or
   sideways to send it off that way.
 - **It's heavy,** heaviest at the head. Let go of it in the air and it leans head down as it falls, falls faster and
@@ -142,6 +142,8 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `RecallReach`, `RecallReachShare` | 0.4, 0.8 | How far (m) a hand must be out from the head to call: this share of the player's own reach, but never more than RecallReach. |
+| `SkyRouteMeters` | 80 | Called from further than this with a hill in the straight line (and open sky over both), it climbs over and arcs down. |
+| `UnseenReturnSpeed`, `UnseenDegrees` | 2.5, 60 | Called back and out of sight (more than this many degrees from where you look, or hidden), it comes this many times faster until it's in view or within 12 m. |
 | `RecallDoubleGrip` | true | Allow calling from anywhere with a quick grip and let go, then grip and hold. Each player can also turn it off for themselves. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
 
