@@ -112,6 +112,7 @@ public class ServerMod : MelonMod
         Core.Guard("knockback", Knockback.Tick);
         Core.Guard("tassel", Tassel.Tick);
         Core.Guard("storm", Storm.Tick);
+        Core.Guard("foes", Foes.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
@@ -121,6 +122,7 @@ public class ServerMod : MelonMod
         Regrab.Left(player);
         Binding.Left(player);
         ThorFlight.Left(player);
+        Foes.Left(player);
         foreach (var b in Hammers.Snapshot())
         {
             if (b.Caller == player || b.Pulled == player) Flight.Stop(b);

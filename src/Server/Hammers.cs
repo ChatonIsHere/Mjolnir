@@ -90,6 +90,8 @@ internal sealed class Bound
     public string AxeMetal = "";
     public bool Stormbreaker;
     public bool Chained;
+    // The storm (TownRain) answers the true Mjolnir's hits no oftener than this.
+    public float NextStormStrike;
     // Where its head was last physics step, while it might be striking a blade on an anvil (Forge.cs).
     public Vector3 ForgeHead;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.

@@ -54,6 +54,7 @@ internal static class Blast
             try
             {
                 health.DetectImpact(hit);
+                Foes.Hurt(b, health);
                 struck++;
                 // Thrown outward from the centre: harder the more charge, less further out.
                 var root = health.Entity?.PrefabRoot ?? health.Entity;
@@ -94,6 +95,7 @@ internal static class Blast
             try
             {
                 health.DetectImpact(hit);
+                Foes.Hurt(b, health);
             }
             catch (Exception e)
             {

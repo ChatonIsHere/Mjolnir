@@ -29,8 +29,16 @@ internal static class Hits
             if (tool == null || !tool.HasPickup || tool.Pickup == null) return true;
             if (Cooldowns(__instance).TryGetValue(tool, out float until) && Time.realtimeSinceStartup < until) return true;
             var pickup = tool.Pickup;
+            // Any player's tool hitting another player starts a fight between them (homing on players needs one).
+            if (__instance.HealthTarget is PlayerHealth victim && victim.Player?.NetworkPlayer?.UserInfo is { } hurt)
+                Foes.Mark(pickup.LastInteractorPlayerId, hurt.Identifier);
             var b = Hammers.Of(pickup);
-            if (b == null || !b.Flying || pickup.IsInteractedWith) return true;
+            if (b == null) return true;
+            if (!b.Flying || pickup.IsInteractedWith)
+            {
+                Swung(b, __instance, impactWithTool);
+                return true;
+            }
             return FlyingHit(b, __instance, impactWithTool);
         }
         catch (Exception e)
@@ -38,6 +46,14 @@ internal static class Hits
             Core.Log.Error($"tool hit: {e}");
             return true;
         }
+    }
+
+    // A hammer in its owner's hand hitting something alive: in a storm, the true Mjolnir brings the lightning down.
+    private static void Swung(Bound b, ImpactDetector detector, ImpactHitWithTool hit)
+    {
+        var health = detector.HealthTarget;
+        if (health == null || health.Health <= 0f || Storm.Strength <= 0f || !Weight.HeldBy(b, b.Owner)) return;
+        Storm.Strike(b, hit.Point, health);
     }
 
     // A thrown or called hammer hitting something alive.
@@ -72,6 +88,7 @@ internal static class Hits
         // Practising: a throw that finds its mark completes the practice.
         if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        Storm.Strike(b, hit.Point, health);
         if (b.Overcharged) Blast.Charged(b, hit.Point, health, target);
         return true;
     }

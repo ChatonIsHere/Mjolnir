@@ -18,7 +18,7 @@ internal static class Config
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
-        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow;
+        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
     private static MelonPreferences_Entry<bool> _debug;
 
@@ -78,6 +78,9 @@ internal static class Config
     public static float GroundLiftMeters => _groundLift.Value;
     public static float ThrowCruiseSpeed => _cruise.Value;
     public static float StormBoost => System.Math.Max(0f, _stormBoost.Value);
+    public static float StormStrikeDamage => System.Math.Max(0f, _stormStrike.Value);
+    public static float StormStrikeMeters => System.Math.Max(1f, _stormStrikeMeters.Value);
+    public static float CombatSeconds => System.Math.Max(1f, _combat.Value);
     public static float StormSnowShare => UnityEngine.Mathf.Clamp01(_stormSnow.Value);
     public static float ThrowAcceleration => _throwAccel.Value;
     public static float DashAcceleration => _dashAccel.Value;
@@ -162,6 +165,9 @@ internal static class Config
         _bifrostRadius = Entry("BifrostRadius", 4f, "Stormbreaker: the radius (m) of the two circles the Bifrost swaps, round its owner and round itself.");
         _bifrostLift = Entry("BifrostLift", 30f, "Stormbreaker: the Bifrost carries the players it swaps this many metres up, and lowers them from as high at the other end (0: no lift).");
         _groundLift = Entry("GroundLiftMeters", 4f, "A thrown hammer that isn't chasing anything levels out half a metre above the ground instead of diving into it, once it's within this (m); 0: off.");
+        _stormStrike = Entry("StormStrikeDamage", 0.6f, "With TownRain: in a storm, each hit by the true Mjolnir (thrown or in the hand) brings lightning down on up to three others nearby (one at a storm's edges), each this hard, as a multiple of the head's own combat damage, before the storm's boost; 0: off.");
+        _stormStrikeMeters = Entry("StormStrikeMeters", 8f, "How far (m) from what Mjolnir hit the storm's lightning finds others (more at a storm's height).");
+        _combat = Entry("CombatSeconds", 30f, "A hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds (PvP on). Creatures are always fair game.");
         _stormBoost = Entry("StormBoost", 0.5f, "With TownRain on the server: how much stronger Thor's lightning is at the height of a rain storm (0.5: half again; charging, blasts, chains and the stream); 0: off.");
         _stormSnow = Entry("StormSnowShare", 0.5f, "How much of that a snow storm gives (0-1).");
         _cruise = Entry("ThrowCruiseSpeed", 18f, "A thrown hammer picks up speed to this (m/s, for a hammer of WeightReference; heavier slower), unless thrown faster.");

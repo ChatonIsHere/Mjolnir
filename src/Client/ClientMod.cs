@@ -107,6 +107,7 @@ public class ClientMod : MelonMod
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
+            case WireKind.StormStrike: ChainView.Storm(m.Text); break;
             case WireKind.SpinShow:
                 SpinView.Heard(m.Entity, m.On ? m.Level / 100f : 0f, m.Text);
                 break;

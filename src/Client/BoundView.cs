@@ -416,6 +416,23 @@ internal static class ChainView
         }
     }
 
+    // The storm brought down by the true Mjolnir: a bolt from the sky onto each (the server checked the sky).
+    public static void Storm(string text)
+    {
+        var ids = (text ?? "").Split(',');
+        for (int i = 0; i < ids.Length && i < 6; i++)
+        {
+            if (!uint.TryParse(ids[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id)) continue;
+            var e = NetworkSceneManager.Current?.GetEntity(id);
+            if (e == null) continue;
+            var c = e.GetComponentInChildren<Collider>();
+            var at = c != null ? c.bounds.center : e.transform.position + Vector3.up * 0.8f;
+            Lightning.Strike(at);
+            Lightning.Shock(at);
+            if (i == 0) Sounds.At(SoundEffect.HugeExplosion, at, e.gameObject);
+        }
+    }
+
     public static void Tick()
     {
         if (Links.Count == 0) return;

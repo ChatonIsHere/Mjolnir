@@ -76,6 +76,9 @@ internal enum WireKind : uint
     // Server to client: someone else's hammer is being spun (On, Level 0-100, Text: the axis "x,y,z"), or stopped (not
     // On), so every game shows it whirling round their hand.
     SpinShow = 26,
+    // Server to client: in a storm (TownRain), the true Mjolnir's hit brought lightning down from the sky onto these
+    // entities (Text: ids).
+    StormStrike = 27,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -133,7 +136,7 @@ internal static class Wire
         kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire
             or WireKind.Spin or WireKind.Launch;
 
-    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.Lift
+    private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
         or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow;
 
     public static void Start()

@@ -81,7 +81,7 @@ Every part matters:
 | --- | --- | --- | --- |
 | [CustomSkillsAPI](https://github.com/CG-Nik/CustomSkillsAPI) | client and server | required | the Worthy and Thor skills |
 | [Runeworks](https://github.com/ChatonIsHere/Runeworks) | client and server | required | lightning, the Bifrost and the scorched knot |
-| [TownRain](https://github.com/calebv2/TownRain) | server (and clients, to see the weather) | optional | storms make Thor's lightning stronger: faster charging, bigger blasts, longer chains and a harder stream |
+| [TownRain](https://github.com/calebv2/TownRain) | server (and clients, to see the weather) | optional | storms make Thor's lightning stronger: faster charging, bigger blasts, longer chains and a harder stream, and the true Mjolnir's hits bring lightning down on others nearby |
 | [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the admin app on your tablet |
 | [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
 
@@ -113,6 +113,8 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
+| `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |
+| `CombatSeconds` | 30 | A hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds. Creatures are always fair game. |
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
