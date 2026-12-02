@@ -28,6 +28,8 @@ internal static class Metals
         "Darksteel Alloy", "Evinon Steel Alloy", "Red Iron Alloy",
     };
 
+    public static bool IsMetal(string material) => material != null && MetalNames.Contains(material);
+
     public static void Apply(Bound b)
     {
         b.Solids = null;

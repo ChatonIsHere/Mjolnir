@@ -485,6 +485,27 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("touch", "Lay the player's bound hammer head to head with another player's, to test charge sharing.")]
+    private static string Touch(Player player, Player other)
+    {
+        var a = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.OfOwner(other.UserInfo.Identifier);
+        if (a == null || b == null || a == b) return "Both need a bound hammer of their own.";
+        if (!Recipes.Parts(a.Pickup, a.Recipe, out var headA, out _) || !Recipes.Parts(b.Pickup, b.Recipe, out var headB, out _)
+            || headA == null || headB == null) return "Couldn't find both heads.";
+        Flight.Stop(a);
+        Drop.Unstand(a);
+        if (a.Pickup.IsInteractedWith) a.Pickup.ForceDrop(isForcingClient: true);
+        a.WasHeld = false;
+        var move = headB.transform.position + Vector3.up * 0.15f - headA.transform.position;
+        var at = a.Body.position + move;
+        a.Entity.transform.position = at;
+        a.Body.position = at;
+        a.Body.velocity = Vector3.zero;
+        a.Entity.ForcePositionSync();
+        return $"{player.UserInfo.Username}'s hammer head laid on {other.UserInfo.Username}'s (heads were {move.magnitude:F2} m apart).";
+    }
+
     [Command("spawnat", "Spawn a prefab (name or hash) at a point, optionally in a metal, for setting up tests.")]
     private static string SpawnAt(string prefab, float x, float y, float z, int count = 1, string metal = "-")
     {

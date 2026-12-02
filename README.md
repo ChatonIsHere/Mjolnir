@@ -40,6 +40,9 @@ Hebios Handle Naginata.
   once you've reached out, most of your reach is enough, so shorter arms don't have to stretch as far. Or, from
   anywhere, grip once quickly and let go, then grip and hold. It flies back and turns upright for the
   catch, faster while it's out of your sight. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
+  Fallen out of the world (through ground that hadn't loaded), it's put back on the ground above.
+- **Perfect catch:** catch it by the handle on the beat of the catch sound and you feel a hard thump; with Thor, it
+  gives back a tenth of a charge.
 - **Flick** a gripping empty hand up to make it hover where it is (high enough for its handle, however long), or
   sideways to send it off that way.
 - **It's heavy,** heaviest at the head. Let go of it in the air and it leans head down as it falls, falls faster and
@@ -56,6 +59,10 @@ Hebios Handle Naginata.
 - **Thunderclap:** slam a charged hammer down into the ground, or land a Thor flight with a charge, and the whole
   charge goes out as a shockwave along the ground. Everything alive in the ring is hit, thrown outward and stunned;
   more charge makes it bigger and harder.
+- **Conduction:** Thor's lightning carries through water and metal. Anything standing in water, out under open sky in
+  a storm, or holding metal takes more from a chain, a blast or the stream, and a chain leaps further on from it.
+- **Charge sharing:** touch the heads of two charged hammers together and an arc jumps between them, evening out the
+  charge, so a friend can top you up mid-fight.
 - **Spin** a hammer with a tassel by circling the hand that holds it, steadily. The spin builds over a couple of
   seconds (you feel it in the hand, with a thump when it's full). Let go mid-spin and it flies off hard along the
   circle.
@@ -134,6 +141,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
+| `PerfectCatchSeconds`, `PerfectCatchCharge` | 0.1, 0.1 | How close (s) to the catch sound's own catch a catch by the handle must be to be perfect, and how much Thor charge (0-1) it gives back. |
 | `FlightBoostCharge` | 0.25 | How much of Thor's charge a thrust in mid-flight spends to launch again (0 free, over 1 off). |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on what it hit and on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |

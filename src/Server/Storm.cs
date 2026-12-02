@@ -109,7 +109,7 @@ internal static class Storm
     }
 
     // Just over the top of it: its own head and back aren't its roof.
-    private static Vector3 Above(NetworkEntity root, Vector3 aim)
+    public static Vector3 Above(NetworkEntity root, Vector3 aim)
     {
         float top = aim.y;
         foreach (var c in root.GetComponentsInChildren<Collider>())

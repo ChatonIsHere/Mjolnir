@@ -84,6 +84,9 @@ internal enum WireKind : uint
     Prefs = 28,
     // Server to client: the hammer hit the ground hard (Level 1: a heavy hammer's thud; 2: a Thunderclap).
     Slam = 29,
+    // Server to client: two touching hammers (Entity and Text: the other's id) just shared their charge: an arc between.
+    // (The kind goes in 5 bits: 31 is the last.)
+    Share = 30,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -144,7 +147,7 @@ internal static class Wire
             or WireKind.Spin or WireKind.Launch or WireKind.Prefs;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share;
 
     public static void Start()
     {

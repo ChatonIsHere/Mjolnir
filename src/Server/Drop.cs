@@ -29,6 +29,9 @@ internal static class Drop
     // A creature's tall upright blocker (Block Players, to keep players from teleporting into it) isn't its body.
     private static readonly int Blocker = LayerMask.NameToLayer("BlockTeleport");
     private static readonly Collider[] Found = new Collider[32];
+    // Falling faster than this (m/s) it's looked at, at most this often (s), in case it has fallen out of the world.
+    private const float LostSpeed = 8f, LostLook = 1f;
+    private static readonly int Ground = LayerMask.GetMask("Terrain");
 
     public static int Pinning
     {
@@ -86,12 +89,36 @@ internal static class Drop
             if (b.Dropped && !released && !InAir(b)) b.Dropped = false;
             return;
         }
+        if (v.y < -LostSpeed && Time.time >= b.NextLostLook && Lost(b)) return;
         // Coming down onto a stunned creature (it would fall straight through: dropped things do).
         if (TryPin(b)) return;
         if (!InAir(b)) return;
         // In the air: leaning head down, and heavier than it looks.
         Lean(body, body.rotation * b.HeadAxis);
         if (Config.DropGravity > 1f) body.AddForce(Physics.gravity * (Config.DropGravity - 1f), ForceMode.Acceleration);
+    }
+
+    // Fallen out of the world (through ground that wasn't there yet, or loaded under it): nothing solid anywhere below,
+    // and the ground above it. It's put back on top. In a cave there's a floor below, so it's left alone.
+    private static bool Lost(Bound b)
+    {
+        b.NextLostLook = Time.time + LostLook;
+        var body = b.Body;
+        var pos = body.position;
+        int n = Physics.RaycastNonAlloc(pos, Vector3.down, Hits, 2000f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++)
+            if (Hits[i].collider != null && Hits[i].collider.attachedRigidbody == null) return false;
+        if (!Physics.Raycast(pos + Vector3.up * 2000f, Vector3.down, out var top, 2000f, Ground, QueryTriggerInteraction.Ignore)) return false;
+        var to = top.point + Vector3.up * 0.5f;
+        body.velocity = Vector3.zero;
+        body.angularVelocity = Vector3.zero;
+        body.position = to;
+        body.transform.position = to;
+        b.Entity.ForcePositionSync();
+        b.DropVy = 0f;
+        b.Dropped = false;
+        Core.Log.Msg($"{b.OwnerName}'s hammer fell out of the world at {pos:F1}: put back on the ground at {to:F1}.");
+        return true;
     }
 
     // Its weight toward the head while it's loose; where the game had it otherwise (held, flying, docked, pinned).

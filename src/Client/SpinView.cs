@@ -222,6 +222,20 @@ internal static class CallFeel
 
     public static void Clear() => _on = false;
 
+    // Caught on the beat: a hard thump in the hand that has it (the calling hand if it isn't in one yet).
+    public static void Perfect(uint entity)
+    {
+        var pc = PlayerController.Current;
+        if (pc == null) return;
+        var hand = Holds(pc.LeftController, entity) ? pc.LeftController : Holds(pc.RightController, entity) ? pc.RightController
+            : _left ? pc.LeftController : pc.RightController;
+        hand?.TriggerHaptic(1f, 0.25f);
+        _on = false;
+    }
+
+    private static bool Holds(Controller hand, uint entity) =>
+        hand?.Interactor?.InteractingWith is Pickup p && (p.CraftingPart?.GetTopLevel()?.Pickup ?? p).Entity?.Identifier == entity;
+
     // The server ended the call without a catch.
     public static void End(uint entity)
     {
@@ -240,7 +254,7 @@ internal static class CallFeel
             return;
         }
         // Caught: a thump, and done.
-        if (hand.Interactor?.InteractingWith is Pickup p && (p.CraftingPart?.GetTopLevel()?.Pickup ?? p).Entity?.Identifier == _entity)
+        if (Holds(hand, _entity))
         {
             hand.TriggerHaptic(0.9f, 0.12f);
             _on = false;

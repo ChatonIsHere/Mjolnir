@@ -97,11 +97,13 @@ public class ClientMod : MelonMod
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
             case WireKind.StormStrike: ChainView.Storm(m.Text); break;
+            case WireKind.Share: ChainView.Share(m.Entity, m.Text); break;
             case WireKind.SpinShow:
                 SpinView.Heard(m.Entity, m.On ? m.Level / 100f : 0f, m.Text);
                 break;
             case WireKind.Called:
-                if (m.On) CallFeel.Begin(m.Entity, m.Level == 1);
+                if (m.On && m.Level == 3) CallFeel.Perfect(m.Entity);
+                else if (m.On) CallFeel.Begin(m.Entity, m.Level == 1);
                 else CallFeel.End(m.Entity);
                 break;
             case WireKind.Fly:

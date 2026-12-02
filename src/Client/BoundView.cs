@@ -417,6 +417,17 @@ internal static class ChainView
         }
     }
 
+    // Two hammers sharing their charge: an arc head to head, sparks and a crack at both.
+    public static void Share(uint hammer, string other)
+    {
+        if (!uint.TryParse(other, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint id)
+            || Heads.Of(hammer) is not { } a || Heads.Of(id) is not { } b) return;
+        Links.Add(new Link { Key = hammer * 16u + 15u + 0x40000000u, From = a.position, To = b.position, Ends = Time.time + Seconds });
+        Lightning.Shock(a.position);
+        Lightning.Shock(b.position);
+        Sounds.At(SoundEffect.StingerCast, a.position, a.gameObject);
+    }
+
     // The storm brought down by the true Mjolnir: a bolt from the sky onto each (the server checked the sky).
     public static void Storm(string text)
     {

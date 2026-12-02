@@ -86,7 +86,8 @@ internal static class Discharge
         if (t != null && t.Alive)
         {
             to = t.Id.ToString(CultureInfo.InvariantCulture);
-            float damage = b.Tool != null ? b.Tool.Damage * Blast.HeadDamage(b) * Config.StreamDamagePerSecond * HitSeconds * Storm.Boost : 0f;
+            float damage = b.Tool != null ? b.Tool.Damage * Blast.HeadDamage(b) * Config.StreamDamagePerSecond * HitSeconds * Storm.Boost
+                * Conduction.Damage(t.Entity?.PrefabRoot ?? t.Entity, t.Aim) : 0f;
             if (damage > 0f && t.Health != null)
                 Core.Guard("stream hit", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
         }

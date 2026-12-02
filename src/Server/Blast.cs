@@ -49,7 +49,8 @@ internal static class Blast
             if (Foes.Shielded(b, health) || !Done.Add(health)) continue;
             float t = Mathf.Clamp01(Vector3.Distance(c.bounds.ClosestPoint(at), at) / radius);
             float effectiveness = Mathf.Lerp(1f, Mathf.Clamp01(Config.BlastEdge), t);
-            var hit = new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, effectiveness);
+            float d = damage * Conduction.Damage(health.Entity?.PrefabRoot ?? health.Entity, c.bounds.center);
+            var hit = new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, d, d, 1f, effectiveness);
             try
             {
                 health.DetectImpact(hit);

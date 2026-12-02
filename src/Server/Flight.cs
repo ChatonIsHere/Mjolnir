@@ -594,6 +594,7 @@ internal static class Flight
         {
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer caught by {(gripGap <= Config.CatchRadius ? "the handle" : "waiting")}: handle {gripGap:F2} m from the hand"
                 + $"{(b.UprightSince > 0f ? $", {now - b.UprightSince:F2} s upright" : "")}.");
+            if (gripGap <= Config.CatchRadius) PerfectCatch(b, now);
             Catch(b);
             return;
         }
@@ -665,6 +666,7 @@ internal static class Flight
             if (eta <= Config.CatchLeadSeconds)
             {
                 b.CatchSounded = true;
+                b.CatchDueAt = now + Mathf.Max(0f, eta) + SoundLatency;
                 Wire.Sound(SoundId.Catch, b.Entity.Identifier, true, Mathf.Max(0f, Config.CatchLeadSeconds - eta));
                 if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer is {eta:F2} s from the hand ({distance:F1} m): catch sound from {Config.CatchLeadSeconds - eta:F2} s in.");
             }
@@ -894,6 +896,27 @@ internal static class Flight
         if (dv.sqrMagnitude > max * max) dv *= max / dv.magnitude;
         body.velocity = v + dv;
     }
+
+    // Caught by the handle on the beat of the catch sound: a thump in the hand and, with Thor, a little charge back.
+    private static void PerfectCatch(Bound b, float now)
+    {
+        var caller = b.Caller;
+        if (!b.CatchSounded || caller?.UserInfo == null || caller.UserInfo.Identifier != b.Owner || b.Entity == null) return;
+        float off = now - b.CatchDueAt;
+        if (Mathf.Abs(off) > Config.PerfectCatchSeconds) return;
+        bool thor = Skill.Level(caller) >= 2 || Odin.IsOn(caller);
+        if (thor && Config.PerfectCatchCharge > 0f)
+        {
+            b.Overcharge = Mathf.Min(1f, b.Overcharge + Config.PerfectCatchCharge);
+            b.OverchargedUntil = now + Config.OverchargeSeconds;
+            Binding.SendCharge(b);
+        }
+        Wire.Send(caller, WireKind.Called, b.Entity.Identifier, true, level: PerfectLevel);
+        Core.Log.Msg($"{b.OwnerName} caught their hammer on the beat ({off * 1000f:+0;-0} ms){(thor ? $": charge {b.Overcharge:P0}" : "")}.");
+    }
+
+    // Wire Called with this level: a perfect catch (1 and 2 are the calling hand, left and right).
+    public const uint PerfectLevel = 3;
 
     private static void Catch(Bound b)
     {

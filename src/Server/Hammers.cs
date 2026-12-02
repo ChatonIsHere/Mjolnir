@@ -142,6 +142,8 @@ internal sealed class Bound
     public float UprightSince;
     // A call: the catch sound has started (timed to end on the catch), and whether it's being caught now.
     public bool CatchSounded;
+    // When the catch sound's catch lands (server time): caught by the handle this close to it is a perfect catch.
+    public float CatchDueAt;
     public bool Catching;
     // The next impact of a throw lets the charge out as a lightning blast, bigger the more it built.
     public bool Overcharged => Overcharge > 0f;
@@ -185,6 +187,8 @@ internal sealed class Bound
     // stun if its own runs out).
     public bool WasHeld, HeadHeavy, Dropped, Resting;
     public float DropVy;
+    // When Drop next looks whether it has fallen out of the world.
+    public float NextLostLook;
     public NetworkEntity StandOn;
     public Transform StandPart;
     public Vector3 StandOffset, StandRoot;

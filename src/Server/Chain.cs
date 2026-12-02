@@ -28,14 +28,20 @@ internal static class Chain
         // From inside the struck creature (its middle), so the sight line to the next doesn't stop on its own skin.
         var body = first.GetComponentInChildren<Collider>();
         var from = body != null ? body.bounds.center : at;
-        int struck = 0;
+        int struck = 0, conducting = 0;
+        // Conduction: from something in water, in the rain or holding metal, it leaps further.
+        float leap = Conduction.Reach(first, from);
         for (int i = 0; i < jumps; i++)
         {
             // Any way round: a level direction and a 180 degree cone.
-            var t = Targets.Find(b, from, Vector3.forward, b.Flight, reach, 180f);
+            var t = Targets.Find(b, from, Vector3.forward, b.Flight, reach * leap, 180f);
             if (t == null || t.Health == null) break;
             b.Targeted.Add(t.Id);
-            float d = damage * Mathf.Pow(Falloff, i);
+            var root = t.Entity?.PrefabRoot ?? t.Entity;
+            float conducts = Conduction.Damage(root, t.Aim);
+            leap = conducts > 1f ? Conduction.ReachX : 1f;
+            if (conducts > 1f) conducting++;
+            float d = damage * Mathf.Pow(Falloff, i) * conducts;
             Core.Guard("chain hit", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, d, d, 1f, 1f)));
             Ids.Append(',').Append(t.Id);
             from = t.Aim;
@@ -45,6 +51,6 @@ internal static class Chain
         b.Overcharge = charge * 0.5f;
         if (b.Overcharge < 0.05f) Binding.EndOvercharge(b);
         else Binding.SendCharge(b);
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker chained lightning through {struck} more ({damage:F2} at first, {charge:P0} charged).");
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker chained lightning through {struck} more ({conducting} conducting, {damage:F2} at first, {charge:P0} charged).");
     }
 }
