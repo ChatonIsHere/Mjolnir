@@ -174,12 +174,14 @@ internal sealed class Bound
 
     // Made kinematic because only other players hold it.
     public bool Pinned;
-    // Heavy (Drop.cs): held last step, its weight moved toward the head, its fall speed last step, and resting on a
-    // stunned creature it pins (where and how turned on it, where the creature was, its walker's power to give back,
-    // the next fresh stun if its own runs out).
-    public bool WasHeld, HeadHeavy, Resting;
+    // Heavy (Drop.cs): held last step, its weight moved toward the head, let go of from a hand and not landed yet (only
+    // that can pin), its fall speed last step, and resting on a stunned creature it pins (the creature, the body part it
+    // sticks to, where and how turned on that part, where it was last put, its walker's power to give back, the next fresh
+    // stun if its own runs out).
+    public bool WasHeld, HeadHeavy, Dropped, Resting;
     public float DropVy;
     public NetworkEntity StandOn;
+    public Transform StandPart;
     public Vector3 StandOffset, StandRoot;
     public Quaternion StandTurn = Quaternion.identity;
     public float StandPower = 1f, NextRestun;
@@ -187,6 +189,9 @@ internal sealed class Bound
     public Vector3 ClapHead;
     public float ClapAt, NextClap;
     public ImpactTool.OnCollidedHit Collided;
+    // Tassel.cs: a Rope Clump held at the handle's end, and when it was last there: let go of there, it ties on.
+    public Pickup TieRope;
+    public float TieSeen;
 
     public bool Flying => Mode != Mode.Idle;
 

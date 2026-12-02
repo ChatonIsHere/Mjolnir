@@ -83,14 +83,16 @@ internal static class Skill
         Dynamic(skill) = PracticeProps();
         // The practice area's pictures: throw the hammer hard, and it strikes the dummy.
         CustomSkillsAPI.Core.AddProfessionSkill(skill, PracticePictures());
-        // Heartcall's own branches (Ember and Furor Heartcaller) go one way; Mjolnir branches the other.
+        // Positions on the shrine are (depth, across, up), up from the table: Heartcall is at (0, 0.24, 0), its Ember and
+        // Furor Heartcaller up and out to (0.33, 0.24) and (0.51, 0.07), and Power Strike Plus straight up at (0, 0.35).
+        // Mjolnir climbs from Heartcall into the space above them all, never below the table (mjolnir tree lists them).
         var glyph = Glyph();
         Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, WorthyName, Cost, new List<uint> { heartcall.Hash }, SlotHash,
-            new Vector3(0f, 0.40f, -0.22f), ProgressionPath.Forging, glyph);
+            new Vector3(0f, 0.16f, 0.45f), ProgressionPath.Forging, glyph);
         ThorSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, ThorName, ThorCost, new List<uint> { SlotHash }, ThorSlotHash,
-            new Vector3(0f, 0.52f, -0.30f), ProgressionPath.Forging, glyph);
+            new Vector3(0f, 0.32f, 0.55f), ProgressionPath.Forging, glyph);
         FlightSlot = CustomSkillsAPI.Core.AddProgressionSlot(skill, FlightName, FlightCost, new List<uint> { ThorSlotHash }, FlightSlotHash,
-            new Vector3(0.12f, 0.58f, -0.30f), ProgressionPath.Forging, glyph);
+            new Vector3(0f, 0.50f, 0.46f), ProgressionPath.Forging, glyph);
         Instance = skill;
         Core.Log.Msg($"Mjolnir added to the Forging tree: {WorthyName} after {heartcall.Name} ({heartcall.Hash}), cost {Cost}, "
             + $"{ThorName} after it, cost {ThorCost}, and {FlightName} beside Thor, cost {FlightCost}.");

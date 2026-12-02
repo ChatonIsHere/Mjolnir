@@ -4,12 +4,15 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// The tassel: a Rope Clump touched to the end of a held bound hammer's handle, away from the head, ties on (short and
-// medium handles). The owner's game shows the game's own snap line as the rope comes near (TasselHint). Also tells
-// every game which hammers are bound and how (Wire State), on change and every StateSeconds.
+// The tassel: a Rope Clump held to the end of a held bound hammer's handle, away from the head, and let go of there ties
+// on (short and medium handles), as the game's own attachments do. The owner's game shows the game's own snap line while
+// the rope is there (TasselHint). Also tells every game which hammers are bound and how (Wire State), on change and every
+// StateSeconds.
 internal static class Tassel
 {
     private const float StateSeconds = 10f;
+    // Let go of within this long of being at the handle's end (s), it ties on: it starts to fall as the hand opens.
+    private const float LetGoSeconds = 0.4f;
     private const string RopeName = "Rope Clump";
 
     private static float _nextStates, _nextTie;
@@ -49,13 +52,32 @@ internal static class Tassel
             foreach (var b in Hammers.All) Send(b);
         }
         if (now < _nextTie) return;
-        _nextTie = now + 0.2f;
+        _nextTie = now + 0.1f;
         foreach (var b in Hammers.All)
-            if (!b.Tassel && !b.Trial && Fits(b) && b.Grip != null) TryTie(b);
+        {
+            if (b.Tassel || b.Trial || !Fits(b)) b.TieRope = null;
+            else if (b.TieRope != null && !b.TieRope.IsInteractedWith) LetGo(b, now);
+            else if (b.Grip != null) Near(b, now);
+        }
     }
 
-    // The owner holding it in one hand and a Rope Clump in the other, touching its handle.
-    private static void TryTie(Bound b)
+    // The rope it was held to has been let go of: tied on if that was just now, at the handle's end.
+    private static void LetGo(Bound b, float now)
+    {
+        var rope = b.TieRope;
+        b.TieRope = null;
+        if (rope == null || rope.Entity == null || rope.Entity.IsBeingDestroyed || now - b.TieSeen > LetGoSeconds) return;
+        rope.Entity.SceneDestroy();
+        b.Tassel = true;
+        Store.Track(b);
+        Store.Changed();
+        Send(b);
+        Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        Core.Log.Msg($"{b.OwnerName} tied a tassel on their hammer{(IsTrueMjolnir(b) ? ": it's the true Mjolnir" : "")}.");
+    }
+
+    // The owner holding it in one hand and a Rope Clump in the other, at its handle's end: noted, to tie on when let go.
+    private static void Near(Bound b, float now)
     {
         PlayerController pc = null;
         foreach (var interactor in b.Pickup.Interactors)
@@ -78,14 +100,8 @@ internal static class Tassel
             var rope = top.GetComponentInChildren<Collider>();
             var at = Recipes.Nearest(rope, end, top.transform.position);
             if ((at - end).sqrMagnitude > Recipes.TieMeters * Recipes.TieMeters) continue;
-            top.ForceDrop(isForcingClient: true);
-            top.Entity.SceneDestroy();
-            b.Tassel = true;
-            Store.Track(b);
-            Store.Changed();
-            Send(b);
-            Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
-            Core.Log.Msg($"{b.OwnerName} tied a tassel on their hammer{(IsTrueMjolnir(b) ? ": it's the true Mjolnir" : "")}.");
+            b.TieRope = top;
+            b.TieSeen = now;
             return;
         }
     }

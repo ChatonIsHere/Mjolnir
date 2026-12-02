@@ -45,8 +45,9 @@ Hebios Handle Naginata.
   sideways to send it off that way.
 - **It's heavy,** heaviest at the head. Let go of it in the air and it leans head down as it falls, falls faster and
   lands with a thud, then lies wherever it ends up.
-- **Pin** a creature that's down by setting your hammer on it, or letting it fall onto it: the hammer rests there as
-  it landed and the creature stays down until you lift the hammer or it dies. Only creatures that can be stunned
+- **Pin** a creature that's down by letting go of your hammer over it, head down, or setting it on it head first:
+  the hammer sticks where its head lands, on that part of the body, and the creature stays down until you lift the
+  hammer or it dies. Only a hammer let go of from your hand pins: a thrown or called one falling on a creature doesn't. Only creatures that can be stunned
   (Turabada, Babu, Gotera, Greater Gotera and Dragonfly), never players. A thrown hit stuns them for a moment, and so
   does a hit in the hand with a charged hammer (Power Strike or Thor's charge) or one heavy enough to knock things
   back; a Thunderclap stuns everything in its ring for longer.
@@ -79,8 +80,9 @@ Every part matters:
 ### Legendary hammers
 
 - **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Straight with a tassel. Binding it turns the handle
-  mythril too. Tie the tassel by touching a Rope Clump to the end of your bound hammer's handle, away from the head
-  (short and medium handles only). Holding both, the game's snap line shows where it goes and turns green when it will tie.
+  mythril too. Tie the tassel by holding a Rope Clump to the end of your bound hammer's handle, away from the head,
+  and letting go of the rope (short and medium handles only). Holding both, the game's snap line shows where it goes and
+  turns green when letting go will tie it.
   Charged with Thor, hold it, point and pull the trigger to stream lightning at the nearest creature you aim at, for
   as long as the charge lasts.
 - **Stormbreaker:** a mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve standing out to the
@@ -111,7 +113,7 @@ mode, which lets an admin hold, throw and call any hammer; a call goes to whiche
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
 `goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir or Stormbreaker, bound) and `learn` (the
-Mjolnir skills without spending points). `spin`, `fly`, `shape`, `fall`, `standing`, `stun` and `clap` are for testing.
+Mjolnir skills without spending points). `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`, `colliders` and `tree` are for testing.
 
 ## Settings
 

@@ -397,8 +397,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("fall", "Let go of the player's bound hammer this high (m) above the ground in front of them, head up, or above an entity (its id) to test pinning.")]
-    private static string DropCmd(Player player, float height = 2f, int entity = 0)
+    [Command("fall", "Let go of the player's bound hammer this high (m) above the ground in front of them, head up, or above an entity (its id) to test pinning; dropped false makes it fall as a thrown one does (it can't pin).")]
+    private static string DropCmd(Player player, float height = 2f, int entity = 0, bool dropped = true)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         var pc = player.PlayerController;
@@ -407,6 +407,8 @@ public static class Commands
         Drop.Unstand(b);
         if (b.Pickup.IsInteractedWith) b.Pickup.ForceDrop(isForcingClient: true);
         if (b.Pickup.IsDocked) b.Pickup.Undock(null, isScalingBack: true, 1);
+        // Not seen as let go of from the hand: dropped says how it falls.
+        b.WasHeld = false;
         var under = pc.PlayerFeetPosition + Vector3.ProjectOnPlane(pc.Head.forward, Vector3.up).normalized * 1.5f;
         if (entity != 0)
         {
@@ -428,7 +430,8 @@ public static class Commands
         b.Body.WakeUp();
         b.Entity.ForcePositionSync();
         b.DropVy = 0f;
-        return $"Dropped from {height:F1} m{(entity != 0 ? " over entity " + entity : "")}.";
+        b.Dropped = dropped;
+        return $"{(dropped ? "Dropped" : "Fell")} from {height:F1} m{(entity != 0 ? " over entity " + entity : "")}.";
     }
 
     [ServerOnly]
@@ -598,6 +601,30 @@ public static class Commands
         float c = Flight.Clearance(b);
         if (!float.IsNaN(c) && grip != null) s.Append($", ground y {grip.bounds.min.y - c:F2}");
         return s.ToString() + ".";
+    }
+
+    [Command("colliders", "An entity's colliders (its id): name, parent, trigger or solid, rigidbody, size.")]
+    private static string CollidersCmd(int entity)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        var root = e == null ? null : e.PrefabRoot ?? e;
+        if (root == null) return "No such entity.";
+        var s = new StringBuilder($"{root.SafeName}:");
+        foreach (var c in root.GetComponentsInChildren<Collider>(true))
+            s.Append($" {c.name} (in {c.transform.parent?.name ?? "-"}, {(c.isTrigger ? "trigger" : "solid")}{(c.enabled ? "" : ", off")}, "
+                + $"layer {LayerMask.LayerToName(c.gameObject.layer)}{(c.attachedRigidbody != null ? ", body" : "")}, {c.bounds.size:F2});");
+        return s.ToString();
+    }
+
+    [Command("tree", "Every slot of a skill tree (Forging if none is named) with its position on the shrine and what it needs.")]
+    private static string TreeCmd(ProgressionPath path = ProgressionPath.Forging)
+    {
+        var tree = ProfessionSkillTree.GetProfessionTree(path);
+        if (tree == null) return $"No {path} tree.";
+        var s = new StringBuilder($"{path}:");
+        foreach (var slot in tree.Slots)
+            s.Append($" {slot.Name} ({slot.Hash}) at {slot.Position:F2} after [{string.Join(",", slot.Dependencies ?? new List<uint>())}];");
+        return s.ToString();
     }
 
     [Command("learn", "Unlock the player's next Mjolnir skill slots (Worthy, Thor, Stormrider) without spending points, as far as they're allowed.")]

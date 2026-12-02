@@ -38,7 +38,12 @@ internal static class Recall
         public float PulseLength, PulseEnded = -10f;
         // This grip followed a quick one on the same hand: it calls wherever the hand is.
         public bool Double;
+        // Since when an empty hand has gripped without calling (-1: it isn't), and the next time to say why.
+        public float StuckSince = -1f, NextWhy;
     }
+
+    // An empty hand gripping this long (s) without calling gets the reason logged, at most every WhySeconds.
+    private const float WhyAfter = 2f, WhySeconds = 20f;
 
     private const float AfterHoldSeconds = 0.5f;
     // A quick grip is no longer than this, and the second must start this soon after it ends.
@@ -117,6 +122,7 @@ internal static class Recall
         if (pc != null && Hammers.OfOwner(id) is { } own && Weight.HeldBy(own, id)) s.LastHeldAt = Time.time;
         if (Time.time - s.LastHeldAt < AfterHoldSeconds) able = false;
         bool forced = Time.time < s.ForcedUntil;
+        Explain(player, pc, s, id, able);
         if (pc != null)
         {
             Learn(s, pc.LeftController, pc.Head.position);
@@ -168,6 +174,37 @@ internal static class Recall
         }
     }
 
+    // An empty hand that grips and grips without calling: the log says why, so a call that did nothing can be traced.
+    private static void Explain(Player player, PlayerController pc, State s, int id, bool able)
+    {
+        float now = Time.time;
+        var hand = pc == null ? null : Squeezed(pc.RightController) ? pc.RightController : Squeezed(pc.LeftController) ? pc.LeftController : null;
+        if (hand == null || s.Latched)
+        {
+            s.StuckSince = -1f;
+            return;
+        }
+        if (s.StuckSince < 0f) s.StuckSince = now;
+        if (now - s.StuckSince < WhyAfter || now < s.NextWhy) return;
+        s.NextWhy = now + WhySeconds;
+        var head = pc.Head.position;
+        var out_ = hand.transform.position - head;
+        string why = !Empty(hand, pc, s) ? "their game says that hand holds something"
+            : !pc.IsAlive ? "they're dead"
+            : !Playing(player) ? $"they're in the {player.StateManager?.CurrentStateType} state"
+            : !able && !Skill.Has(player) && !Odin.IsOn(id) ? "they don't have Worthy"
+            : !able ? "they held their hammer a moment ago"
+            : !Out(hand, head, s) && !s.Double ? $"the hand is {new Vector2(out_.x, out_.z).magnitude:F2} m out from the head (a call needs {Needed(s):F2}) "
+                + $"and {-out_.y:F2} m below it (at most {Config.RecallMaxDrop:F2})"
+            : $"it's held out but hasn't called (grip held {now - s.Since:F1} s, out {(s.OutSince < 0f ? 0f : now - s.OutSince):F1} s, "
+                + $"hammer {(Hammers.OfOwner(id) != null ? "loaded" : Store.Of(id) != null ? "parked" : "none")})";
+        Core.Log.Msg($"{player.UserInfo.Username} grips an empty {(hand == pc.LeftController ? "left" : "right")} hand but can't call: {why}.");
+    }
+
+    // Gripping with nothing in it as far as the server knows (the client may say otherwise).
+    private static bool Squeezed(Controller c) =>
+        c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip;
+
     // A command or test can call the hammer as if the hand were held out.
     public static bool Trigger(Player player, Controller hand, float holdSeconds = 30f)
     {
@@ -194,6 +231,7 @@ internal static class Recall
         if (b == null)
         {
             if (Store.Of(id) == null) return false;
+            Core.Log.Msg($"{player.UserInfo.Username} called their parked hammer: loading where it is.");
             s.Waiting = true;
             Store.LoadChunkOf(id);
             return true;

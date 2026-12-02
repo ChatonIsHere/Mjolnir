@@ -4,7 +4,7 @@ namespace Mjolnir;
 
 // Tying a tassel on looks like crafting: holding your untasselled bound hammer in one hand and a Rope Clump in the
 // other, the game's own snap line runs from the rope to the end of the handle as it comes near, with the game's joint
-// glow there, yellow, and green once it's close enough to tie (the server ties it then). Only short and medium handles
+// glow there, yellow, and green once it's close enough (let go of the rope then and the server ties it). Only short and medium handles
 // take one.
 internal static class TasselHint
 {
