@@ -174,6 +174,16 @@ internal sealed class Bound
 
     // Made kinematic because only other players hold it.
     public bool Pinned;
+    // Heavy (Drop.cs): held last step, its fall speed last step, and standing on its head, on the ground or on a
+    // stunned creature it pins (where on it, where the creature was, its walker's power to give back, the next stun).
+    public bool WasHeld, Standing;
+    public float DropVy;
+    public NetworkEntity StandOn;
+    public Vector3 StandOffset, StandRoot;
+    public float StandPower = 1f, NextRestun;
+    // Thunderclap (Clap.cs): the head where it was last measured and when (0: not watching), and the next allowed.
+    public Vector3 ClapHead;
+    public float ClapAt, NextClap;
     public ImpactTool.OnCollidedHit Collided;
 
     public bool Flying => Mode != Mode.Idle;
@@ -249,6 +259,7 @@ internal static class Hammers
         Discharge.Stop(b);
         Mjolnir.Tassel.Unsent(b);
         if (forget) Mjolnir.Tassel.Untie(b);
+        Drop.Unstand(b);
         Weight.Release(b);
         Binding.Disempower(b);
         Binding.EndOvercharge(b);

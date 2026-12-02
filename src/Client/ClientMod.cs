@@ -132,6 +132,13 @@ public class ClientMod : MelonMod
                 if (m.On) Mixer.Play((SoundId)m.Level, m.Entity, m.Millis / 1000f);
                 else Mixer.Stop((SoundId)m.Level, m.Entity);
                 break;
+            case WireKind.Slam:
+                if (Heads.Of(m.Entity) is { } slam)
+                {
+                    if (m.Level == 2) Lightning.Shock(slam.position);
+                    Sounds.At(m.Level == 2 ? SoundEffect.TurabadaGroundSlamLarge : SoundEffect.TurabadaHeavySteps, slam.position, slam.gameObject);
+                }
+                break;
             case WireKind.Shock:
                 if (Heads.Of(m.Entity) is { } hit)
                 {

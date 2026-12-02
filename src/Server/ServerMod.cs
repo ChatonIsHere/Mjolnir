@@ -113,6 +113,7 @@ public class ServerMod : MelonMod
         Core.Guard("tassel", Tassel.Tick);
         Core.Guard("storm", Storm.Tick);
         Core.Guard("foes", Foes.Tick);
+        Core.Guard("stun", Stun.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
@@ -152,6 +153,8 @@ public class ServerMod : MelonMod
                 Discharge.Tick(b, dt);
                 ThorFlight.Tick(b);
                 Forge.Tick(b, dt);
+                Clap.Tick(b);
+                Drop.Tick(b);
                 Leash.Tick(b);
             }
             catch (Exception e)

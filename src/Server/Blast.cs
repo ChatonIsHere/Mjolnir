@@ -46,8 +46,7 @@ internal static class Blast
             if (detector == null || !detector.HasHealth) continue;
             var health = detector.HealthTarget;
             if (health == null || !health.enabled || health.Health <= 0f) continue;
-            if (health is PlayerHealth ph && ph.Player?.NetworkPlayer?.UserInfo is { } victim && b.Spares(victim.Identifier)) continue;
-            if (!Done.Add(health)) continue;
+            if (Foes.Shielded(b, health) || !Done.Add(health)) continue;
             float t = Mathf.Clamp01(Vector3.Distance(c.bounds.ClosestPoint(at), at) / radius);
             float effectiveness = Mathf.Lerp(1f, Mathf.Clamp01(Config.BlastEdge), t);
             var hit = new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, effectiveness);
@@ -85,9 +84,7 @@ internal static class Blast
             if (detector == null) detector = c.GetComponentInParent<ImpactDetector>();
             if (detector == null || !detector.HasHealth) continue;
             var health = detector.HealthTarget;
-            if (health == null || !health.enabled || health.Health <= 0f || !Done.Add(health)) continue;
-            if (health is PlayerHealth ph && (ph.Player?.NetworkPlayer?.UserInfo is not { } victim || b.Spares(victim.Identifier)
-                || !Targets.Pvp)) continue;
+            if (health == null || !health.enabled || health.Health <= 0f || Foes.Shielded(b, health) || !Done.Add(health)) continue;
             var root = health.Entity?.PrefabRoot ?? health.Entity;
             if (root == null || b.Targeted.Contains(root.Identifier)) continue;
             float damage = b.Tool.Damage * HeadDamage(b) * Flight.DistanceMultiplier(b);

@@ -30,7 +30,12 @@ internal static class ThorFlight
             Show(b, player, m.Text);
         }
         else if (m.On) Launch(b, player, m.Text);
-        else if (b.FlightPlayer == player) End(b, "landed");
+        else if (b.FlightPlayer == player)
+        {
+            End(b, "landed");
+            // Landing with a charge: a Thunderclap where they land.
+            if (b.Overcharged && !b.Stormbreaker && player.PlayerController is { } pc) Clap.Go(b, pc.PlayerFeetPosition);
+        }
     };
 
     // The spin now, as the owner's game measures it. It counts only while the strapped hammer is in their hand.

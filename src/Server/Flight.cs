@@ -401,7 +401,7 @@ internal static class Flight
     public static Collider FindGrip(Bound b) => Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle) ? Recipes.Grip(handle) : null;
 
     // Turns the head axis toward the wanted way, plus any extra spin.
-    private static void Face(Rigidbody body, Vector3 axis, Vector3 want, Vector3 extra)
+    internal static void Face(Rigidbody body, Vector3 axis, Vector3 want, Vector3 extra)
     {
         Quaternion.FromToRotation(axis, want).ToAngleAxis(out float angle, out var turn);
         if (angle > 180f) angle -= 360f;
@@ -460,7 +460,7 @@ internal static class Flight
         Ground(b, b.Body.worldCenterOfMass, 40f, out float y) ? Lowest(b, b.Body.position.y) - y : float.NaN;
 
     // The bottom of its lowest solid collider (a long handle is often several boxes, so not just the biggest one).
-    private static float Lowest(Bound b, float otherwise)
+    internal static float Lowest(Bound b, float otherwise)
     {
         if (b.Solids == null)
         {
@@ -522,7 +522,7 @@ internal static class Flight
         return best < float.MaxValue;
     }
 
-    private static Vector3 HeadAxis(Bound b)
+    internal static Vector3 HeadAxis(Bound b)
     {
         if (!Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle)) return b.HeadAxis;
         // Along the handle, pointing from the middle of the handle to the middle of the head. (Not from the centre of

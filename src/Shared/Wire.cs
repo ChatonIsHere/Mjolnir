@@ -82,6 +82,8 @@ internal enum WireKind : uint
     // Client to server: this player's own settings (Entity: bit 1, call with a double grip), sent on joining, on a
     // change and every 30 s. They only change how things work for the sender.
     Prefs = 28,
+    // Server to client: the hammer hit the ground hard (Level 1: a heavy hammer's thud; 2: a Thunderclap).
+    Slam = 29,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -197,7 +199,7 @@ internal static class Wire
             message.Text ??= "";
             stream.SerializeString(ref message.Text, Stream.StringEncoding.UTF8);
         }
-        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called or WireKind.SpinShow) stream.SerializeBits(ref message.Level, 7);
+        if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called or WireKind.SpinShow or WireKind.Slam) stream.SerializeBits(ref message.Level, 7);
         if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;

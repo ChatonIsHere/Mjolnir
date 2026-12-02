@@ -16,7 +16,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
@@ -376,7 +376,7 @@ public static class Commands
 
     [ServerOnly]
     [Command("drop", "Make the player let go of whatever is in their hands.")]
-    private static string Drop(Player player)
+    private static string DropHands(Player player)
     {
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
@@ -394,6 +394,76 @@ public static class Commands
         b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
         Binding.SetOvercharge(b, level);
         return $"{player.UserInfo.Username}'s hammer is empowered for {Config.EmpowerSeconds:F0} s and {b.Overcharge:P0} charged.";
+    }
+
+    [ServerOnly]
+    [Command("fall", "Let go of the player's bound hammer this high (m) above the ground in front of them, head up, or above an entity (its id) to test pinning.")]
+    private static string DropCmd(Player player, float height = 2f, int entity = 0)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var pc = player.PlayerController;
+        if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
+        Flight.Stop(b);
+        Drop.Unstand(b);
+        if (b.Pickup.IsInteractedWith) b.Pickup.ForceDrop(isForcingClient: true);
+        if (b.Pickup.IsDocked) b.Pickup.Undock(null, isScalingBack: true, 1);
+        var under = pc.PlayerFeetPosition + Vector3.ProjectOnPlane(pc.Head.forward, Vector3.up).normalized * 1.5f;
+        if (entity != 0)
+        {
+            var target = NetworkSceneManager.Current?.GetEntity((uint)entity);
+            if (target == null) return "No such entity.";
+            under = (target.PrefabRoot ?? target).transform.position;
+        }
+        var at = under + Vector3.up * height;
+        b.HeadAxis = Flight.HeadAxis(b);
+        // Head up, the worst way round for it to land.
+        var rot = Quaternion.FromToRotation(b.Body.rotation * b.HeadAxis, Vector3.up) * b.Body.rotation;
+        b.Entity.transform.SetPositionAndRotation(at, rot);
+        b.Body.position = at;
+        b.Body.rotation = rot;
+        b.Body.isKinematic = false;
+        b.Body.useGravity = true;
+        b.Body.velocity = Vector3.zero;
+        b.Body.angularVelocity = Vector3.zero;
+        b.Body.WakeUp();
+        b.Entity.ForcePositionSync();
+        b.DropVy = 0f;
+        return $"Dropped from {height:F1} m{(entity != 0 ? " over entity " + entity : "")}.";
+    }
+
+    [ServerOnly]
+    [Command("standing", "Whether the player's bound hammer stands on its head, what it pins, and which way its head points.")]
+    private static string StandingCmd(Player player)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        var head = b.Body.rotation * b.HeadAxis;
+        return $"Standing {b.Standing}{(b.StandOn != null ? ", pinning " + b.StandOn.SafeName + (Stun.Stunned(b.StandOn) ? " (stunned)" : "") : "")}, "
+            + $"head {Vector3.Angle(head, Vector3.down):F0}° from straight down, kinematic {b.Body.isKinematic}, at {b.Body.position:F2}, "
+            + $"lowest {Flight.Clearance(b):F2} m above the ground.";
+    }
+
+    [ServerOnly]
+    [Command("stun", "Stun a creature (its entity id) for this long, as a heavy hit would, for tests.")]
+    private static string StunCmd(int entity, float seconds = 5f)
+    {
+        var target = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        if (target == null) return "No such entity.";
+        var root = target.PrefabRoot ?? target;
+        return Stun.Hit(root, seconds) ? $"Stunned {root.SafeName} for {seconds:F1} s." : $"{root.SafeName} ({Stun.AgentOf(root)?.GetType().Name ?? "not a creature"}) can't be stunned.";
+    }
+
+    [ServerOnly]
+    [Command("clap", "Charge the player's bound hammer (0-1) and let it out as a Thunderclap at their feet, as a slam or a flight's landing would, for tests.")]
+    private static string ClapCmd(Player player, float charge = 1f)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var pc = player.PlayerController;
+        if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
+        Binding.SetOvercharge(b, charge);
+        float was = b.Overcharge;
+        Clap.Go(b, pc.PlayerFeetPosition);
+        return $"Thunderclap at {pc.PlayerFeetPosition:F1} ({was:P0} charged); charge now {b.Overcharge:P0}.";
     }
 
     [ServerOnly]

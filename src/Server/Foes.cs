@@ -38,6 +38,12 @@ internal static class Foes
         _ => Of(b, player.UserInfo.Identifier),
     };
 
+    // Area hits (blasts, sweeps, Thunderclaps) leave out players this hammer may not go after: its own people, and
+    // anyone PvP or PlayerTargets rules out.
+    public static bool Shielded(Bound b, HealthObject health) =>
+        health is PlayerHealth ph && (ph.Player?.NetworkPlayer is not { UserInfo: { } victim } player || !Targets.Pvp
+            || b.Spares(victim.Identifier) || !Targetable(b, player));
+
     // Has its owner or thrower been in a fight with this player lately?
     public static bool Of(Bound b, int player) =>
         Fighting(b.Owner, player) || (b.Thrower?.UserInfo is { } thrower && Fighting(thrower.Identifier, player));
