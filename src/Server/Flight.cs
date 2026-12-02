@@ -137,7 +137,10 @@ internal static class Flight
         return true;
     }
 
-    // From more than SkyRouteMeters away, with open sky over both the hammer and the caller: up first, then down.
+    // From more than SkyRouteMeters away, with open sky over both the hammer and the caller, and the ground itself (a hill)
+    // between them: up over it first, then down. Otherwise it flies straight in, steering round trees and buildings.
+    private static readonly int Hill = LayerMask.GetMask("Terrain");
+
     private static void PlanSkyRoute(Bound b, Player caller)
     {
         b.SkyRoute = false;
@@ -146,9 +149,10 @@ internal static class Flight
         var pos = b.Body.position;
         float distance = Vector3.Distance(pos, head.position);
         if (distance < Config.SkyRouteMeters || !Sky.Open(pos) || !Sky.Open(head.position)) return;
+        if (!Physics.Linecast(pos + Vector3.up * 0.5f, head.position, Hill, QueryTriggerInteraction.Ignore)) return;
         b.SkyRoute = true;
-        b.SkyHeight = Mathf.Max(pos.y, head.position.y) + Mathf.Clamp(distance * 0.3f, 20f, 60f);
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer takes the sky route: up to {b.SkyHeight:F0} m, then down.");
+        b.SkyHeight = Mathf.Max(pos.y, head.position.y) + Mathf.Clamp(distance * 0.2f, 15f, 40f);
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer takes the sky route over the hill in the way: up to {b.SkyHeight:F0} m, then down.");
     }
 
     // A flick up: rise to grabbing height where it is and hang there a while, handle down.
