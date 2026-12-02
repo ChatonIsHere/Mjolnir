@@ -38,6 +38,10 @@ internal static class BoundView
     }
 
     // Our own Stormbreaker, if we have one here.
+    // Ours, with no tassel yet.
+    public static bool IsMineUnstrapped(uint entity) =>
+        Known.TryGetValue(entity, out var s) && (s.Flags & (uint)(HammerFlags.Tassel | HammerFlags.Yours)) == (uint)HammerFlags.Yours;
+
     public static uint MyStormbreaker()
     {
         const uint mine = (uint)(HammerFlags.Stormbreaker | HammerFlags.Yours);
@@ -114,7 +118,7 @@ internal static class BoundView
             Undraw(s);
             s.Head = head.transform;
         }
-        var grip = Largest(handle.transform);
+        var grip = Recipes.Grip(handle);
         if (grip == null) return;
         var toHand = grip.bounds.center - head.transform.position;
         if (s.Marks == null && !Headless)
@@ -138,23 +142,6 @@ internal static class BoundView
     }
 
     private static bool Headless => Application.isBatchMode;
-
-    private static Collider Largest(Transform t)
-    {
-        Collider best = null;
-        float size = 0f;
-        foreach (var c in t.GetComponentsInChildren<Collider>())
-        {
-            if (c == null || c.isTrigger) continue;
-            float s = c.bounds.size.sqrMagnitude;
-            if (s > size)
-            {
-                best = c;
-                size = s;
-            }
-        }
-        return best;
-    }
 
     // A wrist strap: rope wound round the end of the handle, and a long loop hanging from it.
     private static GameObject TasselOn(Transform handle, Collider grip, Vector3 toHand)

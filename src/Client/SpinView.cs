@@ -119,7 +119,7 @@ internal static class SpinView
         var top = pickup?.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
         var recipe = top != null ? Recipes.Match(top) : null;
         if (recipe == null || !Recipes.Parts(top, recipe, out var head, out var handle)) return false;
-        var grip = Largest(handle.transform);
+        var grip = Recipes.Grip(handle);
         if (grip == null) return false;
         var t = top.transform;
         // The hammer's own frame: which way its head is, and where the strap's end of the handle is.
@@ -181,23 +181,6 @@ internal static class SpinView
         foreach (var slot in part.Slots)
             foreach (var sub in PartsOf(slot.ConnectedPart))
                 yield return sub;
-    }
-
-    private static Collider Largest(Transform t)
-    {
-        Collider best = null;
-        float size = 0f;
-        foreach (var c in t.GetComponentsInChildren<Collider>())
-        {
-            if (c == null || c.isTrigger) continue;
-            float s = c.bounds.size.sqrMagnitude;
-            if (s > size)
-            {
-                best = c;
-                size = s;
-            }
-        }
-        return best;
     }
 
     private static Vector3 Middle(Transform part)

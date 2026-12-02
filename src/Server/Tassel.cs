@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// The tassel: a Rope Clump touched to a held bound hammer's handle ties on (short and medium handles). Also tells
+// The tassel: a Rope Clump touched to the end of a held bound hammer's handle, away from the head, ties on (short and
+// medium handles). The owner's game shows the game's own snap line as the rope comes near (TasselHint). Also tells
 // every game which hammers are bound and how (Wire State), on change and every StateSeconds.
 internal static class Tassel
 {
-    private const float TieMeters = 0.15f;
     private const float StateSeconds = 10f;
     private const string RopeName = "Rope Clump";
 
@@ -73,8 +73,11 @@ internal static class Tassel
             if (hand?.Interactor?.InteractingWith is not Pickup held) continue;
             var top = held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
             if (top == b.Pickup || top.Entity == null || top.Entity.name.IndexOf(RopeName, StringComparison.OrdinalIgnoreCase) < 0) continue;
-            var at = top.transform.position;
-            if ((b.Grip.ClosestPoint(at) - at).sqrMagnitude > TieMeters * TieMeters) continue;
+            if (!Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle)) return;
+            var end = Recipes.Pommel(head, handle, b.Grip);
+            var rope = top.GetComponentInChildren<Collider>();
+            var at = Recipes.Nearest(rope, end, top.transform.position);
+            if ((at - end).sqrMagnitude > Recipes.TieMeters * Recipes.TieMeters) continue;
             top.ForceDrop(isForcingClient: true);
             top.Entity.SceneDestroy();
             b.Tassel = true;

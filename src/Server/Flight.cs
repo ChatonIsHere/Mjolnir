@@ -397,24 +397,8 @@ internal static class Flight
     // Where a hand takes it: the middle of the handle (the middle of the hammer if the handle can't be found).
     private static Vector3 GripPoint(Bound b) => b.Grip != null ? b.Grip.bounds.center : b.Body.worldCenterOfMass;
 
-    // The handle's biggest solid collider.
-    public static Collider FindGrip(Bound b)
-    {
-        if (!Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle)) return null;
-        Collider best = null;
-        float size = 0f;
-        foreach (var c in handle.GetComponentsInChildren<Collider>())
-        {
-            if (c == null || c.isTrigger) continue;
-            float s = c.bounds.size.sqrMagnitude;
-            if (s > size)
-            {
-                best = c;
-                size = s;
-            }
-        }
-        return best;
-    }
+    // The handle's biggest solid collider of its own.
+    public static Collider FindGrip(Bound b) => Recipes.Parts(b.Pickup, b.Recipe, out _, out var handle) ? Recipes.Grip(handle) : null;
 
     // Turns the head axis toward the wanted way, plus any extra spin.
     private static void Face(Rigidbody body, Vector3 axis, Vector3 want, Vector3 extra)

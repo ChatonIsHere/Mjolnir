@@ -52,7 +52,8 @@ internal static class Hits
     private static void Swung(Bound b, ImpactDetector detector, ImpactHitWithTool hit)
     {
         var health = detector.HealthTarget;
-        if (health == null || health.Health <= 0f || Storm.Strength <= 0f || !Weight.HeldBy(b, b.Owner)) return;
+        if (health == null || health.Health <= 0f || !Weight.HeldBy(b, b.Owner)) return;
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName} hit {(health.Entity?.PrefabRoot ?? health.Entity)?.SafeName} with their hammer in hand.");
         Storm.Strike(b, hit.Point, health);
     }
 

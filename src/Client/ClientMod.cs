@@ -190,6 +190,7 @@ public class ClientMod : MelonMod
         FlyView.Tick();
         StreamView.Tick();
         ChainView.Tick();
+        TasselHint.Tick();
         Lift.Tick();
         Hands.Tick();
         Bolts();
@@ -236,6 +237,7 @@ public class ClientMod : MelonMod
         FlyView.Clear();
         StreamView.Clear();
         ChainView.Clear();
+        TasselHint.Clear();
         Lift.Clear();
         Overcharged.Clear();
         NextBolt.Clear();

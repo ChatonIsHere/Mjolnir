@@ -519,6 +519,12 @@ public static class Commands
         if (head != null) s.Append($", head {head.name} at y {head.transform.position.y:F2}");
         if (grip != null) s.Append($", handle collider {grip.name} ({grip.GetType().Name}) y {grip.bounds.min.y:F2} to {grip.bounds.max.y:F2}");
         if (handle != null) s.Append($", handle part {handle.name} at y {handle.transform.position.y:F2}");
+        if (head != null && handle != null && grip != null)
+        {
+            var end = Recipes.Pommel(head, handle, grip);
+            var mid = Recipes.Middle(head);
+            s.Append($", a tassel ties at {end:F2}, {Vector3.Distance(end, mid):F2} m from the head's middle {mid:F2} (the grip's middle is {Vector3.Distance(grip.bounds.center, mid):F2} m from it)");
+        }
         float c = Flight.Clearance(b);
         if (!float.IsNaN(c) && grip != null) s.Append($", ground y {grip.bounds.min.y - c:F2}");
         return s.ToString() + ".";
@@ -538,6 +544,13 @@ public static class Commands
             got.Add(slot.Name);
         }
         return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now (they may need Heartcall first).";
+    }
+
+    [Command("storm", "Pretend there's a storm this strong (0-1; rain at its height is 1) for Thor's lightning, or -1 to go back to TownRain's weather, for tests.")]
+    private static string StormCmd(float strength)
+    {
+        Storm.Pretend(strength);
+        return Storm.Strength > 0f ? $"Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "No storm.";
     }
 
     [Command("spin", "Set how spun up (0-1) the player's strapped hammer is, as their game would report it, for tests.")]
@@ -650,6 +663,7 @@ public static class Commands
         }
         var aimed = Odin.IsOn(player) ? Odin.Aimed(pc, pc.RightController) : null;
         return Hand("Left", pc.LeftController) + "\n" + Hand("Right", pc.RightController)
+            + $"\n{Recall.ReachOf(player.UserInfo.Identifier)}"
             + $"\nState {player.StateManager?.CurrentStateType}{(Recall.Playing(player) ? "" : " (no gestures)")}"
             + (Odin.IsOn(player) ? $", Odin mode: the right arm points at {(aimed != null ? aimed.OwnerName + "'s hammer" : "no hammer")}" : "");
     }

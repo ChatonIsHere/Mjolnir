@@ -21,6 +21,8 @@ internal static class Storm
     private static MethodInfo _status;
     private static float _next;
     private static int _logged = -1;
+    // A storm made up from the console (mjolnir storm), or below 0 for TownRain's own.
+    private static float _pretend = -1f;
     private static readonly StringBuilder Ids = new();
     private static readonly List<uint> Added = new();
     // How often one hammer can call the storm down (a flurry of swings calls it once).
@@ -42,7 +44,8 @@ internal static class Storm
         if (now < _next) return;
         _next = now + Every;
         if (!_looked) Look();
-        Strength = Read(now, out string what);
+        string what = "a made-up storm";
+        Strength = _pretend >= 0f ? _pretend : Read(now, out what);
         What = what;
         int step = Mathf.RoundToInt(Strength * 4f);
         if (step == _logged) return;
@@ -77,17 +80,39 @@ internal static class Storm
             var t = Targets.Find(b, from, Vector3.forward, b.Flight, reach, 180f);
             if (t == null) break;
             if (b.Targeted.Add(t.Id)) Added.Add(t.Id);
-            if (t.Health == null || !Sky.Open(t.Aim)) continue;
+            if (t.Health == null || !Sky.Open(Above(t))) continue;
             Core.Guard("storm strike", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
             if (Ids.Length > 0) Ids.Append(',');
             Ids.Append(t.Id);
             hit++;
         }
         foreach (var id in Added) b.Targeted.Remove(id);
+        int looked = Added.Count;
         Added.Clear();
-        if (hit == 0) return;
+        if (hit == 0)
+        {
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir hit in a storm, but no one else within {reach:F0} m was under open sky ({looked - 1} looked at).");
+            return;
+        }
         Wire.SendToAll(WireKind.StormStrike, b.Entity.Identifier, true, text: Ids.ToString());
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir called the storm down on {hit} more ({damage:F2} each, {What}).");
+    }
+
+    // Just over the top of it: its own head and back aren't its roof.
+    private static Vector3 Above(Target t)
+    {
+        var root = t.Entity.PrefabRoot ?? t.Entity;
+        float top = t.Aim.y;
+        foreach (var c in root.GetComponentsInChildren<Collider>())
+            if (c != null && !c.isTrigger) top = Mathf.Max(top, c.bounds.max.y);
+        return new Vector3(t.Aim.x, top + 0.2f, t.Aim.z);
+    }
+
+    public static void Pretend(float strength)
+    {
+        _pretend = strength < 0f ? -1f : Mathf.Clamp01(strength);
+        _next = 0f;
+        Tick();
     }
 
     private static void Look()

@@ -15,18 +15,20 @@ internal static class Config
 {
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
-        _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop,
+        _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles;
-    private static MelonPreferences_Entry<bool> _debug;
+    private static MelonPreferences_Entry<bool> _debug, _recallDouble;
 
     public static float ThrowSpeed => _throwSpeed.Value;
     public static float MaxThrowSpeed => _maxThrowSpeed.Value;
     public static float RecallHoldSeconds => _recallHold.Value;
     public static float RecallGrip => _recallGrip.Value;
     public static float RecallReach => _recallReach.Value;
+    public static float RecallReachShare => UnityEngine.Mathf.Clamp(_recallShare.Value, 0.3f, 1f);
+    public static bool RecallDoubleGrip => _recallDouble.Value;
     public static float RecallMaxDrop => _recallDrop.Value;
     public static float CatchRadius => _catchRadius.Value;
     public static float LockGiveUpSeconds => _lockGiveUp.Value;
@@ -110,6 +112,8 @@ internal static class Config
         _recallHold = Entry("RecallHoldSeconds", 0.5f, "How long the grip must be held, arm out and hand empty, to call the hammer.");
         _recallGrip = Entry("RecallGrip", 0.7f, "How far (0-1) the grip must be squeezed.");
         _recallReach = Entry("RecallReach", 0.4f, "How far (m) the hand must be from the head sideways or forward.");
+        _recallShare = Entry("RecallReachShare", 0.8f, "How much of their own reach (the furthest out they've held a hand) a player's arm must be out to call; RecallReach is the most it asks.");
+        _recallDouble = _cat.CreateEntry("RecallDoubleGrip", true, null, "Call from anywhere with a quick grip and let go, then grip and hold, on an empty hand.");
         _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer that hasn't moved a metre in this long jumps to near the caller.");
         _recallHard = Entry("RecallHardSeconds", 15f, "A called hammer still on its way after this long jumps to near the caller, however it's doing.");

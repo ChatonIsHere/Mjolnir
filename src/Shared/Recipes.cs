@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Alta.Crafting;
+using UnityEngine;
 
 namespace Mjolnir;
 
@@ -209,6 +210,75 @@ internal static class Recipes
     {
         Match(pickup, out _, out var axe);
         return axe;
+    }
+
+    // How close a Rope Clump must come to a handle's end (Pommel) to tie on as a tassel.
+    public const float TieMeters = 0.12f;
+
+    // The point of a collider nearest a point (a concave mesh can't say: its bounds do instead), or fallback.
+    public static Vector3 Nearest(Collider c, Vector3 to, Vector3 fallback) =>
+        c == null ? fallback : c is MeshCollider { convex: false } ? c.bounds.ClosestPoint(to) : c.ClosestPoint(to);
+
+    // A part's own solid colliders, not those of parts joined onto it (a handle's children include the head).
+    private static bool Own(Collider c, CraftingPart part) =>
+        c != null && c.enabled && c.gameObject.activeInHierarchy && !c.isTrigger && c.GetComponentInParent<CraftingPart>() == part;
+
+    // A part's biggest solid collider of its own: a handle's grip.
+    public static Collider Grip(CraftingPart part)
+    {
+        Collider best = null;
+        float size = 0f;
+        if (part == null) return null;
+        foreach (var c in part.GetComponentsInChildren<Collider>())
+        {
+            if (!Own(c, part)) continue;
+            float s = c.bounds.size.sqrMagnitude;
+            if (s > size)
+            {
+                best = c;
+                size = s;
+            }
+        }
+        return best;
+    }
+
+    // The middle of a part's own solid colliders (its transform if it has none).
+    public static Vector3 Middle(CraftingPart part)
+    {
+        bool any = false;
+        var box = new Bounds();
+        foreach (var c in part.GetComponentsInChildren<Collider>())
+        {
+            if (!Own(c, part)) continue;
+            if (any) box.Encapsulate(c.bounds);
+            else box = c.bounds;
+            any = true;
+        }
+        return any ? box.center : part.transform.position;
+    }
+
+    // The end of the handle away from the head, where a tassel ties on: along the handle from its grip, the last of
+    // its own colliders.
+    public static Vector3 Pommel(CraftingPart head, CraftingPart handle, Collider grip)
+    {
+        var mid = grip.bounds.center;
+        var away = handle.LengthAxis.sqrMagnitude > 0.0001f ? handle.LengthAxis.normalized : (mid - Middle(head)).normalized;
+        if (Vector3.Dot(Middle(head) - mid, away) > 0f) away = -away;
+        var far = mid + away * 3f;
+        var end = Nearest(grip, far, mid);
+        float best = (end - far).sqrMagnitude;
+        foreach (var c in handle.GetComponentsInChildren<Collider>())
+        {
+            if (c == grip || !Own(c, handle)) continue;
+            var p = Nearest(c, far, mid);
+            float d = (p - far).sqrMagnitude;
+            if (d < best)
+            {
+                best = d;
+                end = p;
+            }
+        }
+        return end;
     }
 
     // The head and handle of a matched hammer, whichever is the top part.

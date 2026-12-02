@@ -17,6 +17,8 @@
          TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
+    <!-- The game's crafting settings (GlobalSettings<PickupTypeSettings>): the snap line shown for tying a tassel. -->
+    <Reference Include="Alta.Global.Runtime" HintPath="$(Managed)Alta.Global.Runtime.dll" Private="false" />
     <!-- Runeworks, the shared effects library (required): Mjolnir's lightning and the open-sky check. -->
     <Reference Include="Runeworks.Client" HintPath="lib\Runeworks.Client.dll" Private="false" />
     <Reference Include="TabletUILib" HintPath="lib\TabletUILib.dll" Private="false" />

@@ -5,7 +5,9 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Calling the hammer back, read on the server from each player's synced hands: an empty hand held out, gripping,
-// for half a second. Letting go before it arrives drops it where it is. A quick flick of a gripping hand in the first
+// for half a second. "Held out" is measured against the player's own arm: the furthest they've reached, so short arms
+// needn't stretch as far as long ones. Or, anywhere, a quick grip and let go, then grip and hold (RecallDoubleGrip).
+// Letting go before it arrives drops it where it is. A quick flick of a gripping hand in the first
 // half second of the grip, anywhere (held out or not), hovers the hammer or sends it off instead.
 internal static class Recall
 {
@@ -29,9 +31,20 @@ internal static class Recall
         public uint Busy;
         // When they last held their own hammer: no gestures while they hold it, nor just after it leaves their hand.
         public float LastHeldAt = -10f;
+        // The furthest out (m, level with the head or near it) either hand has been seen: their arm's reach.
+        public float Reach;
+        // The last grip that ended without doing anything: which hand, how long it lasted and when it ended.
+        public Controller PulseHand;
+        public float PulseLength, PulseEnded = -10f;
+        // This grip followed a quick one on the same hand: it calls wherever the hand is.
+        public bool Double;
     }
 
     private const float AfterHoldSeconds = 0.5f;
+    // A quick grip is no longer than this, and the second must start this soon after it ends.
+    private const float PulseSeconds = 0.5f, PulseGap = 0.5f;
+    // An arm is learnt from reaches between these (a tracking glitch can't make calling impossible).
+    private const float LeastReach = 0.25f, MostReach = 0.9f;
 
     private static readonly Dictionary<int, State> States = new();
     private static readonly AccessTools.FieldRef<HandGestureController, float> GripAxis =
@@ -94,12 +107,25 @@ internal static class Recall
         if (pc != null && Hammers.OfOwner(id) is { } own && Weight.HeldBy(own, id)) s.LastHeldAt = Time.time;
         if (Time.time - s.LastHeldAt < AfterHoldSeconds) able = false;
         bool forced = Time.time < s.ForcedUntil;
+        if (pc != null)
+        {
+            Learn(s, pc.LeftController, pc.Head.position);
+            Learn(s, pc.RightController, pc.Head.position);
+        }
         // Once it grips, that hand is followed while it grips, wherever it goes.
         var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
         if (hand == null || (s.Hand != null && hand != s.Hand))
         {
             if (s.Latched && !s.Flicked) Released(id);
+            // A grip that did nothing: it may be the first of a double grip.
+            if (s.Since >= 0f && !s.Latched)
+            {
+                s.PulseHand = s.Hand;
+                s.PulseLength = Time.time - s.Since;
+                s.PulseEnded = Time.time;
+            }
             s.Hand = null;
+            s.Double = false;
             s.Since = -1f;
             s.OutSince = -1f;
             s.Latched = false;
@@ -113,9 +139,11 @@ internal static class Recall
         {
             s.Hand = hand;
             s.Since = now;
+            s.Double = Config.RecallDoubleGrip && s.PulseHand == hand && s.PulseLength <= PulseSeconds && now - s.PulseEnded <= PulseGap;
+            s.PulseHand = null;
         }
         if (!s.Latched && !forced && now - s.Since <= Config.RecallHoldSeconds && Flick(player, id, pc, hand, s, now)) return;
-        if (!Out(hand, pc.Head.position)) s.OutSince = -1f;
+        if (!s.Double && !Out(hand, pc.Head.position, s)) s.OutSince = -1f;
         else if (s.OutSince < 0f) s.OutSince = now;
         if (!s.Latched && s.OutSince >= 0f && now - s.Since >= Config.RecallHoldSeconds && now - s.OutSince >= Config.RecallHoldSeconds)
         {
@@ -209,8 +237,8 @@ internal static class Recall
         var head = pc.Head.position;
         Controller r = pc.RightController, l = pc.LeftController;
         bool rg = Grips(r, pc, s), lg = Grips(l, pc, s);
-        if (rg && Out(r, head)) return r;
-        if (lg && Out(l, head)) return l;
+        if (rg && Out(r, head, s)) return r;
+        if (lg && Out(l, head, s)) return l;
         return rg ? r : lg ? l : null;
     }
 
@@ -223,14 +251,31 @@ internal static class Recall
         c != null && c.Interactor != null && !c.Interactor.IsInteracting
         && (s.Busy & (c == pc.LeftController ? 1u : c == pc.RightController ? 2u : 0u)) == 0;
 
-    // Held out from the body, at least RecallReach sideways and not dropped below the head by more than RecallMaxDrop.
-    private static bool Out(Controller c, Vector3 head)
+    // Held out from the body, nearly as far as this player reaches (RecallReachShare of it, at most RecallReach), and
+    // not dropped below the head by more than RecallMaxDrop.
+    private static bool Out(Controller c, Vector3 head, State s)
     {
         var hand = c.transform.position;
         var out_ = hand - head;
-        float sideways = new Vector2(out_.x, out_.z).magnitude;
-        return sideways >= Config.RecallReach && head.y - hand.y <= Config.RecallMaxDrop;
+        return new Vector2(out_.x, out_.z).magnitude >= Needed(s) && head.y - hand.y <= Config.RecallMaxDrop;
     }
+
+    // How far out this player's hand must be to call. Until they've reached out once, RecallReach.
+    private static float Needed(State s) =>
+        s.Reach < LeastReach ? Config.RecallReach : Mathf.Min(Config.RecallReach, s.Reach * Config.RecallReachShare);
+
+    private static void Learn(State s, Controller c, Vector3 head)
+    {
+        if (c == null) return;
+        var out_ = c.transform.position - head;
+        if (head.y - c.transform.position.y > Config.RecallMaxDrop) return;
+        float sideways = new Vector2(out_.x, out_.z).magnitude;
+        if (sideways > s.Reach && sideways <= MostReach) s.Reach = sideways;
+    }
+
+    // For the grip command: the reach learnt and what a call needs now.
+    public static string ReachOf(int id) =>
+        States.TryGetValue(id, out var s) ? $"reach learnt {s.Reach:F2} m, a call needs {Needed(s):F2} m out" : "no reach learnt yet";
 
     // How far the grip is squeezed, 0 to 1: the grip axis, or with finger tracking the middle, ring and little fingers.
     public static float Grip(Controller c)

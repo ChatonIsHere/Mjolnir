@@ -34,7 +34,9 @@ Hebios Handle Naginata.
   hit once a throw, and the damage grows with the distance flown (from 5 m to the full bonus at 25 m). Thrown low or
   downward by mistake, it levels out half a metre above the ground instead of diving in (not while it chases a
   creature). Hammers that tumble spin in a true plane picked by how you threw: overarm head over handle, sidearm flat.
-- **Call it** by holding an empty hand out, gripping, for half a second. It flies back and turns upright for the
+- **Call it** by holding an empty hand out, gripping, for half a second. "Out" is measured against your own arm:
+  once you've reached out, most of your reach is enough, so shorter arms don't have to stretch as far. Or, from
+  anywhere, grip once quickly and let go, then grip and hold. It flies back and turns upright for the
   catch. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
 - **Flick** a gripping empty hand up to make it hover where it is (high enough for its handle, however long), or
   sideways to send it off that way.
@@ -64,7 +66,8 @@ Every part matters:
 ### Legendary hammers
 
 - **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Straight with a tassel. Binding it turns the handle
-  mythril too. Tie the tassel by touching a Rope Clump to your bound hammer's handle (short and medium handles only).
+  mythril too. Tie the tassel by touching a Rope Clump to the end of your bound hammer's handle, away from the head
+  (short and medium handles only). Holding both, the game's snap line shows where it goes and turns green when it will tie.
   Charged with Thor, hold it, point and pull the trigger to stream lightning at the nearest creature you aim at, for
   as long as the charge lasts.
 - **Stormbreaker:** a mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve standing out to the
@@ -117,6 +120,8 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `CombatSeconds` | 30 | A hammer homes on a player only if its owner hit them, or they hit its owner, within this many seconds. Creatures are always fair game. |
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
+| `RecallReach`, `RecallReachShare` | 0.4, 0.8 | How far (m) a hand must be out from the head to call: this share of the player's own reach, but never more than RecallReach. |
+| `RecallDoubleGrip` | true | Call from anywhere with a quick grip and let go, then grip and hold. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
 
 Each client has `SoundVolume` under `[MjolnirClient]`.
