@@ -30,7 +30,7 @@ internal static class Config
         _teleportAfter, _recallHard, _skyRoute, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
-        _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun, _pinRestun;
+        _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
 
@@ -104,7 +104,6 @@ internal static class Config
     public static float ClapDamage => System.Math.Max(0f, _clapDamage.Value);
     public static float ClapKnockbackMeters => System.Math.Max(0f, _clapKnock.Value);
     public static float ClapStunSeconds => System.Math.Max(0f, _clapStun.Value);
-    public static float PinRestunSeconds => System.Math.Max(0.5f, _pinRestun.Value);
     public static float StormSnowShare => UnityEngine.Mathf.Clamp01(_stormSnow.Value);
     public static float ThrowAcceleration => _throwAccel.Value;
     public static float DashAcceleration => _dashAccel.Value;
@@ -214,16 +213,15 @@ internal static class Config
         _flightSeconds = Entry("FlightSeconds", 10f, "Thor flight: the longest a flight lasts (s) before you're let down where you are.");
         _flightGravity = Entry("FlightGravity", 4.5f, "Thor flight: how fast (m/s per s) the arc bends back down (the game's own gravity is 9.8).");
         _heavyDrop = _cat.CreateEntry("HeavyDrop", true, null,
-            "Bound hammers let go of turn head down as they fall, land with a thud and stand on their heads, handle up, until picked up. Set down on a stunned creature, one pins it.");
+            "Bound hammers let go of are heavy at the head: they lean head down as they fall, fall faster and land with a thud, then lie where they land. Coming down on a stunned creature, one rests on it and keeps it down until lifted.");
         _dropGravity = Entry("DropGravity", 1.6f, "How much faster than the game's gravity a dropped bound hammer falls (1: the same).");
         _thudSpeed = Entry("ThudSpeed", 2.5f, "Landing at this speed (m/s) or more, a dropped bound hammer thuds.");
-        _stun = Entry("StunSeconds", 2f, "A hit from a hammer heavy enough to knock things back (KnockbackFromWeight) stuns the creature for this long (the kinds that can be stunned); 0: no stun.");
+        _stun = Entry("StunSeconds", 2f, "A thrown hit, or a hit in the hand from a charged hammer (Power Strike or overcharged) or one heavy enough to knock things back (KnockbackFromWeight), stuns the creature for at least this long (the kinds that can be stunned); 0: no stun.");
         _clapSpeed = Entry("ThunderclapSpeed", 3f, "Thunderclap: how fast (m/s) a charged hammer's head must be coming down when it meets the ground.");
         _clapRadius = Entry("ThunderclapRadius", 6f, "Thunderclap: the ring's reach (m) at full charge (half at none, more in a storm).");
         _clapDamage = Entry("ThunderclapDamage", 0.5f, "Thunderclap: damage at the centre at full charge, as a multiple of the head's own combat damage (less further out).");
         _clapKnock = Entry("ThunderclapKnockbackMeters", 2.5f, "Thunderclap: how far (m) it throws things outward at its centre at full charge.");
         _clapStun = Entry("ThunderclapStunSeconds", 5f, "Thunderclap: how long (s) it stuns creatures in the ring at full charge.");
-        _pinRestun = Entry("PinRestunSeconds", 2.5f, "A creature pinned under a standing hammer is stunned again this often (s) until the hammer is lifted.");
         _playerTargets = _cat.CreateEntry("PlayerTargets", "Fights", null,
             "Which players (PvP on) a hammer homes on, locks onto or chains to: Always (any player), Combat (players in the game's combat state) or Fights (only players in a fight with its owner: a hit either way within CombatSeconds).");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,

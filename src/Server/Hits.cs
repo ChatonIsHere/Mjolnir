@@ -54,7 +54,10 @@ internal static class Hits
         var health = detector.HealthTarget;
         if (health == null || health.Health <= 0f || !Weight.HeldBy(b, b.Owner)) return;
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName} hit {(health.Entity?.PrefabRoot ?? health.Entity)?.SafeName} with their hammer in hand.");
-        Heavy(b, health.Entity?.PrefabRoot ?? health.Entity);
+        // In the hand, a hit stuns if the hammer is heavy enough to knock things back, or carries a charge.
+        var holder = Weight.Holder(b);
+        if (b.Weight >= Config.KnockbackFromWeight || b.Overcharged || (holder != null && Charged(holder, b.Pickup, out _) != null))
+            Stun.Hit(health.Entity?.PrefabRoot ?? health.Entity, Config.StunSeconds);
         Storm.Strike(b, hit.Point, health);
     }
 
@@ -86,7 +89,8 @@ internal static class Hits
             + $"(base {hit.BaseHealthDamage:F2}, {hit.ImpactType}, DamageX {ImpactHit.DamageMultiplier:F2}, health x{hit.HealthMultiplier:F2}).");
         // Knocked back the way it was going (before the hit turned it), as far as its weight carries.
         if (target != null) Knockback.Push(b, target, b.LastVelocity, Knockback.Meters(b));
-        Heavy(b, target);
+        // A thrown hit stuns, whatever the hammer weighs.
+        Stun.Hit(target, Config.StunSeconds);
         if (target != null) Flight.Struck(b, target);
         // Practising: a throw that finds its mark completes the practice.
         if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);
@@ -94,12 +98,6 @@ internal static class Hits
         Storm.Strike(b, hit.Point, health);
         if (b.Overcharged) Blast.Charged(b, hit.Point, health, target);
         return true;
-    }
-
-    // A hammer heavy enough to knock things back stuns what it hits for a moment (the kinds that can be stunned).
-    private static void Heavy(Bound b, Alta.Networking.NetworkEntity target)
-    {
-        if (target != null && b.Weight >= Config.KnockbackFromWeight) Stun.Hit(target, Config.StunSeconds);
     }
 
     // The level-up burst, as feedback that the binding took.

@@ -3,23 +3,27 @@ using UnityEngine;
 
 namespace Mjolnir;
 
-// A bound hammer is heavy. Let go, it turns head down as it falls and falls faster; landing head first it thuds and
-// stands there, handle up, until it's picked up. Set down on a stunned creature it stands on it and keeps it down
-// (creatures only, never players) until it's lifted or the creature dies.
+// A bound hammer is heavy, and heaviest at the head. Let go, its weight sits toward the head, it leans head down as it
+// falls and falls faster, and lands with a thud, then lies wherever physics leaves it. Coming down on a stunned creature
+// (creatures only, never players), it rests on it as it fell and keeps it down until it's lifted or the creature dies.
 internal static class Drop
 {
     // Falling faster than this (m/s) counts as falling; landing at ThudSpeed or more thuds.
     private const float FallSpeed = 0.5f;
-    // Within this of straight down, it lands head first and can stand.
-    private const float StandDegrees = 50f;
-    // How far below the bottom of the head the ground may be for it to stand.
-    private const float StandGap = 0.25f;
-    // Clear of the ground by more than this, it's in the air and turns head down.
+    // Clear of the ground by more than this, it's in the air and leans head down.
     private const float AirMeters = 0.15f;
+    // How far toward the head its weight sits while it's loose (0: where the game puts it, 1: the head's middle).
+    private const float HeadShare = 0.6f;
+    // Leaning head down in the air: turn speed (rad/s) per radian off, at most MaxTurn, eased in at TurnEase (rad/s²).
+    private const float TurnGain = 4f, MaxTurn = 7f, TurnEase = 24f;
     // A pinned creature that has moved this far takes the hammer with it.
     private const float FollowMeters = 0.05f;
     // How near the head a stunned creature must be to be pinned, and how far into its body the head sinks.
     private const float PinReach = 0.6f, PinSink = 0.1f;
+    // It pins only head first (head within this of straight down), once its lowest point is this close to the body.
+    private const float PinDegrees = 80f, TouchMeters = 0.08f;
+    // A pinned creature's stun is kept this long ahead (s); if it ends anyway, it's stunned again at most this often.
+    private const float PinHold = 2f, PinRetry = 1f;
     private static readonly RaycastHit[] Hits = new RaycastHit[16];
     private static readonly Collider[] Found = new Collider[32];
 
@@ -42,38 +46,60 @@ internal static class Drop
         bool held = pickup.IsInteractedWith;
         bool released = b.WasHeld && !held;
         b.WasHeld = held;
-        if (b.Standing)
+        if (b.Resting)
         {
             if (b.Flying || held || pickup.IsDocked) Unstand(b);
-            else Stand(b);
+            else Rest(b);
             return;
         }
-        if (body == null || !Config.HeavyDrop || b.Flying || held || pickup.IsDocked || b.Pinned || body.isKinematic)
+        bool loose = body != null && Config.HeavyDrop && !b.Flying && !held && !pickup.IsDocked && !b.Pinned && !body.isKinematic;
+        HeadHeavy(b, loose);
+        if (!loose)
         {
             b.DropVy = 0f;
             return;
         }
         if (released) b.HeadAxis = Flight.HeadAxis(b);
         var v = body.velocity;
-        var head = body.rotation * b.HeadAxis;
-        bool headDown = Vector3.Angle(head, Vector3.down) <= StandDegrees;
-        // Set down gently, head down, on something it can stand on.
-        if (released && v.sqrMagnitude < 1f && headDown && TryStand(b, 0f)) return;
+        // Set down gently on a stunned creature.
+        if (released && v.sqrMagnitude < 1f && TryPin(b)) return;
         float was = b.DropVy;
         b.DropVy = v.y;
         // Landed: most of its fall stopped in one step.
         if (was < -FallSpeed * 3f && v.y > was * 0.4f)
         {
-            float speed = -was;
-            if (speed >= Config.ThudSpeed) Wire.SendToAll(WireKind.Slam, b.Entity.Identifier, true, level: 1);
-            if (headDown) TryStand(b, speed);
+            if (-was >= Config.ThudSpeed) Wire.SendToAll(WireKind.Slam, b.Entity.Identifier, true, level: 1);
             return;
         }
         if (v.y > -FallSpeed) return;
+        // Coming down onto a stunned creature (it would fall straight through: dropped things do).
+        if (TryPin(b)) return;
         if (!InAir(b)) return;
-        // In the air: head down, and heavier than it looks.
-        Flight.Face(body, head, Vector3.down, Vector3.zero);
+        // In the air: leaning head down, and heavier than it looks.
+        Lean(body, body.rotation * b.HeadAxis);
         if (Config.DropGravity > 1f) body.AddForce(Physics.gravity * (Config.DropGravity - 1f), ForceMode.Acceleration);
+    }
+
+    // Its weight toward the head while it's loose; where the game had it otherwise (held, flying, docked, pinned).
+    private static void HeadHeavy(Bound b, bool on)
+    {
+        if (on == b.HeadHeavy || b.Body == null) return;
+        b.HeadHeavy = on;
+        var body = b.Body;
+        body.ResetCenterOfMass();
+        if (!on || !Recipes.Parts(b.Pickup, b.Recipe, out var head, out _)) return;
+        var heavy = Vector3.Lerp(body.worldCenterOfMass, head.transform.position, HeadShare);
+        body.centerOfMass = body.transform.InverseTransformPoint(heavy);
+    }
+
+    // Turns the head toward straight down, easing into it, so it still tumbles and swings like something thrown.
+    private static void Lean(Rigidbody body, Vector3 head)
+    {
+        Quaternion.FromToRotation(head, Vector3.down).ToAngleAxis(out float angle, out var axis);
+        if (angle > 180f) angle -= 360f;
+        if (float.IsNaN(axis.x) || axis.sqrMagnitude < 0.0001f) return;
+        var want = axis.normalized * Mathf.Clamp(angle * Mathf.Deg2Rad * TurnGain, -MaxTurn, MaxTurn);
+        body.angularVelocity = Vector3.MoveTowards(body.angularVelocity, want, TurnEase * Time.fixedDeltaTime);
     }
 
     // Clear of the world below by more than AirMeters (creatures and loose items don't count: dropped things fall
@@ -88,63 +114,39 @@ internal static class Drop
         return true;
     }
 
-    // Stands it straight up on its head where it is, if what's under the head will hold it: the ground, or a stunned
-    // creature it then pins.
-    private static bool TryStand(Bound b, float speed)
+    // Coming down head first onto a stunned creature: it stops as it touches, turned as it came, resting on the body.
+    private static bool TryPin(Bound b)
     {
-        if (!Recipes.Parts(b.Pickup, b.Recipe, out var headPart, out _)) return false;
         var body = b.Body;
-        var from = headPart.transform.position;
-        int mask = Avoidance.SolidFor(b);
-        int n = Physics.RaycastNonAlloc(from + Vector3.up * 0.3f, Vector3.down, Hits, 1.5f, mask, QueryTriggerInteraction.Ignore);
-        float best = float.MaxValue;
-        RaycastHit under = default;
-        for (int i = 0; i < n; i++)
-        {
-            var h = Hits[i];
-            if (h.collider == null || h.collider.attachedRigidbody == body || h.distance >= best) continue;
-            best = h.distance;
-            under = h;
-        }
-        // A stunned creature round the head: dropped items fall through creatures, so it stands on top of it instead.
-        var creature = StunnedNear(from, out float top);
-        if (creature == null && (best == float.MaxValue || under.collider.attachedRigidbody != null)) return false;
-        float surface = creature != null ? top - PinSink : under.point.y;
-        // Straight up, turned only as much as it takes, then lowered (or raised) onto what's under it.
-        var before = body.rotation;
-        body.rotation = Quaternion.FromToRotation(before * b.HeadAxis, Vector3.down) * before;
-        body.transform.rotation = body.rotation;
-        Physics.SyncTransforms();
+        if (Vector3.Angle(body.rotation * b.HeadAxis, Vector3.down) > PinDegrees || !Recipes.Parts(b.Pickup, b.Recipe, out var headPart, out _)) return false;
+        var creature = StunnedNear(headPart.transform.position, out float top);
+        if (creature == null) return false;
         float low = Flight.Lowest(b, body.position.y);
-        if (creature == null && low - surface > StandGap + 0.3f)
-        {
-            body.rotation = before;
-            body.transform.rotation = before;
-            return false;
-        }
-        var pos = body.position + Vector3.up * (surface - low + 0.005f);
+        // Touching its top, not above it yet, nor already sunk past it (that one missed).
+        if (low > top + TouchMeters || low < top - PinReach) return false;
+        var pos = body.position + Vector3.up * (top - PinSink - low);
         body.velocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
+        HeadHeavy(b, false);
         body.isKinematic = true;
         body.position = pos;
         body.transform.position = pos;
         b.Entity.ForcePositionSync();
-        b.Standing = true;
+        b.Resting = true;
         b.StandOn = creature;
-        if (creature != null)
+        b.StandOffset = creature.transform.InverseTransformPoint(pos);
+        b.StandTurn = Quaternion.Inverse(creature.transform.rotation) * body.rotation;
+        b.StandRoot = creature.transform.position;
+        var walker = Stun.AgentOf(creature);
+        if (walker != null && walker.HasWalker)
         {
-            b.StandOffset = creature.transform.InverseTransformPoint(pos);
-            b.StandRoot = creature.transform.position;
-            var walker = Stun.AgentOf(creature);
-            if (walker != null && walker.HasWalker)
-            {
-                b.StandPower = walker.Walker.Power > 0f ? walker.Walker.Power : 1f;
-                walker.Walker.Power = 0f;
-            }
-            b.NextRestun = Time.time + Config.PinRestunSeconds;
+            b.StandPower = walker.Walker.Power > 0f ? walker.Walker.Power : 1f;
+            walker.Walker.Power = 0f;
         }
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer stands {(creature != null ? "on " + creature.SafeName + ", pinning it" : "on its head")}"
-            + (speed > 0f ? $" (landed at {speed:F1} m/s)." : " (set down)."));
+        b.NextRestun = 0f;
+        Stun.Hold(creature, PinHold);
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer comes to rest on {creature.SafeName}, pinning it "
+            + $"(head {Vector3.Angle(body.rotation * b.HeadAxis, Vector3.down):F0}° from straight down).");
         return true;
     }
 
@@ -182,13 +184,12 @@ internal static class Drop
         return top > float.MinValue ? best : null;
     }
 
-    // Standing: still upright, and keeping a pinned creature down.
-    private static void Stand(Bound b)
+    // Resting on a creature: keeping it down, and moving with it.
+    private static void Rest(Bound b)
     {
         if (!b.Body.isKinematic) b.Body.isKinematic = true;
         var creature = b.StandOn;
-        if (creature == null) return;
-        var health = creature.IsBeingDestroyed ? null : creature.GetComponentInChildren<HealthObject>();
+        var health = creature == null || creature.IsBeingDestroyed ? null : creature.GetComponentInChildren<HealthObject>();
         if (health == null || health.Health <= 0f)
         {
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer falls off what it pinned.");
@@ -197,27 +198,30 @@ internal static class Drop
         }
         var agent = Stun.AgentOf(creature);
         if (agent != null && agent.HasWalker) agent.Walker.Power = 0f;
-        if (Time.time >= b.NextRestun)
+        // Its stun stretched on, never restarted (that would replay the fall); stunned afresh only if it ended anyway.
+        if (!Stun.Hold(creature, PinHold) && Time.time >= b.NextRestun)
         {
-            b.NextRestun = Time.time + Config.PinRestunSeconds;
-            Stun.Hit(creature, Config.PinRestunSeconds + 1f);
+            b.NextRestun = Time.time + PinRetry;
+            Stun.Hit(creature, PinHold);
         }
         if ((creature.transform.position - b.StandRoot).sqrMagnitude > FollowMeters * FollowMeters)
         {
             b.StandRoot = creature.transform.position;
             var pos = creature.transform.TransformPoint(b.StandOffset);
+            var rot = creature.transform.rotation * b.StandTurn;
             b.Body.position = pos;
-            b.Body.transform.position = pos;
+            b.Body.rotation = rot;
+            b.Body.transform.SetPositionAndRotation(pos, rot);
             b.Entity.ForcePositionSync();
         }
     }
 
-    // Picked up, called, docked, unbound, or what it stood on is gone: ordinary physics again, and a pinned creature
-    // walks again.
+    // Picked up, called, docked, unbound, or what it rested on is gone: ordinary physics again, and a pinned creature
+    // gets up when its stun runs out.
     public static void Unstand(Bound b)
     {
-        if (!b.Standing) return;
-        b.Standing = false;
+        if (!b.Resting) return;
+        b.Resting = false;
         var creature = b.StandOn;
         b.StandOn = null;
         if (creature != null && !creature.IsBeingDestroyed && Stun.AgentOf(creature) is { HasWalker: true } agent)

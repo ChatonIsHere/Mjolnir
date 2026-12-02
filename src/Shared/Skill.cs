@@ -81,7 +81,8 @@ internal static class Skill
         // The testing area loops over both lists, so neither may be null.
         Static(skill) = new List<PositionedStaticPrefab>();
         Dynamic(skill) = PracticeProps();
-        CustomSkillsAPI.Core.AddProfessionSkill(skill, heartcall.Skill.PracticeGlyphSprites);
+        // The practice area's pictures: throw the hammer hard, and it strikes the dummy.
+        CustomSkillsAPI.Core.AddProfessionSkill(skill, PracticePictures());
         // Heartcall's own branches (Ember and Furor Heartcaller) go one way; Mjolnir branches the other.
         var glyph = Glyph();
         Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, WorthyName, Cost, new List<uint> { heartcall.Hash }, SlotHash,
@@ -96,14 +97,32 @@ internal static class Skill
     });
 
     // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
-    private static Texture2D Glyph()
+    private static Texture2D Glyph() => Picture("Mjolnir.Glyph.png", "Glyph_Mjolnir");
+
+    // The practice area's pictures, in order. Any that won't load are left out.
+    private static Sprite[] PracticePictures()
     {
-        using var stream = typeof(Skill).Assembly.GetManifestResourceStream("Mjolnir.Glyph.png");
+        var sprites = new List<Sprite>();
+        for (int i = 1; i <= 2; i++)
+        {
+            var texture = Picture($"Mjolnir.Practice{i}.png", $"Mjolnir_Practice{i}");
+            if (texture == null) continue;
+            var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width);
+            sprite.name = texture.name;
+            sprite.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            sprites.Add(sprite);
+        }
+        return sprites.ToArray();
+    }
+
+    private static Texture2D Picture(string resource, string name)
+    {
+        using var stream = typeof(Skill).Assembly.GetManifestResourceStream(resource);
         if (stream == null) return null;
         var bytes = new byte[stream.Length];
         int read = 0;
         while (read < bytes.Length) read += stream.Read(bytes, read, bytes.Length - read);
-        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = "Glyph_Mjolnir", hideFlags = HideFlags.DontUnloadUnusedAsset };
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name, hideFlags = HideFlags.DontUnloadUnusedAsset };
         return texture.LoadImage(bytes) ? texture : null;
     }
 

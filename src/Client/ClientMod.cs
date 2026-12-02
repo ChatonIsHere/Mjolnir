@@ -299,10 +299,12 @@ internal static class FlightView
         if (on) e?.CommonPickup?.NetworkRigidbody?.LerpAuthorityFromClient(0.3f, 1f);
     }
 
-    // Prefix on NetworkRigidbody.LerpAuthorityFromClient: no window of ignoring the server for a flying hammer.
+    // Prefix on NetworkRigidbody.LerpAuthorityFromClient: no window of ignoring the server for a flying hammer, nor for
+    // any bound one let go of (the server weights its head as it falls, and it may come to rest on a creature, which
+    // dropped things fall through here).
     public static void Lerp(NetworkRigidbody __instance, ref float initialLerp)
     {
-        if (Flying.Count > 0 && __instance.Entity != null && Flying.Contains(__instance.Entity.Identifier)) initialLerp = 0.3f;
+        if (__instance.Entity is { } e && (Flying.Contains(e.Identifier) || BoundView.IsBound(e.Identifier))) initialLerp = 0.3f;
     }
 
     // A hammer that spawns here mid-flight, or whose gravity something else turned back on.

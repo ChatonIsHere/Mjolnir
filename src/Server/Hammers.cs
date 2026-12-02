@@ -174,12 +174,14 @@ internal sealed class Bound
 
     // Made kinematic because only other players hold it.
     public bool Pinned;
-    // Heavy (Drop.cs): held last step, its fall speed last step, and standing on its head, on the ground or on a
-    // stunned creature it pins (where on it, where the creature was, its walker's power to give back, the next stun).
-    public bool WasHeld, Standing;
+    // Heavy (Drop.cs): held last step, its weight moved toward the head, its fall speed last step, and resting on a
+    // stunned creature it pins (where and how turned on it, where the creature was, its walker's power to give back,
+    // the next fresh stun if its own runs out).
+    public bool WasHeld, HeadHeavy, Resting;
     public float DropVy;
     public NetworkEntity StandOn;
     public Vector3 StandOffset, StandRoot;
+    public Quaternion StandTurn = Quaternion.identity;
     public float StandPower = 1f, NextRestun;
     // Thunderclap (Clap.cs): the head where it was last measured and when (0: not watching), and the next allowed.
     public Vector3 ClapHead;

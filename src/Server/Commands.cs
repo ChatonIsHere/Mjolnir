@@ -432,13 +432,13 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("standing", "Whether the player's bound hammer stands on its head, what it pins, and which way its head points.")]
+    [Command("standing", "Whether the player's bound hammer rests on a creature it pins, and which way its head points.")]
     private static string StandingCmd(Player player)
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         var head = b.Body.rotation * b.HeadAxis;
-        return $"Standing {b.Standing}{(b.StandOn != null ? ", pinning " + b.StandOn.SafeName + (Stun.Stunned(b.StandOn) ? " (stunned)" : "") : "")}, "
+        return $"Resting {b.Resting}{(b.StandOn != null ? ", pinning " + b.StandOn.SafeName + (Stun.Stunned(b.StandOn) ? " (stunned)" : "") + ", doing " + Stun.Doing(b.StandOn) : "")}, "
             + $"head {Vector3.Angle(head, Vector3.down):F0}° from straight down, kinematic {b.Body.isKinematic}, at {b.Body.position:F2}, "
             + $"lowest {Flight.Clearance(b):F2} m above the ground.";
     }

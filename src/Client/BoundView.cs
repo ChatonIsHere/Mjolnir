@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Alta.Crafting;
 using Alta.Networking;
 using UnityEngine;
 
@@ -27,6 +28,8 @@ internal static class BoundView
     private static readonly List<uint> Gone = new();
     private static float _nextLook;
     private static Material _rope;
+
+    public static bool IsBound(uint entity) => Known.ContainsKey(entity);
 
     public static bool IsTrueMjolnir(uint entity) => Known.TryGetValue(entity, out var s) && (s.Flags & (uint)HammerFlags.TrueMjolnir) != 0;
 
@@ -124,10 +127,10 @@ internal static class BoundView
         if (s.Marks == null && !Headless)
         {
             Core.Guard("scorch marks", () => s.Marks = Decals.ScorchSides(head.transform, toHand.normalized));
-            Core.Log.Msg(s.Marks != null ? $"Knot on {entity}: {s.Marks.Length} mark(s) on {head.name}." : $"No knot on {entity}: no mesh found on {head.name}.");
+            Core.Log.Msg(s.Marks != null ? $"Scorch marks on {entity}: {s.Marks.Length} on {head.name}." : $"No scorch marks on {entity}: no mesh found on {head.name}.");
             if (s.Marks != null && s.Glow > 0f) Charge(entity, s.Glow);
         }
-        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(handle.transform, grip, toHand.normalized);
+        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(head, handle, grip);
     }
 
     private static void Undraw(Seen s)
@@ -144,17 +147,12 @@ internal static class BoundView
     private static bool Headless => Application.isBatchMode;
 
     // A wrist strap: rope wound round the end of the handle, and a long loop hanging from it.
-    private static GameObject TasselOn(Transform handle, Collider grip, Vector3 toHand)
+    private static GameObject TasselOn(CraftingPart headPart, CraftingPart handlePart, Collider grip)
     {
-        // The end of the handle: the collider's surface straight out along it, and how thick it is there.
-        // ClosestPoint gives back the point it was asked about when it can't work on this collider: then the bounds.
-        var far = grip.bounds.center + toHand * 2f;
-        var end = grip.ClosestPoint(far);
-        if ((end - far).sqrMagnitude < 0.0001f)
-        {
-            var e = grip.bounds.extents;
-            end = grip.bounds.center + toHand * Mathf.Abs(Vector3.Dot(e, new Vector3(Mathf.Abs(toHand.x), Mathf.Abs(toHand.y), Mathf.Abs(toHand.z))));
-        }
+        // The end of the handle away from the head (where the server ties it), and how thick the grip is there.
+        var end = Recipes.Pommel(headPart, handlePart, grip);
+        var toHand = (end - Recipes.Middle(headPart)).normalized;
+        var handle = handlePart.transform;
         var side = Vector3.Cross(toHand, Mathf.Abs(toHand.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
         var probe = end - toHand * 0.03f + side * 0.2f;
         var touch = grip.ClosestPoint(probe);
@@ -243,7 +241,7 @@ internal static class FireInput
         if (me != null)
             foreach (var c in new[] { pc.RightController, pc.LeftController })
             {
-                float pull = c?.PlayerInput?.RawInput?.SecondaryAxis ?? 0f;
+                float pull = Pull(c);
                 if (c?.Interactor?.InteractingWith is not Pickup p)
                 {
                     // An empty hand calls our Stormbreaker's Bifrost (the server checks it's out of our hands).
@@ -281,6 +279,15 @@ internal static class FireInput
     }
 
     public static void Clear() => _firing = 0;
+
+    // How far the trigger is pulled. OpenXR gives the axis; through SteamVR (OpenVR) the game binds no axis, and a pull
+    // only shows as the grab-assist button, which every controller binds to the trigger.
+    private static float Pull(Controller c)
+    {
+        var i = c?.PlayerInput?.RawInput;
+        if (i == null) return 0f;
+        return Mathf.Max(i.SecondaryAxis, i.GrabAssist.State ? 1f : 0f);
+    }
 
     private static float _nextLog;
 

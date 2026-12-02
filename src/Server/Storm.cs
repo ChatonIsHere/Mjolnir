@@ -54,8 +54,8 @@ internal static class Storm
             Core.Log.Msg(Strength > 0f ? $"TownRain: {what}; Thor's lightning x{Boost:F2}." : "TownRain: clear skies; Thor's lightning as usual.");
     }
 
-    // The true Mjolnir striking something alive in a storm, thrown or in the hand: lightning from the sky onto up to
-    // three others nearby (one at the storm's edges), each under open sky and in sight of what was struck.
+    // The true Mjolnir striking something alive in a storm, thrown or in the hand: lightning from the sky onto what was
+    // struck, and onto up to three others nearby (one at the storm's edges), each under open sky and in sight of it.
     public static void Strike(Bound b, Vector3 at, HealthObject struck)
     {
         if (Strength <= 0f || Config.StormStrikeDamage <= 0f || b.Tool == null || b.Entity == null || !Tassel.IsTrueMjolnir(b)) return;
@@ -74,38 +74,47 @@ internal static class Storm
         if (entity != null && b.Targeted.Add(entity.Identifier)) Added.Add(entity.Identifier);
         if (entity?.PrefabRoot != null && b.Targeted.Add(entity.PrefabRoot.Identifier)) Added.Add(entity.PrefabRoot.Identifier);
         Ids.Clear();
-        int hit = 0;
-        for (int tries = 0; hit < bolts && tries < bolts + 3; tries++)
+        int looked = 0;
+        // What was struck first, so a storm shows even with no one else about.
+        var root = entity?.PrefabRoot ?? entity;
+        bool self = root != null && !Foes.Shielded(b, struck) && Sky.Open(Above(root, from));
+        if (self)
+        {
+            Core.Guard("storm strike", () => struck.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
+            Ids.Append(entity.Identifier);
+        }
+        int others = 0;
+        for (int tries = 0; others < bolts && tries < bolts + 3; tries++)
         {
             var t = Targets.Find(b, from, Vector3.forward, b.Flight, reach, 180f);
             if (t == null) break;
+            looked++;
             if (b.Targeted.Add(t.Id)) Added.Add(t.Id);
-            if (t.Health == null || !Sky.Open(Above(t))) continue;
+            if (t.Health == null || !Sky.Open(Above(t.Entity.PrefabRoot ?? t.Entity, t.Aim))) continue;
             Core.Guard("storm strike", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
             if (Ids.Length > 0) Ids.Append(',');
             Ids.Append(t.Id);
-            hit++;
+            others++;
         }
         foreach (var id in Added) b.Targeted.Remove(id);
-        int looked = Added.Count;
         Added.Clear();
-        if (hit == 0)
+        if (Ids.Length == 0)
         {
-            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir hit in a storm, but no one else within {reach:F0} m was under open sky ({looked - 1} looked at).");
+            if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir hit in a storm, but neither it nor any of {looked} others within {reach:F0} m was under open sky.");
             return;
         }
         Wire.SendToAll(WireKind.StormStrike, b.Entity.Identifier, true, text: Ids.ToString());
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir called the storm down on {hit} more ({damage:F2} each, {What}).");
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Mjolnir called the storm down on {(self ? "what it hit and " : "")}{others} more "
+            + $"({looked} looked at within {reach:F0} m, {damage:F2} each, {What}).");
     }
 
     // Just over the top of it: its own head and back aren't its roof.
-    private static Vector3 Above(Target t)
+    private static Vector3 Above(NetworkEntity root, Vector3 aim)
     {
-        var root = t.Entity.PrefabRoot ?? t.Entity;
-        float top = t.Aim.y;
+        float top = aim.y;
         foreach (var c in root.GetComponentsInChildren<Collider>())
             if (c != null && !c.isTrigger) top = Mathf.Max(top, c.bounds.max.y);
-        return new Vector3(t.Aim.x, top + 0.2f, t.Aim.z);
+        return new Vector3(aim.x, top + 0.2f, aim.z);
     }
 
     public static void Pretend(float strength)

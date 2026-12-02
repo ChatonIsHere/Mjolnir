@@ -18,6 +18,9 @@ Three skills in the Forging tree, after Heartcall:
 | Thor | 1 | Calling lightning down onto your hammer and everything that comes with the charge. |
 | Stormrider | 1 | Thor flight (beside Thor, which it needs). |
 
+To practise at the orb, throw the Training Hammer (or any valid hammer) hard at the dummy: a throw that homes in and
+strikes it counts.
+
 ### Binding
 
 Hold a valid hammer, charge Heartcall (hammer to your heart), then raise it above your head within 3 seconds. A
@@ -40,12 +43,13 @@ Hebios Handle Naginata.
   catch. If it's stuck or too far, it reappears nearby, out of sight, and flies in the rest of the way.
 - **Flick** a gripping empty hand up to make it hover where it is (high enough for its handle, however long), or
   sideways to send it off that way.
-- **It's heavy.** Let go of it in the air and it turns head down as it falls, lands with a thud and stands on its
-  head, handle up, until someone picks it up. Set it down head first and it stands too.
-- **Pin** a stunned creature by setting your hammer on it, or letting it fall onto it: it stays down until you lift
-  the hammer or it dies. Only creatures that can be stunned (Turabada, Babu, Gotera, Greater Gotera and Dragonfly),
-  never players. A hit from a hammer heavy enough to knock things back stuns them for a moment; a Thunderclap stuns
-  everything in its ring for longer.
+- **It's heavy,** heaviest at the head. Let go of it in the air and it leans head down as it falls, falls faster and
+  lands with a thud, then lies wherever it ends up.
+- **Pin** a creature that's down by setting your hammer on it, or letting it fall onto it: the hammer rests there as
+  it landed and the creature stays down until you lift the hammer or it dies. Only creatures that can be stunned
+  (Turabada, Babu, Gotera, Greater Gotera and Dragonfly), never players. A thrown hit stuns them for a moment, and so
+  does a hit in the hand with a charged hammer (Power Strike or Thor's charge) or one heavy enough to knock things
+  back; a Thunderclap stuns everything in its ring for longer.
 - **Heartcall** charged on your own hammer empowers it for 10 seconds: a wider cone, more range, a higher damage cap.
 - **Thor:** after Heartcall, raise the hammer overhead and lightning strikes it, building a charge the longer you
   hold it up (open sky only). A charged hammer explodes where it hits, harder and wider the more charge it built.
@@ -126,14 +130,13 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
-| `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |
+| `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on what it hit and on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |
 | `PlayerTargets` | Fights | Which players (PvP on) a hammer homes on, locks onto, chains to or hits with a blast, sweep or Thunderclap: `Always` (any player), `Combat` (players in the game's combat state, from hurting or being hurt by anything) or `Fights` (only players in a fight with its owner). Creatures are always fair game. |
 | `CombatSeconds` | 30 | With `Fights`: a player is a target if the owner hit them, or they hit the owner, within this many seconds. |
-| `HeavyDrop`, `DropGravity`, `ThudSpeed` | true, 1.6, 2.5 | Bound hammers let go of fall head down this much faster than the game's gravity, thud when they land at this speed (m/s) or more, and stand on their heads until picked up. |
-| `StunSeconds` | 2 | How long a hit from a hammer heavy enough to knock things back stuns a creature (0: no stun). |
+| `HeavyDrop`, `DropGravity`, `ThudSpeed` | true, 1.6, 2.5 | Bound hammers let go of are head-heavy, lean head down and fall this much faster than the game's gravity, and thud when they land at this speed (m/s) or more. |
+| `StunSeconds` | 2 | The shortest stun from a thrown hit, or a hit in the hand with a charged or heavy hammer (0: no stun). |
 | `ThunderclapSpeed`, `ThunderclapRadius` | 3, 6 | How fast (m/s) a charged head must come down onto the ground, and the ring's reach (m) at full charge. |
 | `ThunderclapDamage`, `ThunderclapKnockbackMeters`, `ThunderclapStunSeconds` | 0.5, 2.5, 5 | At its centre and full charge: damage (a multiple of the head's), how far it throws things, and how long it stuns. |
-| `PinRestunSeconds` | 2.5 | How often a pinned creature is stunned again while the hammer stands on it. |
 | `FlightSpeed`, `FlightGravity`, `FlightSeconds` | 20, 4.5, 10 | Thor flight's launch speed (heavier slower), how fast the arc bends down, and its longest. |
 | `RecallFromOtherHolder` | Pull | When someone else holds a called hammer: Pull drags them along, Rip takes it. |
 | `RecallReach`, `RecallReachShare` | 0.4, 0.8 | How far (m) a hand must be out from the head to call: this share of the player's own reach, but never more than RecallReach. |
