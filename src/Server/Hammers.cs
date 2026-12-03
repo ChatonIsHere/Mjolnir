@@ -106,6 +106,11 @@ internal sealed class Bound
     public float NextSmith;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
     public bool TriggerHeld;
+    public float TriggerLetGoAt = -100f; // when the trigger was last let go (Stormbreaker; see Recall.TriggerGrace)
+
+    // The trigger is held for Stormbreaker's Bifrost, or was let go a moment ago: a trigger eased off (or a call
+    // that latches just after) still counts.
+    public bool TriggerCounts => TriggerHeld || UnityEngine.Time.time - TriggerLetGoAt <= Recall.TriggerGrace;
     // Spun by its strap in its owner's hand (ThorFlight): momentum now, the last real spin and when, and when it was
     // last spun up enough to fly.
     public float SpinMomentum, SpinLast, SpinSeen = -10f, SpinFullAt = -10f;

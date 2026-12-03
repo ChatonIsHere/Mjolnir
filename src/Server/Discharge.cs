@@ -18,8 +18,11 @@ internal static class Discharge
         // Stormbreaker: the trigger held on an empty hand turns the next call into the Bifrost (Recall.Trigger).
         if (b.Stormbreaker)
         {
+            bool was = b.TriggerHeld;
             b.TriggerHeld = m.On && !Weight.HeldBy(b, b.Owner);
+            if (was && !b.TriggerHeld) b.TriggerLetGoAt = Time.time;
             if (m.On) Core.Log.Msg($"{b.OwnerName} holds the trigger for Stormbreaker's Bifrost{(b.TriggerHeld ? "" : " (ignored: it's in their hand)")}.");
+            else if (was) Core.Log.Msg($"{b.OwnerName} let go of the trigger for Stormbreaker's Bifrost.");
             return;
         }
         Set(b, player, m.On);

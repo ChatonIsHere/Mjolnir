@@ -206,6 +206,9 @@ internal static class Recall
         c != null && c.Interactor != null && !c.Interactor.IsInteracting && Grip(c) >= Config.RecallGrip;
 
     // A command or test can call the hammer as if the hand were held out.
+    // How long after the trigger is let go a call still opens Stormbreaker's Bifrost.
+    public const float TriggerGrace = 1f;
+
     public static bool Trigger(Player player, Controller hand, float holdSeconds = 30f)
     {
         int id = player.UserInfo.Identifier;
@@ -239,7 +242,7 @@ internal static class Recall
         if (b.Mode == Mode.Returning && b.Caller == player) return true;
         // The trigger held while calling a hovering Stormbreaker opens the Bifrost instead (charged, open sky, in sight);
         // otherwise it's an ordinary call.
-        if (b.Stormbreaker && b.TriggerHeld && Bifrost.Try(b, player)) return true;
+        if (b.Stormbreaker && b.TriggerCounts && Bifrost.Try(b, player)) return true;
         Flight.Recall(b, player, hand);
         return true;
     }
