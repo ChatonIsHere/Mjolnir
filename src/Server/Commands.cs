@@ -7,6 +7,7 @@ using UnityEngine;
 namespace Runeforged;
 
 [Module("runeforged", "Runeforged: enchanted and legendary weapons")]
+[Alias("rf")]
 public static class Commands
 {
     [ServerOnly]
@@ -14,13 +15,13 @@ public static class Commands
     private static string Status()
     {
         var s = new StringBuilder();
-        s.Append($"Runeforged {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
+        s.Append($"Runeforged {Core.Version}. Skills {(Skills.Added > 0 ? $"added ({string.Join(", ", System.Linq.Enumerable.Select(Skills.All, x => $"{x.Name} in {x.Tree}"))})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
             .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
-            s.Append($"\n{b.OwnerName}{(b.Trial ? " (trial)" : "")}: {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
+            s.Append($"\n{b.OwnerName} ({Hands.Name(b.Hand)}){(b.Trial ? " (trial)" : "")}: {b.Def.Name}, {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
                 + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Stormbreaker ? ", Stormbreaker" : b.Axe != null ? $", {b.AxeMetal} axe-hammer" : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
                 + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
@@ -744,18 +745,17 @@ public static class Commands
         return s.ToString();
     }
 
-    [Command("learn", "Unlock the player's next Mjolnir skill slots (Worthy, Thor, Stormrider) without spending points, as far as they're allowed.")]
+    [Command("learn", "Unlock every Runeforged skill the player is allowed, in order, without spending points.")]
     private static string Learn(Player player)
     {
         var pm = player.ProgressionManager;
-        if (pm == null || Skill.Slot == null) return "No progression for them, or no Mjolnir skill.";
+        if (pm == null || Skills.Added == 0) return "No progression for them, or no Runeforged skills.";
         var got = new System.Collections.Generic.List<string>();
-        foreach (var slot in new[] { Skill.Slot, Skill.ThorSlot, Skill.FlightSlot })
+        foreach (var s in Skills.All)
         {
-            if (slot == null || Skill.OwnsSlot(player, slot)) continue;
-            if (pm.IsSlotAvailable(slot) != SkillStatus.Allowed) break;
-            pm.UnlockSlot(slot, isConsumingPoints: false);
-            got.Add(slot.Name);
+            if (Skills.Owns(player, s) || pm.IsSlotAvailable(s.Slot) != SkillStatus.Allowed) continue;
+            pm.UnlockSlot(s.Slot, isConsumingPoints: false);
+            got.Add(s.Name);
         }
         return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now (they may need Heartcall first).";
     }

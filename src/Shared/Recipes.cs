@@ -317,7 +317,7 @@ internal static class Recipes
     }
 
     // The Training Hammer from the practice area: thrown while practising, it flies like a bound one.
-    public static bool IsPracticeHammer(Pickup pickup) => pickup?.Entity?.Prefab != null && pickup.Entity.Prefab.Hash == Skill.TrainingHammer;
+    public static bool IsPracticeHammer(Pickup pickup) => pickup?.Entity?.Prefab != null && pickup.Entity.Prefab.Hash == Skills.TrainingHammer;
 
     // Prefabs that can be the top part of some recipe, for a quick check before Match.
     public static bool CouldBeTop(uint prefab)

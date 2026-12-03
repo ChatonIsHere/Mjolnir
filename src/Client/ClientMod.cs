@@ -29,7 +29,7 @@ public class ClientMod : MelonMod
             LoggerInstance.Warning("This is Runeforged's client build, on a server: it does nothing here. Install Runeforged.Server.");
             return;
         }
-        Skill.Register();
+        Skills.Register();
         Mixer.Init();
         Settings.Init();
         _tablet = RegisteredMelons.Any(m => m.Info.Name == "TabletUILib");

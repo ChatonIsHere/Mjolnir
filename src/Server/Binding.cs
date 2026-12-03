@@ -19,14 +19,14 @@ internal static class Binding
     private static void Practise(Player player, int id)
     {
         var orb = player.ProgressionManager?.PracticingOrb;
-        if (orb == null || Skill.Instance == null || orb.Skill != Skill.Instance)
+        if (Skills.Of(orb?.Skill) is not { } skill)
         {
             Practised.Remove(id);
             return;
         }
         if (!Practised.Add(id)) return;
-        Skill.Instance.Executed(player);
-        Core.Log.Msg($"{player.UserInfo.Username} practised {orb.Slot?.Name ?? Skill.Name}: counted at once.");
+        skill.Instance.Executed(player);
+        Core.Log.Msg($"{player.UserInfo.Username} practised {skill.Name}: counted at once.");
     }
 
     private sealed class State
@@ -68,7 +68,7 @@ internal static class Binding
                 continue;
             }
             Practise(player, id);
-            if (!Skill.Owns(player))
+            if (!Skills.Owns(player, Skills.Worthy))
             {
                 States.Remove(id);
                 continue;
@@ -187,7 +187,7 @@ internal static class Binding
             if (b.StrikeAt == 0f)
             {
                 // Raised in time: the charge sound starts, and the first bolt comes with it.
-                if (now > b.RaiseUntil || !(Skill.Level(player) >= 2 || Odin.IsOn(player)) || !sky) return;
+                if (now > b.RaiseUntil || !(Skills.Has(player, Skills.Thor) || Odin.IsOn(player)) || !sky) return;
                 b.RaiseUntil = 0f;
                 b.StrikeAt = now + Config.ChargeStrikeSeconds;
                 Wire.Sound(SoundId.Charge, b.Entity.Identifier, true);

@@ -54,7 +54,7 @@ public class ServerMod : MelonMod
             return;
         }
         Config.Init();
-        Skill.Register();
+        Skills.Register();
         Wire.Start();
         Recall.Start();
         Odin.Start();
@@ -106,7 +106,7 @@ public class ServerMod : MelonMod
             ServerHandler.Current.PlayerLeft += PlayerLeft;
         }
         Core.Guard("store", Store.Tick);
-        if (!_heart && Skill.Instance != null) Core.Guard("heart", MoveHeart);
+        if (!_heart && Skills.Added > 0) Core.Guard("heart", MoveHeart);
         Core.Guard("binding", Binding.Tick);
         Core.Guard("odin", Odin.Tick);
         Core.Guard("targets", Targets.Tick);
@@ -247,13 +247,13 @@ internal static class Throws
             if (b == null)
             {
                 // Practising the orb: any valid hammer flies like a bound one, once.
-                if (!Skill.Has(player) || Skill.Owns(player) || __instance.Rigidbody == null) return;
+                if (!Skills.Has(player, Skills.Worthy) || Skills.Owns(player, Skills.Worthy) || __instance.Rigidbody == null) return;
                 if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;
                 var recipe = Recipes.Match(__instance) ?? (Recipes.IsPracticeHammer(__instance) ? Recipes.All[0] : null);
                 if (recipe == null) return;
                 b = Hammers.Bind(id, player.UserInfo.Username, Hands.Of(interactor.Controller.PlayerController, interactor.Controller) ?? Hand.Right, __instance, recipe, trial: true);
             }
-            else if (!Odin.IsOn(id) && (b.Owner != id || !Skill.Has(player))) return;
+            else if (!Odin.IsOn(id) && (b.Owner != id || !Skills.Has(player, Skills.Worthy))) return;
             // Let go mid-flight: no throw, they just fall (the game's own fall damage).
             if (ThorFlight.Flying(b))
             {

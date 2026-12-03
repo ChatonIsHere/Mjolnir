@@ -94,7 +94,7 @@ internal static class Hits
         Stun.Hit(target, Config.StunSeconds);
         if (target != null) Flight.Struck(b, target);
         // Practising: a throw that finds its mark completes the practice.
-        if (b.Trial && b.Thrower != null) Skill.Instance?.Executed(b.Thrower);
+        if (b.Trial && b.Thrower != null) Skills.Practising(b.Thrower)?.Instance.Executed(b.Thrower);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
         Storm.Strike(b, hit.Point, health);
         if (b.Overcharged) Blast.Charged(b, hit.Point, health, target);

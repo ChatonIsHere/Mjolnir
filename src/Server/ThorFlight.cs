@@ -72,7 +72,7 @@ internal static class ThorFlight
     {
         var pc = player.PlayerController;
         string no = !b.Tassel ? "the hammer has no strap"
-            : !(Skill.OwnsSlot(player, Skill.FlightSlot) || Odin.IsOn(player)) ? $"they don't have {Skill.FlightName}"
+            : !(Skills.Has(player, Skills.Stormrider) || Odin.IsOn(player)) ? $"they don't have {Skills.Stormrider.Name}"
             : !Weight.HeldBy(b, b.Owner) ? "it isn't in their hand"
             : b.FlightPlayer == player ? null
             : b.FlightPlayer != null ? "someone's already flying with it"

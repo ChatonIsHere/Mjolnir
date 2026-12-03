@@ -941,7 +941,7 @@ internal static class Flight
         if (!b.CatchSounded || caller?.UserInfo == null || caller.UserInfo.Identifier != b.Owner || b.Entity == null) return;
         float off = now - b.CatchDueAt;
         if (Mathf.Abs(off) > Config.PerfectCatchSeconds) return;
-        bool thor = Skill.Level(caller) >= 2 || Odin.IsOn(caller);
+        bool thor = Skills.Has(caller, Skills.Thor) || Odin.IsOn(caller);
         if (thor && Config.PerfectCatchCharge > 0f)
         {
             b.Overcharge = Mathf.Min(1f, b.Overcharge + Config.PerfectCatchCharge);

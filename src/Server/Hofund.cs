@@ -61,7 +61,7 @@ internal static class Hofund
             var hand = pc == null || !pc.IsAlive || !Recall.Playing(player) ? null : HandOn(pc, out blade, id);
             States.TryGetValue(id, out var s);
             bool onBridge = hand != null && OnBridge(pc.PlayerFeetPosition);
-            bool steering = onBridge && Skill.Has(player);
+            bool steering = onBridge && Skills.Has(player, Skills.Worthy);
             if (s != null && s.Steering != steering)
             {
                 s.Steering = steering;
@@ -99,7 +99,7 @@ internal static class Hofund
         var pc = player.PlayerController;
         int id = player.UserInfo.Identifier;
         if (pc == null || HandOn(pc, out _, id) == null || !States.TryGetValue(id, out var s)) return;
-        if (!Skill.Has(player) || !OnBridge(pc.PlayerFeetPosition) || Time.time - s.SentAt < SendAgainSeconds) return;
+        if (!Skills.Has(player, Skills.Worthy) || !OnBridge(pc.PlayerFeetPosition) || Time.time - s.SentAt < SendAgainSeconds) return;
         string command;
         if (what == "back")
         {
@@ -209,7 +209,7 @@ internal static class Hofund
     private static string Raise(Player player, State s)
     {
         string name = player.UserInfo.Username;
-        if (!Skill.Has(player))
+        if (!Skills.Has(player, Skills.Worthy))
         {
             Core.Log.Msg($"{name} raised Hofund, but isn't worthy (no Mjolnir skill).");
             return $"{name} isn't worthy.";

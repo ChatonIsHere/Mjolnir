@@ -40,7 +40,7 @@ internal static class Tassel
     }
 
     private static uint Rider(Player owner) =>
-        Skill.OwnsSlot(owner, Skill.FlightSlot) || Odin.IsOn(owner) ? (uint)HammerFlags.Rider : 0u;
+        Skills.Has(owner, Skills.Stormrider) || Odin.IsOn(owner) ? (uint)HammerFlags.Rider : 0u;
 
     public static void Unsent(Bound b)
     {

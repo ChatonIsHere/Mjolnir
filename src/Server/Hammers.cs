@@ -258,6 +258,10 @@ internal sealed class Bound
 
     public bool Flying => Mode != Mode.Idle;
 
+    // What weapon it is, from how it's made: a legendary, or else an enchanted hammer.
+    public Definition Def =>
+        Stormbreaker ? Weapons.Stormbreaker : Gungnir ? Weapons.Gungnir : Runeforged.Tassel.IsTrueMjolnir(this) ? Weapons.Mjolnir : Weapons.Hammer;
+
     // Never hurts its owner, nor whoever threw or called it.
     public bool Spares(int player) => player == Owner || (Thrower?.UserInfo != null && Thrower.UserInfo.Identifier == player);
 }

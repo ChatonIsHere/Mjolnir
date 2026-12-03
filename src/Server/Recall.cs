@@ -120,7 +120,7 @@ internal static class Recall
         }
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
-        bool able = pc != null && pc.IsAlive && Playing(player) && (Skill.Has(player) || Odin.IsOn(id));
+        bool able = pc != null && pc.IsAlive && Playing(player) && (Skills.Has(player, Skills.Worthy) || Odin.IsOn(id));
         if (pc != null)
         {
             if (Hammers.Of(Hands.Top(pc.LeftController)) is { } inLeft && inLeft.Owner == id) s.LastHeldAt[(int)Hand.Left] = Time.time;
