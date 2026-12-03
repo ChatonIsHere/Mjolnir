@@ -201,6 +201,10 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("hofund", "Raise the Hofund the player holds as holding it straight up over their head would: the Bifrost opens on them (needs the Mjolnir skill and the Heimdall mod).")]
+    private static string HofundCommand(Player player) => Hofund.Raise(player);
+
+    [ServerOnly]
     [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve and Craft Piece Side within 3 m, as an anvil strike with a charged hammer would, for tests.")]
     private static string ForgeCommand(Player player)
     {
@@ -345,12 +349,17 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound.")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound. hofund: a gold Great Sword Blade on a Large Guard TShape (a sword, never bound).")]
     private static string Unique(Player player, string which)
     {
         string kind = which.Trim().ToLowerInvariant();
+        if (kind == "hofund")
+        {
+            string sword = Give(player, "23552", "63886", "Gold");
+            return _lastGiven == null ? sword : $"{player.UserInfo.Username} holds Hofund: hold it straight up over your head to open the Bifrost.";
+        }
         bool storm = kind == "stormbreaker", spear = kind == "gungnir";
-        if (!storm && !spear && kind is not ("mjolnir" or "true mjolnir")) return "mjolnir, stormbreaker or gungnir";
+        if (!storm && !spear && kind is not ("mjolnir" or "true mjolnir")) return "mjolnir, stormbreaker, gungnir or hofund";
         string given = storm ? Give(player, "44066", "22876", "Mythril") : spear ? Give(player, "44066", "13816", "Mythril") : Give(player, "19180", "43146", "Mythril");
         // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;

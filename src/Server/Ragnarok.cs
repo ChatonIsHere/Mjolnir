@@ -188,16 +188,12 @@ internal static class Ragnarok
     {
         foreach (var p in Player.AllPlayers)
             if (p is Player player && player.UserInfo != null) Wire.Send(player, WireKind.Note, 0, true, text);
-        Core.Guard("heimdall say", () => Alta.Console.CommandService.Handle($"heimdall say all \"{text.Replace('"', '\'')}\"")
-            .ContinueWith(t =>
-            {
-                var error = t.IsFaulted ? t.Exception?.GetBaseException() : t.Result?.Exception;
-                if (error != null && !_noHeimdall)
-                {
-                    _noHeimdall = true;
-                    Core.Log.Msg($"Ragnarok: Heimdall didn't say it ({error.Message.Split('\n')[0].Trim()}); the Mjolnir app shows it.");
-                }
-            }));
+        HeimdallMod.Run($"heimdall say all {HeimdallMod.Quote(text)}", why =>
+        {
+            if (_noHeimdall) return;
+            _noHeimdall = true;
+            Core.Log.Msg($"Ragnarok: Heimdall didn't say it ({why}); the Mjolnir app shows it.");
+        });
     }
 
     private static bool _noHeimdall;

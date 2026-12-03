@@ -111,6 +111,10 @@ Every part matters:
   it's forged too: lay a spear head and a bare Rod Long together on an anvil and strike them with your charged hammer.
   Bind it like any hammer. Thrown, its lock on a target never breaks off, and it always comes back to you, after a hit
   or with nothing hit at all.
+- **Hofund:** Heimdall's sword, a gold Great Sword Blade, Thick Great Sword Blade or Large Longsword Blade on any guard
+  and handle. It isn't bound or thrown. Hold it straight up over your head for a moment and, with
+  [Heimdall](https://github.com/ChatonIsHere/Heimdall) on the server, the Bifrost opens: you and everyone and everything
+  near you go up to its bridge. Only the worthy (with the Mjolnir skill) can open it.
 
 ## Dependencies
 
@@ -121,6 +125,7 @@ Every part matters:
 | [TownRain](https://github.com/calebv2/TownRain) | server (and clients, to see the weather) | optional | storms make Thor's lightning stronger: faster charging, bigger blasts, longer chains and a harder stream, and the true Mjolnir's hits bring lightning down on others nearby |
 | [TabletUILib](https://github.com/SmoothieBrain/TabletUILib) | client | optional | the Mjolnir app on your tablet: your own settings, and the admin pages |
 | [Grippy](https://github.com/ChatonIsHere/Grippy) | client | optional | sliding your grip along the handle without it counting as a throw |
+| [Heimdall](https://github.com/ChatonIsHere/Heimdall) | server | optional | Hofund's Bifrost, and Heimdall saying Ragnarok's news |
 
 ## Admins
 
@@ -138,9 +143,9 @@ brought (they're never saved, so a restart clears them as well).
 
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
-`goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir, Stormbreaker or Gungnir, bound) and `learn` (the
+`goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir, Stormbreaker or Gungnir, bound, or Hofund) and `learn` (the
 Mjolnir skills without spending points). `ragnarok start|stop|clear|status` runs Ragnarok. `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`,
-`colliders`, `tree`, `touch`, `grow`, `heat` and `anvilstrike` are for testing.
+`colliders`, `tree`, `touch`, `grow`, `heat`, `anvilstrike` and `hofund` are for testing.
 
 ## Settings
 

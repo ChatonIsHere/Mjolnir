@@ -117,11 +117,13 @@ public class ServerMod : MelonMod
         Core.Guard("storm", Storm.Tick);
         Core.Guard("foes", Foes.Tick);
         Core.Guard("stun", Stun.Tick);
+        Core.Guard("hofund", Hofund.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
     {
         Recall.Left(player);
+        Hofund.Left(player);
         Odin.Left(player);
         Regrab.Left(player);
         Binding.Left(player);
