@@ -63,7 +63,7 @@ internal static class Forge
         return OnAnvil(blade.transform.position) ? blade : null;
     }
 
-    private static bool OnAnvil(Vector3 at)
+    public static bool OnAnvil(Vector3 at)
     {
         int n = Physics.OverlapSphereNonAlloc(at, AnvilMeters, Found, ~0, QueryTriggerInteraction.Collide);
         bool anvil = false;

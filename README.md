@@ -61,6 +61,9 @@ Hebios Handle Naginata.
   more charge makes it bigger and harder.
 - **Conduction:** Thor's lightning carries through water and metal. Anything standing in water, out under open sky in
   a storm, or holding metal takes more from a chain, a blast or the stream, and a chain leaps further on from it.
+- **Lightning forging:** strike something lying on an anvil with your own Thor-charged hammer. A hot part still being
+  forged is finished in that one blow; a finished weapon is charged instead, crackling and hitting harder for 30
+  seconds. Either spends 30% of the charge.
 - **Charge sharing:** touch the heads of two charged hammers together and an arc jumps between them, evening out the
   charge, so a friend can top you up mid-fight.
 - **Spin** a hammer with a tassel by circling the hand that holds it, steadily. The spin builds over a couple of
@@ -92,7 +95,8 @@ Every part matters:
 - **The true Mjolnir:** a mythril Hammer Head on a Handle Medium Straight with a tassel. Binding it turns the handle
   mythril too. Tie the tassel by holding a Rope Clump to the end of your bound hammer's handle, away from the head,
   and letting go of the rope (short and medium handles only). Holding both, the game's snap line shows where it goes and
-  turns green when letting go will tie it.
+  turns green when letting go will tie it. The wrap takes the colour of the rope it was tied from, so a rope dyed
+  with CG-Nik's DyeingAPI (optional) colours it; tie another rope on the same way to wrap it again.
   Charged with Thor, hold it, point and pull the trigger to stream lightning at the nearest creature you aim at, for
   as long as the charge lasts.
 - **Stormbreaker:** a mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve standing out to the
@@ -143,6 +147,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `PerfectCatchSeconds`, `PerfectCatchCharge` | 0.1, 0.1 | How close (s) to the catch sound's own catch a catch by the handle must be to be perfect, and how much Thor charge (0-1) it gives back. |
+| `LightForgeCharge`, `LightForgeSeconds`, `LightForgeDamage` | 0.3, 30, 1.5 | Lightning forging: how much of Thor's charge a strike on the anvil spends, how long a charged weapon lasts (s), and how much harder it hits. |
 | `CurveRadius` | 9 | How tight (m) a sidearm-thrown Stormbreaker curves before it heads home (0: straight). |
 | `FlightBoostCharge` | 0.25 | How much of Thor's charge a thrust in mid-flight spends to launch again (0 free, over 1 off). |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |

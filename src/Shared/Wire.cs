@@ -49,7 +49,7 @@ internal enum WireKind : uint
     // Server to client: a heavy hammer knocks you back (PvP) by this much (Text "x,y,z", metres) over Millis.
     Knockback = 16,
     // Server to client: this hammer is bound (On) with these Tassel.Flags (Level), or no longer (not On). Sent when it
-    // changes and again every 10 s, for players who join or come into range.
+    // changes and again every 10 s, for players who join or come into range. Millis: the tassel wrap's material hash.
     State = 17,
     // Client to server: the trigger is down (On) or up on this hammer (Entity), held by its owner. The server checks
     // it's the true Mjolnir, charged and held, before anything streams.
@@ -206,6 +206,8 @@ internal static class Wire
         }
         if ((WireKind)message.Kind is WireKind.Overcharged or WireKind.Sound or WireKind.State or WireKind.Spin or WireKind.Called or WireKind.SpinShow or WireKind.Slam) stream.SerializeBits(ref message.Level, 7);
         if ((WireKind)message.Kind is WireKind.Sound or WireKind.Knockback or WireKind.Lift) stream.SerializeBits(ref message.Millis, 12);
+        // A bound hammer's tassel wrap: the material it was tied from (0: plain rope).
+        if ((WireKind)message.Kind is WireKind.State) stream.SerializeBits(ref message.Millis, 16);
         if (!stream.IsReading) return;
         var kind = (WireKind)message.Kind;
         if (NetworkSceneManager.IsServer)

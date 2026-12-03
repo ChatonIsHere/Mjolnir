@@ -99,6 +99,9 @@ internal sealed class Bound
     public float NextStormStrike;
     // Where its head was last physics step, while it might be striking a blade on an anvil (Forge.cs).
     public Vector3 ForgeHead;
+    // Lightning forging: where the head was last step, and when the next strike can count.
+    public Vector3 SmithHead;
+    public float NextSmith;
     // Its owner's trigger is held on an empty hand (Wire Fire): a call made meanwhile opens Stormbreaker's Bifrost.
     public bool TriggerHeld;
     // Spun by its strap in its owner's hand (ThorFlight): momentum now, the last real spin and when, and when it was
@@ -205,6 +208,8 @@ internal sealed class Bound
     public ImpactTool.OnCollidedHit Collided;
     // Tassel.cs: a Rope Clump held at the handle's end, and when it was last there: let go of there, it ties on.
     public Pickup TieRope;
+    // The material (hash) of the rope its tassel was tied from: a dyed rope colours the wrap. 0: plain.
+    public uint Wrap;
     public float TieSeen;
 
     public bool Flying => Mode != Mode.Idle;

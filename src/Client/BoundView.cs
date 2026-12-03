@@ -21,6 +21,7 @@ internal static class BoundView
         public Transform Head;
         public Decal[] Marks;
         public GameObject Tassel;
+        public uint Wrap;
         public float Glow;
     }
 
@@ -60,7 +61,7 @@ internal static class BoundView
         return 0;
     }
 
-    public static void Set(uint entity, bool on, uint flags)
+    public static void Set(uint entity, bool on, uint flags, uint wrap = 0)
     {
         if (!on)
         {
@@ -71,12 +72,13 @@ internal static class BoundView
         bool seen = Known.TryGetValue(entity, out var s);
         if (!seen) Known[entity] = s = new Seen();
         if (!seen || s.Flags != flags) Core.Log.Msg($"Bound hammer {entity} here (flags {(HammerFlags)flags}).");
-        if (s.Flags != flags && s.Tassel != null)
+        if ((s.Flags != flags || s.Wrap != wrap) && s.Tassel != null)
         {
             Object.Destroy(s.Tassel);
             s.Tassel = null;
         }
         s.Flags = flags;
+        s.Wrap = wrap;
         s.At = Time.time;
         Draw(entity, s);
     }
@@ -137,7 +139,7 @@ internal static class BoundView
             Core.Log.Msg(s.Marks != null ? $"Scorch marks on {entity}: {s.Marks.Length} on {head.name}." : $"No scorch marks on {entity}: no mesh found on {head.name}.");
             if (s.Marks != null && s.Glow > 0f) Charge(entity, s.Glow);
         }
-        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(head, handle, grip);
+        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(head, handle, grip, Rope(s.Wrap));
     }
 
     private static void Undraw(Seen s)
@@ -154,7 +156,50 @@ internal static class BoundView
     private static bool Headless => Application.isBatchMode;
 
     // A wrist strap: rope wound round the end of the handle, and a long loop hanging from it.
-    private static GameObject TasselOn(CraftingPart headPart, CraftingPart handlePart, Collider grip)
+    // The wrap's look: plain rope, or the colour of the (dyed) rope it was tied from.
+    private static readonly Dictionary<uint, Material> Ropes = new();
+
+    private static Material Rope(uint wrap)
+    {
+        _rope ??= new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { color = RopeColour, hideFlags = HideFlags.DontUnloadUnusedAsset };
+        if (wrap == 0) return _rope;
+        if (Ropes.TryGetValue(wrap, out var known)) return known;
+        var colour = RopeColour;
+        Core.Guard("wrap colour", () =>
+        {
+            foreach (var m in PhysicalMaterial.All)
+            {
+                if (m == null || (uint)m.Hash != wrap) continue;
+                var look = m.GetMaterial(PhysicalMaterialChannel.A);
+                if (look != null && Tint(look, out var tint)) colour = tint;
+                break;
+            }
+        });
+        var made = colour == RopeColour ? _rope : new Material(_rope) { color = colour, hideFlags = HideFlags.DontUnloadUnusedAsset };
+        Ropes[wrap] = made;
+        return made;
+    }
+
+    // The colour a material shows: the average of its colour channels (the game's cloth and rope have up to three).
+    private static bool Tint(Material look, out Color tint)
+    {
+        tint = default;
+        int n = 0;
+        foreach (var name in TintNames)
+        {
+            if (!look.HasProperty(name)) continue;
+            tint += look.GetColor(name);
+            n++;
+        }
+        if (n == 0) return false;
+        tint /= n;
+        tint.a = 1f;
+        return true;
+    }
+
+    private static readonly string[] TintNames = { "_Color", "_Color1", "_Color2" };
+
+    private static GameObject TasselOn(CraftingPart headPart, CraftingPart handlePart, Collider grip, Material rope)
     {
         // The end of the handle away from the head (where the server ties it), and how thick the grip is there.
         var end = Recipes.Pommel(headPart, handlePart, grip);
@@ -168,15 +213,14 @@ internal static class BoundView
         go.transform.SetParent(handle, false);
         go.transform.position = end - toHand * 0.03f;
         go.transform.rotation = Quaternion.LookRotation(toHand);
-        _rope ??= new Material(Shader.Find("Standard") ?? Shader.Find("Sprites/Default")) { color = RopeColour, hideFlags = HideFlags.DontUnloadUnusedAsset };
         const int wrapPoints = 31;
-        var wrap = Line(go, "wrap", 0.008f, wrapPoints);
+        var wrap = Line(go, "wrap", 0.008f, wrapPoints, rope);
         for (int i = 0; i < wrapPoints; i++)
         {
             float t = i / (wrapPoints - 1f), a = t * Mathf.PI * 2f * 2.5f;
             wrap.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, (t - 0.5f) * 0.03f));
         }
-        var loop = Line(go, "loop", 0.009f, Strap.Points);
+        var loop = Line(go, "loop", 0.009f, Strap.Points, rope);
         loop.useWorldSpace = true;
         go.AddComponent<Strap>().Set(loop, new Vector3(0f, -radius, 0.012f));
         return go;
@@ -217,13 +261,13 @@ internal static class BoundView
         }
     }
 
-    private static LineRenderer Line(GameObject parent, string name, float width, int points)
+    private static LineRenderer Line(GameObject parent, string name, float width, int points, Material rope)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent.transform, false);
         var line = go.AddComponent<LineRenderer>();
         line.useWorldSpace = false;
-        line.sharedMaterial = _rope;
+        line.sharedMaterial = rope;
         line.positionCount = points;
         line.startWidth = line.endWidth = width;
         line.numCapVertices = 2;

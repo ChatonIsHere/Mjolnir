@@ -145,13 +145,24 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), or take it off (it drops as a Rope Clump).")]
-    private static string TasselCommand(Player player, bool on = true)
+    [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), wrapped in this material if named (as a dyed rope would), or take it off (it drops as a Rope Clump).")]
+    private static string TasselCommand(Player player, bool on = true, string material = "-")
     {
         var b = Hammers.OfOwner(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         if (on && !Tassel.Fits(b)) return $"{b.Recipe.Handle.Name} is too long for a tassel.";
-        if (on) b.Tassel = true;
+        if (on)
+        {
+            b.Tassel = true;
+            if (material != "-")
+            {
+                PhysicalMaterial found = null;
+                foreach (var m in PhysicalMaterial.All)
+                    if (m != null && string.Equals(m.name, material, System.StringComparison.OrdinalIgnoreCase)) found = m;
+                if (found == null) return $"No material named {material}.";
+                b.Wrap = (uint)found.Hash;
+            }
+        }
         else Tassel.Untie(b);
         Store.Track(b);
         Store.Changed();
@@ -515,6 +526,32 @@ public static class Commands
         if (at == null) return "No tree spawner with that id.";
         at.SpawnRandom();
         return $"Grew a tree at {e.transform.position:F1}.";
+    }
+
+    [Command("heat", "Heat every metal point of an entity (its id) to this temperature, as a forge would, for testing lightning forging.")]
+    private static string Heat(int entity, float temperature = 1500f)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        if (e == null) return "No such entity.";
+        int n = 0;
+        foreach (var p in (e.PrefabRoot ?? e).GetComponentsInChildren<Alta.Blacksmithing.MetalHeatPoint>())
+        {
+            p.Temperature = temperature;
+            n++;
+        }
+        return $"Heated {n} point(s) of {e.SafeName} to {temperature:F0}.";
+    }
+
+    [Command("anvilstrike", "Strike the item lying on an anvil within reach with the player's bound hammer, as a charged strike would (lightning forging), for tests.")]
+    private static string AnvilStrike(Player player, int entity)
+    {
+        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
+        var target = NetworkSceneManager.Current?.GetEntity((uint)entity)?.CommonPickup;
+        if (target == null) return "No such item.";
+        if (!Forge.OnAnvil(target.transform.position)) return $"{target.name} isn't on an anvil.";
+        if (b.Overcharge < Config.LightForgeCharge) return $"The hammer has {b.Overcharge:P0} charge, under the {Config.LightForgeCharge:P0} a strike spends.";
+        return Lightforge.Strike(b, target) ? $"Struck {target.name}: charge now {b.Overcharge:P0}." : $"Nothing to do to {target.name} (not hot and unfinished, nor a weapon).";
     }
 
     [Command("spawnat", "Spawn a prefab (name or hash) at a point, optionally in a metal, for setting up tests.")]

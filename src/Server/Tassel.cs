@@ -35,7 +35,8 @@ internal static class Tassel
         foreach (var p in Player.AllPlayers)
             if (p is Player player && player.UserInfo != null)
                 Wire.Send(player, WireKind.State, b.Entity.Identifier, true,
-                    level: player.UserInfo.Identifier == b.Owner ? flags | (uint)HammerFlags.Yours | Rider(player) : flags);
+                    level: player.UserInfo.Identifier == b.Owner ? flags | (uint)HammerFlags.Yours | Rider(player) : flags,
+                    millis: b.Tassel && b.Wrap <= ushort.MaxValue ? b.Wrap : 0u);
     }
 
     private static uint Rider(Player owner) =>
@@ -58,7 +59,8 @@ internal static class Tassel
         _nextTie = now + 0.1f;
         foreach (var b in Hammers.All)
         {
-            if (b.Tassel || b.Trial || !Fits(b)) b.TieRope = null;
+            // A tasselled one can be wrapped again, with another rope (a dyed one changes its colour).
+            if (b.Trial || !Fits(b)) b.TieRope = null;
             else if (b.TieRope != null && !b.TieRope.IsInteractedWith) LetGo(b, now);
             else if (b.Grip != null) Near(b, now);
         }
@@ -70,13 +72,17 @@ internal static class Tassel
         var rope = b.TieRope;
         b.TieRope = null;
         if (rope == null || rope.Entity == null || rope.Entity.IsBeingDestroyed || now - b.TieSeen > LetGoSeconds) return;
+        bool again = b.Tassel;
+        var material = rope.GetComponentInChildren<PhysicalMaterialPart>()?.PhysicalMaterial;
+        b.Wrap = material != null ? (uint)material.Hash : 0u;
         rope.Entity.SceneDestroy();
         b.Tassel = true;
         Store.Track(b);
         Store.Changed();
         Send(b);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
-        Core.Log.Msg($"{b.OwnerName} tied a tassel on their hammer{(IsTrueMjolnir(b) ? ": it's the true Mjolnir" : "")}.");
+        Core.Log.Msg(again ? $"{b.OwnerName} wrapped their hammer's grip again ({material?.name ?? "rope"})."
+            : $"{b.OwnerName} tied a tassel on their hammer ({material?.name ?? "rope"}){(IsTrueMjolnir(b) ? ": it's the true Mjolnir" : "")}.");
     }
 
     // The owner holding it in one hand and a Rope Clump in the other, at its handle's end: noted, to tie on when let go.
@@ -114,17 +120,29 @@ internal static class Tassel
     {
         if (!b.Tassel) return;
         b.Tassel = false;
+        // It comes off as the rope it was tied from, dyed or not.
+        var material = Material(b.Wrap);
+        b.Wrap = 0;
         try
         {
             uint prefab = RopePrefab();
             if (prefab == 0 || b.Entity == null) return;
             var at = b.Entity.transform.position + Vector3.up * 0.2f;
-            SpawnHelper.Spawn(prefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+            SpawnHelper.Spawn(prefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity,
+                rope => { if (material != null) rope.GetComponentInChildren<PhysicalMaterialPart>()?.SetMaterial(material); });
         }
         catch (Exception e)
         {
             Core.Log.Warning($"Couldn't drop {b.OwnerName}'s tassel: {e.Message}");
         }
+    }
+
+    public static PhysicalMaterial Material(uint hash)
+    {
+        if (hash == 0) return null;
+        foreach (var m in PhysicalMaterial.All)
+            if (m != null && (uint)m.Hash == hash) return m;
+        return null;
     }
 
     private static uint RopePrefab()

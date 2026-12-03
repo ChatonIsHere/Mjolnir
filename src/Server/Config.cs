@@ -29,7 +29,7 @@ internal static class Config
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
         _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
-        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _perfectSeconds, _perfectCharge, _curveRadius, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
+        _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _perfectSeconds, _perfectCharge, _curveRadius, _lightForgeCharge, _lightForgeSeconds, _lightForgeDamage, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
@@ -117,6 +117,9 @@ internal static class Config
     public static float PerfectCatchSeconds => _perfectSeconds.Value;
     public static float PerfectCatchCharge => _perfectCharge.Value;
     public static float CurveRadius => _curveRadius.Value;
+    public static float LightForgeCharge => _lightForgeCharge.Value;
+    public static float LightForgeSeconds => _lightForgeSeconds.Value;
+    public static float LightForgeDamage => _lightForgeDamage.Value;
     public static float FlightGravity => _flightGravity.Value;
     public static PlayerTargets PlayerTargets =>
         System.Enum.TryParse(_playerTargets.Value?.Trim(), true, out PlayerTargets t) ? t : PlayerTargets.Fights;
@@ -220,6 +223,9 @@ internal static class Config
         _flightMomentum = Entry("FlightMinMomentum", 0.6f, "Thor flight: how much spin (0-1) it takes before a thrust launches you.");
         _flightSeconds = Entry("FlightSeconds", 10f, "Thor flight: the longest a flight lasts (s) before you're let down where you are.");
         _perfectSeconds = Entry("PerfectCatchSeconds", 0.1f, "A catch by the handle this close (s) to the catch sound's own catch is a perfect catch: a thump in the hand, and Thor's charge back.");
+        _lightForgeCharge = Entry("LightForgeCharge", 0.3f, "How much of Thor's charge (0-1) a lightning-forging strike on the anvil spends (finishing a hot part, or charging a weapon).");
+        _lightForgeSeconds = Entry("LightForgeSeconds", 30f, "How long (s) a weapon charged on the anvil crackles and hits harder.");
+        _lightForgeDamage = Entry("LightForgeDamage", 1.5f, "How much harder a weapon charged on the anvil hits.");
         _curveRadius = Entry("CurveRadius", 9f, "How tight (m) a sidearm-thrown Stormbreaker curves round before it heads home (0: it flies straight).");
         _perfectCharge = Entry("PerfectCatchCharge", 0.1f, "How much Thor charge (0-1) a perfect catch gives back, for players with Thor (0 for none).");
         _flightBoost = Entry("FlightBoostCharge", 0.25f, "Thor flight: how much of Thor's charge (0-1) a thrust in the air spends to launch again the way it thrust (0 for free, more than 1 for never).");
