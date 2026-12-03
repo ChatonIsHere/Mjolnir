@@ -266,9 +266,13 @@ glow are Runeworks effects on top (section 7a).
 
 A rite takes three things:
 1. items laid on an anvil (within 1.2 m of it, close together);
-2. a strike from an attuned hammer that is charged: by a Power Strike (the game's own Forging skill, which every smith
-   has) or by Stormcaller;
+2. a deliberate strike from the smith's own attuned hammer: a Power Strike (the game's own Forging skill, which every
+   smith has) or a Stormcaller-charged hit. The charge is only the trigger, so setting items down or tapping them
+   never sets a rite off, and a smith doesn't need the hammer-fighting branch;
 3. conditions that must hold at that moment.
+
+**Only smiths forge.** Enchanting needs Enchanter; forging a legendary and every rank upgrade need Legendsmith. A smith
+can forge for anyone: what comes off the anvil belongs to nobody until someone attunes to it.
 
 When they all hold, lightning forges the items into the result. When one fails, the strike fizzles: a spark and a
 dull clang, and the server log and the smith's game say what's missing.
@@ -276,7 +280,7 @@ dull clang, and the server log and the smith's game say what's missing.
 | Rite | Laid on the anvil | Who | Where and when |
 | --- | --- | --- | --- |
 | Enchanting | A mundane weapon, plus a Crystal Shard Blue (**Open:** the right cost) | Enchanter | Any anvil, under open sky |
-| Legendary | The legendary's base parts or weapon, plus a forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
+| Legendary (forge, or upgrade a rank) | The legendary's base weapon (or the legendary, to upgrade), plus the next forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
 | Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
 | Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
