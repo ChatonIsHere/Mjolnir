@@ -94,6 +94,8 @@ internal sealed class Bound
     public Alta.Crafting.CraftingPart Axe;
     public string AxeMetal = "";
     public bool Stormbreaker;
+    // A spear head on a Rod Long.
+    public bool Gungnir => Recipe?.Head.Kind == HeadKind.Spear;
     public bool Chained;
     // The storm (TownRain) answers the true Mjolnir's hits no oftener than this.
     public float NextStormStrike;

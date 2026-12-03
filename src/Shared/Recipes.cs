@@ -54,6 +54,8 @@ internal enum HeadKind
     Breaker,
     // WarHammer: slow and heavy, spins end over end and hits everything it passes.
     Maul,
+    // A spear head on a Rod Long: Gungnir. Flies point first, never gives up a lock, and always comes back.
+    Spear,
 }
 
 internal sealed class HeadType
@@ -100,7 +102,20 @@ internal static class Recipes
         new HeadType { Prefab = 15476, Name = "Hammer Head Small", Kind = HeadKind.Nimble, BonusShare = 1f },
         new HeadType { Prefab = 22876, Name = "Metal Hammer Head", Kind = HeadKind.Breaker, BonusShare = 0.8f },
         new HeadType { Prefab = 9630, Name = "WarHammer", Kind = HeadKind.Maul, BonusShare = 0.3f },
+        new HeadType { Prefab = 13816, Name = "Spear Head Standard", Kind = HeadKind.Spear, BonusShare = 1f },
+        new HeadType { Prefab = 13554, Name = "Spear Head Pyramid", Kind = HeadKind.Spear, BonusShare = 1f },
+        new HeadType { Prefab = 13680, Name = "Spear Head Spiky", Kind = HeadKind.Spear, BonusShare = 1f },
     };
+
+    // Gungnir's shaft: a spear head binds only on a Rod Long.
+    public const uint SpearShaft = 44066;
+
+    public static bool IsSpearHead(uint prefab)
+    {
+        foreach (var head in Heads)
+            if (head.Prefab == prefab) return head.Kind == HeadKind.Spear;
+        return false;
+    }
 
     public static readonly HandleType[] Handles =
     {
@@ -125,7 +140,8 @@ internal static class Recipes
         var all = new List<HammerRecipe>();
         foreach (var head in Heads)
             foreach (var handle in Handles)
-                all.Add(new HammerRecipe
+                if (head.Kind != HeadKind.Spear || handle.Prefab == SpearShaft)
+                    all.Add(new HammerRecipe
                 {
                     Name = $"{head.Name} on {handle.Name}", HandlePrefab = handle.Prefab, HeadPrefab = head.Prefab, Head = head, Handle = handle,
                 });

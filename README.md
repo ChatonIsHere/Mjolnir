@@ -107,6 +107,10 @@ Every part matters:
   curves round like a boomerang and flies home. Its charged hits chain lightning through up to five more creatures. Flick it up to hover, then hold the trigger while calling it, and the Bifrost
   opens instead: a circle round you and a circle round the hammer swap their players, creatures and loose items.
   It needs a charge, open sky over both, and the hammer in sight.
+- **Gungnir:** a spear head (Standard, Pyramid or Spiky) on a Rod Long. The game has no way to fit a spear head, so
+  it's forged too: lay a spear head and a bare Rod Long together on an anvil and strike them with your charged hammer.
+  Bind it like any hammer. Thrown, its lock on a target never breaks off, and it always comes back to you, after a hit
+  or with nothing hit at all.
 
 ## Dependencies
 
@@ -126,7 +130,7 @@ its admin pages: every bound hammer on the server, with summon, go to, hover, dr
 mode, which lets an admin hold, throw and call any hammer; a call goes to whichever hammer their arm points at.
 
 **Ragnarok** is on the admin pages too, and only an admin starts it. A storm sets in (Thor's lightning at its
-strongest, charging faster), the true Mjolnir and Stormbreaker glow with a charge that doesn't fade, and five waves of
+strongest, charging faster), the true Mjolnir, Stormbreaker and Gungnir glow with a charge that doesn't fade, and five waves of
 Turabada, Babu and Gotera come down on lightning in a ring round where the admin stood, 40 seconds apart. Everyone
 sees the news at the top of their Mjolnir app, and with [Heimdall](https://github.com/ChatonIsHere/Heimdall) on the
 server Heimdall says it too. It ends when the last wave falls or an admin stops it; Clear up removes every creature it
@@ -134,7 +138,7 @@ brought (they're never saved, so a restart clears them as well).
 
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
-`goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir or Stormbreaker, bound) and `learn` (the
+`goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir, Stormbreaker or Gungnir, bound) and `learn` (the
 Mjolnir skills without spending points). `ragnarok start|stop|clear|status` runs Ragnarok. `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`,
 `colliders`, `tree`, `touch`, `grow`, `heat` and `anvilstrike` are for testing.
 

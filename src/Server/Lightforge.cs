@@ -6,7 +6,8 @@ using UnityEngine;
 namespace Mjolnir;
 
 // Lightning forging: a strike with your own Thor-charged hammer on something lying on an anvil. A hot part still being
-// forged is finished in that one blow; a finished weapon is charged instead, crackling and hitting harder for a while.
+// forged is finished in that one blow; a spear head and a Rod Long lying together become Gungnir (Gungnir.cs); a
+// finished weapon is charged instead, crackling and hitting harder for a while.
 // Either spends part of the hammer's charge.
 internal static class Lightforge
 {
@@ -47,7 +48,7 @@ internal static class Lightforge
     public static bool Strike(Bound b, Pickup target)
     {
         float now = Time.time;
-        bool done = Finish(b, target) || Charge(b, target, now);
+        bool done = Finish(b, target) || Gungnir.Forge(b, target) || Charge(b, target, now);
         if (!done) return false;
         b.NextSmith = now + Rest;
         b.SmithHead = Vector3.zero;

@@ -282,7 +282,8 @@ internal static class Flight
         var f = b.Flight;
         float now = Time.time;
 
-        if (b.Lock != null && (!b.Lock.Alive || now - b.LockStarted > Config.LockGiveUpSeconds))
+        // Gungnir never gives up a lock while its target lives.
+        if (b.Lock != null && (!b.Lock.Alive || (!b.Gungnir && now - b.LockStarted > Config.LockGiveUpSeconds)))
         {
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer gave up on {b.Lock.Entity?.SafeName}.");
             Drop(b, b.Lock.Id);
@@ -819,7 +820,15 @@ internal static class Flight
     private const float CurveHome = 3.3f;
 
     // A Tonfa handle comes back to the thrower on its own when its flight out is over.
-    private static bool Boomerang(Bound b) => (b.Recipe.Handle.Boomerang || b.Axe != null) && Rebound(b);
+    // Gungnir always does: to the thrower's hand, or hovering where it is for a call if their hands are full.
+    private static bool Boomerang(Bound b)
+    {
+        if (!(b.Recipe.Handle.Boomerang || b.Axe != null || b.Gungnir)) return false;
+        if (Rebound(b)) return true;
+        if (!b.Gungnir || b.Thrower == null) return false;
+        Hover(b, b.Thrower);
+        return b.Mode == Mode.Hover;
+    }
 
     // Off to the nearest other target within 8 m, any direction.
     private static bool Ricochet(Bound b)

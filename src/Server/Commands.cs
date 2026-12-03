@@ -77,10 +77,16 @@ public static class Commands
         var handleEntity = SpawnHelper.Spawn(handleHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
         var headEntity = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
         if (headEntity != null && !Metal(headEntity, headMetal)) return $"No metal called {headMetal}.";
+        // A forged head (a spear head) comes out of the mould unfinished, and can't be joined on until it's done.
+        if (headEntity != null)
+            foreach (var forged in headEntity.GetComponentsInChildren<Alta.Blacksmithing.ForgedModel>())
+                if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
         var handlePart = handleEntity?.CommonPickup?.CraftingPart;
         var headPart = headEntity?.CommonPickup?.CraftingPart;
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
-        bool joined = Join(handlePart, headPart) || Join(headPart, handlePart);
+        // A spear head only goes on as Gungnir's forging puts it.
+        bool joined = Join(handlePart, headPart) || Join(headPart, handlePart)
+            || (Recipes.IsSpearHead(headHash) && Gungnir.Fuse(handlePart, headPart));
         if (!joined)
             return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
         var top = handlePart.GetTopLevel().Pickup;
@@ -339,16 +345,13 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way). It replaces any hammer they had bound.")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound.")]
     private static string Unique(Player player, string which)
     {
-        bool storm = which.Trim().ToLowerInvariant() switch
-        {
-            "mjolnir" or "true mjolnir" => false,
-            "stormbreaker" => true,
-            _ => throw new System.ArgumentException("mjolnir or stormbreaker"),
-        };
-        string given = storm ? Give(player, "44066", "22876", "Mythril") : Give(player, "19180", "43146", "Mythril");
+        string kind = which.Trim().ToLowerInvariant();
+        bool storm = kind == "stormbreaker", spear = kind == "gungnir";
+        if (!storm && !spear && kind is not ("mjolnir" or "true mjolnir")) return "mjolnir, stormbreaker or gungnir";
+        string given = storm ? Give(player, "44066", "22876", "Mythril") : spear ? Give(player, "44066", "13816", "Mythril") : Give(player, "19180", "43146", "Mythril");
         // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;
         if (pickup == null) return given;
@@ -362,7 +365,7 @@ public static class Commands
             if (bladePart == null || piecePart == null || !Metal(blade, "Mythril") || !Metal(piece, "Mythril") || !Forge.Fuse(b, bladePart, piecePart))
                 return "Couldn't put the blade on.";
         }
-        else
+        else if (!spear)
         {
             b.Tassel = true;
             Tassel.Send(b);
@@ -371,7 +374,7 @@ public static class Commands
         Store.Changed();
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
-        return $"{player.UserInfo.Username} holds {(storm ? "Stormbreaker" : "the true Mjolnir")}, bound to them.";
+        return $"{player.UserInfo.Username} holds {(storm ? "Stormbreaker" : spear ? "Gungnir" : "the true Mjolnir")}, bound to them.";
     }
 
     // A part by prefab number or name ("Rod Long", "warhammer"; spaces and case don't matter); "-" or nothing: the fallback.

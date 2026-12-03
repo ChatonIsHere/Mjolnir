@@ -100,7 +100,7 @@ internal static class Ragnarok
             _nextLegend = now + LegendSeconds;
             foreach (var b in Hammers.All)
             {
-                if (b.Entity == null || !(b.Stormbreaker || Tassel.IsTrueMjolnir(b))) continue;
+                if (b.Entity == null || !(b.Stormbreaker || b.Gungnir || Tassel.IsTrueMjolnir(b))) continue;
                 b.Overcharge = Mathf.Max(b.Overcharge, LegendCharge);
                 b.OverchargedUntil = now + Config.OverchargeSeconds;
                 Binding.SendCharge(b);
