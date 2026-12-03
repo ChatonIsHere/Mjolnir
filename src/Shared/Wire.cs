@@ -112,7 +112,7 @@ internal enum HammerFlags : uint
 // Runeforged's own sounds. Each is timed against what it goes with, which the server holds back to match.
 internal enum SoundId : uint
 {
-    // From the raise to the sky; the bolt and the binding come BindStrikeSeconds in.
+    // The old binding sound: no longer sent (the shrine attunement is Runeworks'), kept so the ids stay put.
     Bind = 1,
     // A called hammer; the catch comes CatchLeadSeconds in.
     Catch = 2,

@@ -120,7 +120,7 @@ internal static class Recall
         }
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
-        bool able = pc != null && pc.IsAlive && Playing(player) && (Skills.Has(player, Skills.Worthy) || Odin.IsOn(id));
+        bool able = pc != null && pc.IsAlive && Playing(player);
         if (pc != null)
         {
             if (Hammers.Of(Hands.Top(pc.LeftController)) is { } inLeft && inLeft.Owner == id) s.LastHeldAt[(int)Hand.Left] = Time.time;
@@ -197,8 +197,7 @@ internal static class Recall
         string why = !Empty(hand, pc, s) ? "their game says that hand holds something"
             : !pc.IsAlive ? "they're dead"
             : !Playing(player) ? $"they're in the {player.StateManager?.CurrentStateType} state"
-            : !able ? "they don't have the skill"
-            : !Attuned(hand, pc, s) ? "nothing is attuned to that hand"
+            : !Attuned(hand, pc, s) ? "nothing is attuned to that hand, or they don't have its Attuned skill"
             : !Rested(hand, pc, s) ? "that hand held their weapon a moment ago"
             : !Out(hand, head, s) && !s.Double ? $"the hand is {new Vector2(out_.x, out_.z).magnitude:F2} m out from the head (a call needs {Needed(s):F2}) "
                 + $"and {-out_.y:F2} m below it (at most {Config.RecallMaxDrop:F2})"
@@ -292,8 +291,14 @@ internal static class Recall
     // The slot a controller calls: the hand it is (a command's odd controller counts as the right).
     private static Hand HandOf(PlayerController pc, Controller c) => Hands.Of(pc, c) ?? Hand.Right;
 
-    // Something is attuned to this hand (loaded or parked), or an admin in Odin mode calls with any hand.
-    private static bool Attuned(Controller c, PlayerController pc, State s) => Odin.IsOn(s.Id) || Store.Has(s.Id, HandOf(pc, c));
+    // Something is attuned to this hand that they have the skill for (a parked one is loaded first, then checked), or
+    // an admin in Odin mode calls with any hand.
+    private static bool Attuned(Controller c, PlayerController pc, State s)
+    {
+        if (Odin.IsOn(s.Id)) return true;
+        var h = HandOf(pc, c);
+        return Hammers.Of(s.Id, h) is { } b ? Skills.CanUse(pc.NetworkPlayer, b.Def) : Store.Of(s.Id, h) != null;
+    }
 
     // This hand hasn't held one of their weapons a moment ago (letting go of it isn't a call).
     private static bool Rested(Controller c, PlayerController pc, State s) => Time.time - s.LastHeldAt[(int)HandOf(pc, c)] >= AfterHoldSeconds;

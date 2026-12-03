@@ -74,7 +74,7 @@ internal static class Bifrost
             float radius = Config.BifrostRadius, lift = Config.BifrostLift;
             var here = Ground(pc.PlayerFeetPosition, null, out var a) ? a : pc.PlayerFeetPosition;
             var there = Ground(b.Body.position, b.Pickup.transform, out var t) ? t : b.Body.position;
-            Binding.EndOvercharge(b);
+            Stormcall.EndOvercharge(b);
             Flight.Stop(b);
             float seconds = (RiseMs + LowerMs) / 1000f + 1.5f;
             Column(here, radius, seconds);

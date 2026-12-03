@@ -53,8 +53,8 @@ internal static class Lightforge
         b.NextSmith = now + Rest;
         b.SmithHead = Vector3.zero;
         b.Overcharge -= Config.LightForgeCharge;
-        if (b.Overcharge < 0.05f) Binding.EndOvercharge(b);
-        else Binding.SendCharge(b);
+        if (b.Overcharge < 0.05f) Stormcall.EndOvercharge(b);
+        else Stormcall.SendCharge(b);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
         return true;
     }

@@ -47,7 +47,7 @@ internal static class Share
     {
         b.Overcharge = level;
         b.OverchargedUntil = now + Config.OverchargeSeconds;
-        Binding.SendCharge(b);
+        Stormcall.SendCharge(b);
     }
 
     private static void Even(Bound a, Bound b, float now)

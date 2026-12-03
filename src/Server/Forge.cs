@@ -109,7 +109,7 @@ internal static class Forge
             Core.Log.Warning($"Forging {b.OwnerName}'s hammer: the blade wouldn't go on the craft piece.");
             return false;
         }
-        Binding.EndOvercharge(b);
+        Stormcall.EndOvercharge(b);
         Metals.Apply(b);
         Tassel.Send(b);
         Store.Track(b);

@@ -165,15 +165,10 @@ internal sealed class Bound
     public float NextSweep;
     public readonly List<(Collider, Collider)> Ignored = new();
     public PickupBasedSkill ChargedSkill;
-    // Empowered by Heartcall until then: the wider cone, more range, higher damage cap, and Heartcall's glow.
-    public float EmpoweredUntil;
-    public PickupBasedSkill EmpowerSkill;
-    public Player EmpowerPlayer;
-    public bool Empowered => Time.time < EmpoweredUntil;
-    // Heartcall's charge as last seen, to empower on the moment it charges.
-    public bool HeartcallWasActive;
-    // Thor: raised to the sky before this (after Heartcall charges), lightning comes down onto it.
-    public float RaiseUntil;
+    // Charged, it's empowered: the wider cone, more range, higher damage cap.
+    public bool Empowered => Overcharged;
+    // Stormcaller: held straight up over the head since then (-1: it isn't), until the storm answers.
+    public float RaisedSince = -1f;
     // Held up with lightning building on it; the charge (0-1), and until when it lasts once lowered.
     public bool Charging;
     // While it's held up charging, the next bolt down onto it (the only time the sky strikes it, besides abilities).
@@ -341,8 +336,7 @@ internal static class Hammers
         if (forget) Runeforged.Tassel.Untie(b);
         Drop.Unstand(b);
         Weight.Release(b);
-        Binding.Disempower(b);
-        Binding.EndOvercharge(b);
+        Stormcall.EndOvercharge(b);
         Leash.Release(b);
         Odin.Forget(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);

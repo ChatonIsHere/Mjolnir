@@ -75,10 +75,10 @@ internal static class Discharge
             // Spent: EndOvercharge only ends a charge that's still there, so it's left a hair above nothing to end.
             b.Overcharge = 0.001f;
             Stop(b);
-            Binding.EndOvercharge(b);
+            Stormcall.EndOvercharge(b);
             return;
         }
-        Binding.SendCharge(b);
+        Stormcall.SendCharge(b);
         float now = Time.time;
         if (now < b.NextStreamHit) return;
         b.NextStreamHit = now + HitSeconds;

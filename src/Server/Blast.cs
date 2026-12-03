@@ -26,7 +26,7 @@ internal static class Blast
     public static void Explode(Bound b, Vector3 at, HealthObject direct)
     {
         float charge = b.Overcharge;
-        Binding.EndOvercharge(b);
+        Stormcall.EndOvercharge(b);
         if (b.Tool == null) return;
         Wire.SendToAll(WireKind.Explode, b.Entity.Identifier, true);
         // A storm (TownRain) makes it bigger and harder.

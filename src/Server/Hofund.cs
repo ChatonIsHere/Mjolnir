@@ -5,11 +5,11 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Hofund, Heimdall's sword (HofundSword). A worthy player (the Mjolnir skill) who holds it straight up over their head
+// Hofund, Heimdall's sword (HofundSword). A player with the Melee Attuned skill who holds it straight up over their head
 // for a moment opens the Bifrost: the Heimdall mod's, which takes everyone and everything near them up to its bridge.
 // Up there, their game lets them point the sword at a destination (Destinations) and pull the trigger: everyone on the
 // bridge goes down there, spread round its landing spot; pointed straight up, everyone goes back where they came from.
-// While a worthy holder is on the bridge, Heimdall is told it has a keeper; with none (and no admin), Heimdall sends
+// While such a holder is on the bridge, Heimdall is told it has a keeper; with none (and no admin), Heimdall sends
 // everyone back, so nobody is left stranded by someone logging off.
 internal static class Hofund
 {
@@ -61,7 +61,7 @@ internal static class Hofund
             var hand = pc == null || !pc.IsAlive || !Recall.Playing(player) ? null : HandOn(pc, out blade, id);
             States.TryGetValue(id, out var s);
             bool onBridge = hand != null && OnBridge(pc.PlayerFeetPosition);
-            bool steering = onBridge && Skills.Has(player, Skills.Worthy);
+            bool steering = onBridge && Skills.CanUse(player, Weapons.Hofund);
             if (s != null && s.Steering != steering)
             {
                 s.Steering = steering;
@@ -99,7 +99,7 @@ internal static class Hofund
         var pc = player.PlayerController;
         int id = player.UserInfo.Identifier;
         if (pc == null || HandOn(pc, out _, id) == null || !States.TryGetValue(id, out var s)) return;
-        if (!Skills.Has(player, Skills.Worthy) || !OnBridge(pc.PlayerFeetPosition) || Time.time - s.SentAt < SendAgainSeconds) return;
+        if (!Skills.CanUse(player, Weapons.Hofund) || !OnBridge(pc.PlayerFeetPosition) || Time.time - s.SentAt < SendAgainSeconds) return;
         string command;
         if (what == "back")
         {
@@ -209,10 +209,10 @@ internal static class Hofund
     private static string Raise(Player player, State s)
     {
         string name = player.UserInfo.Username;
-        if (!Skills.Has(player, Skills.Worthy))
+        if (!Skills.CanUse(player, Weapons.Hofund))
         {
-            Core.Log.Msg($"{name} raised Hofund, but isn't worthy (no Mjolnir skill).");
-            return $"{name} isn't worthy.";
+            Core.Log.Msg($"{name} raised Hofund, but doesn't have the Melee Attuned skill.");
+            return $"{name} doesn't have the Melee Attuned skill.";
         }
         s.LastAt = Time.time;
         HeimdallMod.Run($"heimdall bifrost {HeimdallMod.Quote(name)}", why =>

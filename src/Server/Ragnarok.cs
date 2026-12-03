@@ -103,7 +103,7 @@ internal static class Ragnarok
                 if (b.Entity == null || !(b.Stormbreaker || b.Gungnir || Tassel.IsTrueMjolnir(b))) continue;
                 b.Overcharge = Mathf.Max(b.Overcharge, LegendCharge);
                 b.OverchargedUntil = now + Config.OverchargeSeconds;
-                Binding.SendCharge(b);
+                Stormcall.SendCharge(b);
             }
         }
         if (_wave >= Waves)

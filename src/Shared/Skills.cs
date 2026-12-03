@@ -26,7 +26,7 @@ internal sealed class SkillDef
     public uint Cost;
     // On the shrine: (depth, across, up), up from the table.
     public Vector3 Position;
-    // The skill before it: one of ours, or else a game slot found in the tree.
+    // The skill before it: one of ours, or else a game slot found in the tree; neither, it's a root.
     public SkillDef After;
     public System.Func<ProfessionSkillTree, ProgressionSlot> AfterGame;
 
@@ -40,30 +40,70 @@ internal sealed class SkillDef
 // builds the same trees as the server.
 internal static class Skills
 {
-    // Positions on the Forging shrine: Heartcall is at (0, 0.24, 0), its Ember and Furor Heartcaller up and out to
-    // (0.33, 0.24) and (0.51, 0.07), and Power Strike Plus straight up at (0, 0.35). Ours climb from Heartcall into
-    // the space above them all, never below the table (runeforged tree lists them).
-    public static readonly SkillDef Worthy = new()
+    // Positions are (depth, across, up) on each shrine, up from the table; the game's own skills there are listed by
+    // `runeforged tree <path>`. Ours sit in clear space above the table. Hashes are 482xx (skills 4820x/4821x, slots
+    // 4822x/4823x), checked against the game's at startup. Costs: Attuned 1, the next level 1, the one after 2.
+
+    // Forging: enchanted hammers. Heartcall is at (0, 0.24, 0), its Ember and Furor up and out, Power Strike Plus at (0, 0, 0.35).
+    public static readonly SkillDef AttunedForging = Attuned(ProgressionPath.Forging, 48201, 48221, new Vector3(0f, 0.16f, 0.45f));
+
+    // Raise an attuned hammer straight up and hold it: lightning charges it (was Thor).
+    public static readonly SkillDef Stormcaller = new()
     {
-        Name = "Worthy", Tree = ProgressionPath.Forging, SkillHash = 47151, SlotHash = 47152, Cost = 2,
-        Position = new Vector3(0f, 0.16f, 0.45f), AfterGame = Heartcall,
+        Name = "Stormcaller", Tree = ProgressionPath.Forging, SkillHash = 48202, SlotHash = 48222, Cost = 1,
+        Position = new Vector3(0f, 0.32f, 0.55f), After = AttunedForging,
     };
 
-    public static readonly SkillDef Thor = new()
-    {
-        Name = "Thor", Tree = ProgressionPath.Forging, SkillHash = 47155, SlotHash = 47153, Cost = 1,
-        Position = new Vector3(0f, 0.32f, 0.55f), After = Worthy,
-    };
-
-    // Thor flight: spin a strapped hammer and thrust to fly.
+    // Spin a tasselled hammer and thrust to fly.
     public static readonly SkillDef Stormrider = new()
     {
-        Name = "Stormrider", Tree = ProgressionPath.Forging, SkillHash = 47156, SlotHash = 47154, Cost = 1,
-        Position = new Vector3(0f, 0.50f, 0.46f), After = Thor,
+        Name = "Stormrider", Tree = ProgressionPath.Forging, SkillHash = 48203, SlotHash = 48223, Cost = 2,
+        Position = new Vector3(0f, 0.50f, 0.46f), After = Stormcaller,
     };
 
+    // Melee: enchanted spears and swords.
+    public static readonly SkillDef AttunedMelee = Attuned(ProgressionPath.Melee, 48204, 48224, new Vector3(0f, 0.05f, 0.45f));
+
+    // Woodcutting: enchanted axes.
+    public static readonly SkillDef AttunedWoodcutting = Attuned(ProgressionPath.Woodcutting, 48205, 48225, new Vector3(0f, -0.30f, 0.30f));
+
+    // Raise an attuned axe to the sky: lightning charges it, as Stormcaller does a hammer.
+    public static readonly SkillDef StormEdge = new()
+    {
+        Name = "Storm Edge", Tree = ProgressionPath.Woodcutting, SkillHash = 48206, SlotHash = 48226, Cost = 1,
+        Position = new Vector3(0f, -0.30f, 0.55f), After = AttunedWoodcutting,
+    };
+
+    // Ranged: enchanted bows.
+    public static readonly SkillDef AttunedRanged = Attuned(ProgressionPath.Ranged, 48207, 48227, new Vector3(0f, -0.20f, 0.62f));
+
+    // Mining: enchanted picks.
+    public static readonly SkillDef AttunedMining = Attuned(ProgressionPath.Mining, 48208, 48228, new Vector3(0f, 0.10f, 0.50f));
+
     // In order: each after the ones it needs.
-    public static readonly SkillDef[] All = { Worthy, Thor, Stormrider };
+    public static readonly SkillDef[] All =
+    {
+        AttunedForging, Stormcaller, Stormrider, AttunedMelee, AttunedWoodcutting, StormEdge, AttunedRanged, AttunedMining,
+    };
+
+    // A shrine's Attuned: a root, needing nothing first.
+    private static SkillDef Attuned(ProgressionPath tree, uint skill, uint slot, Vector3 at) =>
+        new() { Name = "Attuned", Tree = tree, SkillHash = skill, SlotHash = slot, Cost = 1, Position = at };
+
+    public static SkillDef Attuned(Shrine shrine) => shrine switch
+    {
+        Shrine.Melee => AttunedMelee,
+        Shrine.Woodcutting => AttunedWoodcutting,
+        Shrine.Ranged => AttunedRanged,
+        Shrine.Mining => AttunedMining,
+        _ => AttunedForging,
+    };
+
+    // May attune to this weapon and use its magic: its shrine's Attuned.
+    public static bool CanUse(Player player, Definition weapon) => Has(player, Attuned(weapon.Shrine));
+
+    // The skill that charges this weapon with lightning: Storm Edge for axes, Stormcaller for the rest.
+    public static SkillDef Charger(Definition weapon) => weapon.Class == WeaponClass.Axe ? StormEdge : Stormcaller;
 
     // The practice area: Heartcall's Training Hammer and Power Hit's Leveling Dummy.
     public const uint TrainingHammer = 47018;
@@ -109,7 +149,7 @@ internal static class Skills
         foreach (var s in All)
         {
             var skill = ScriptableObject.CreateInstance<RuneforgedSkill>();
-            skill.name = s.Name;
+            skill.name = s.Name == "Attuned" ? $"Attuned ({s.Tree})" : s.Name;
             skill.hideFlags = HideFlags.DontUnloadUnusedAsset;
             skill.SetHash(s.SkillHash);
             // The testing area loops over both lists, so neither may be null.
@@ -117,10 +157,12 @@ internal static class Skills
             Dynamic(skill) = new List<PositionedNetworkPrefab>(props);
             // The practice area's pictures: throw the hammer hard, and it strikes the dummy.
             CustomSkillsAPI.Core.AddProfessionSkill(skill, pictures);
-            uint after = s.After?.SlotHash ?? s.AfterGame(ProfessionSkillTree.GetProfessionTree(s.Tree)).Hash;
-            s.Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, s.Name, s.Cost, new List<uint> { after }, s.SlotHash, s.Position, s.Tree, glyph);
+            var after = new List<uint>();
+            if (s.After != null) after.Add(s.After.SlotHash);
+            else if (s.AfterGame != null) after.Add(s.AfterGame(ProfessionSkillTree.GetProfessionTree(s.Tree)).Hash);
+            s.Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, s.Name, s.Cost, after, s.SlotHash, s.Position, s.Tree, glyph);
             s.Instance = skill;
-            Core.Log.Msg($"Added {s.Name} to the {s.Tree} tree after {after}, cost {s.Cost}.");
+            Core.Log.Msg($"Added {s.Name} to the {s.Tree} tree {(after.Count == 0 ? "as a root" : $"after {after[0]}")}, cost {s.Cost}.");
         }
         Added = All.Length;
     });
@@ -145,14 +187,6 @@ internal static class Skills
     public static bool Owns(Player player, SkillDef s) =>
         Has(player, s) && player.ProgressionManager.IsSlotAvailable(s.Slot) is SkillStatus.Owned or SkillStatus.OwnedLocked
             or SkillStatus.TestingOwned or SkillStatus.TestingLockedOwned;
-
-    private static ProgressionSlot Heartcall(ProfessionSkillTree tree)
-    {
-        // Heartcall itself, not its Ember and Furor modifiers.
-        foreach (var slot in tree.Slots)
-            if (slot.Skill is HeartCall) return slot;
-        return null;
-    }
 
     // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
     private static Texture2D Glyph() => Picture("Runeforged.Glyph.png", "Glyph_Runeforged");

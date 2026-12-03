@@ -18,7 +18,7 @@ internal sealed class FlightProfile
     public float DamageFullMeters = 25f;
     public float DamageMaxMultiplier = 2.25f;
     public float EffectivenessFloor = 0.6f;
-    // Empowered by Heartcall: a wider cone, more range, a higher distance cap, for a while.
+    // Empowered (charged by Stormcaller or Storm Edge): a wider cone, more range, a higher distance cap.
     public float EmpoweredConeDegrees = 14f;
     public float EmpoweredVerticalDegrees = 25f;
     public float EmpoweredRangeMeters = 40f;

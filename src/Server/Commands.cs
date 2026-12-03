@@ -17,14 +17,14 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Runeforged {Core.Version}. Skills {(Skills.Added > 0 ? $"added ({string.Join(", ", System.Linq.Enumerable.Select(Skills.All, x => $"{x.Name} in {x.Tree}"))})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Stormcall.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
             s.Append($"\n{b.OwnerName} ({Hands.Name(b.Hand)}){(b.Trial ? " (trial)" : "")}: {b.Def.Name}, {b.Entity.SafeName}, {b.Mode}, {b.Distance:F1} m flown"
                 + $"{(b.Lock != null ? $", locked on {b.Lock.Entity?.SafeName}" : "")}{(b.Pinned ? ", pinned by another player" : "")}"
                 + $"{(b.Tassel ? (Tassel.IsTrueMjolnir(b) ? ", the true Mjolnir" : ", tasselled") : "")}{(b.Stormbreaker ? ", Stormbreaker" : b.Axe != null ? $", {b.AxeMetal} axe-hammer" : "")}{(b.Firing ? ", streaming" : "")}, weight {b.Weight:F2}"
-                + $"{(b.Empowered ? $", empowered for {b.EmpoweredUntil - Time.time:F0} s more" : "")}{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
+                + $"{(b.Overcharged ? $", {b.Overcharge:P0} charged" : "")}, sky {(Sky.Open(b.Body.position) ? "open" : "covered")}, "
                 + $"{b.Body.velocity.magnitude:F1} m/s{(b.Body.isKinematic ? ", kinematic" : "")}{(b.Pickup.IsInteractedWith ? ", held" : "")}{(b.Pickup.IsDocked ? ", docked" : "")}, at {b.Body.position:F1}"
                 + $"{(Flight.Clearance(b) is float c && !float.IsNaN(c) ? $", handle {c:F2} m off the ground" : "")}{(ThorFlight.Flying(b) ? ", flying its owner" : "")}"
                 + $"{(ThorFlight.Momentum(b) > 0f ? $", spun {ThorFlight.Momentum(b):P0}" : "")}.");
@@ -40,6 +40,7 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Alias("attune")]
     [Command("bind", "Bind the valid hammer the player is holding (in that hand: left or right; either if not given) to that hand, without the ritual.")]
     private static string Bind(Player player, string hand = "either")
     {
@@ -55,6 +56,7 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Alias("unattune")]
     [Command("unbind", "Unbind the player's weapons, both hands' or one (left or right); a tassel comes off as a Rope Clump.")]
     private static string Unbind(Player player, string hand = "both")
     {
@@ -361,6 +363,10 @@ public static class Commands
     private static string Summon(Player owner, Player to = null) => Odin.Do(to ?? owner, owner.UserInfo.Identifier, null, "summon");
 
     [ServerOnly]
+    [Command("pose", "What the attunement ritual sees of the player: the nearest shrine, and each hand's weapon, height and pointing.")]
+    private static string Pose(Player player) => Ritual.Describe(player);
+
+    [ServerOnly]
     [Command("act", "Do an admin tablet action (summon, goto, hover, drop, unbind) as this player on the owner's weapon in that hand (left or right; the right's first if not given).")]
     private static string Act(Player player, Player owner, string action, string hand = "either") =>
         Odin.Do(player, owner.UserInfo.Identifier, Hands.Parse(hand), action);
@@ -445,14 +451,13 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("overcharge", "Empower the player's bound hammer and charge it with Thor's lightning (0-1, default full), as raising it to the sky would.")]
+    [Command("overcharge", "Charge the player's attuned weapon with lightning (0-1, default full), as raising it to the sky would; charged, it's empowered.")]
     private static string Overcharge(Player player, float level = 1f)
     {
         var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
-        b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
-        Binding.SetOvercharge(b, level);
-        return $"{player.UserInfo.Username}'s hammer is empowered for {Config.EmpowerSeconds:F0} s and {b.Overcharge:P0} charged.";
+        Stormcall.SetOvercharge(b, level);
+        return $"{player.UserInfo.Username}'s weapon is {b.Overcharge:P0} charged.";
     }
 
     [ServerOnly]
@@ -522,7 +527,7 @@ public static class Commands
         var b = Hammers.Mine(player.UserInfo.Identifier);
         var pc = player.PlayerController;
         if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
-        Binding.SetOvercharge(b, charge);
+        Stormcall.SetOvercharge(b, charge);
         float was = b.Overcharge;
         Clap.Go(b, pc.PlayerFeetPosition);
         return $"Thunderclap at {pc.PlayerFeetPosition:F1} ({was:P0} charged); charge now {b.Overcharge:P0}.";
@@ -758,13 +763,31 @@ public static class Commands
         var pm = player.ProgressionManager;
         if (pm == null || Skills.Added == 0) return "No progression for them, or no Runeforged skills.";
         var got = new System.Collections.Generic.List<string>();
-        foreach (var s in Skills.All)
+        // Points aren't spent, so not having enough (CantBuy) doesn't stop it; a skill whose skill before it was just
+        // learnt comes on the next pass.
+        var not = new System.Collections.Generic.List<string>();
+        var tried = new System.Collections.Generic.HashSet<SkillDef>();
+        for (bool more = true; more;)
         {
-            if (Skills.Owns(player, s) || pm.IsSlotAvailable(s.Slot) != SkillStatus.Allowed) continue;
-            pm.UnlockSlot(s.Slot, isConsumingPoints: false);
-            got.Add(s.Name);
+            more = false;
+            not.Clear();
+            foreach (var s in Skills.All)
+            {
+                if (Skills.Owns(player, s) || tried.Contains(s)) continue;
+                var status = pm.IsSlotAvailable(s.Slot);
+                if (status is not (SkillStatus.Allowed or SkillStatus.CantBuy))
+                {
+                    not.Add($"{s.Name} ({s.Tree}): {status}");
+                    continue;
+                }
+                tried.Add(s);
+                pm.UnlockSlot(s.Slot, isConsumingPoints: false);
+                got.Add($"{s.Name} ({s.Tree})");
+                more = true;
+            }
         }
-        return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now (they may need Heartcall first).";
+        if (not.Count > 0) got.Add("not: " + string.Join(", ", not));
+        return got.Count > 0 ? $"{player.UserInfo.Username} learnt {string.Join(", ", got)}." : $"Nothing more {player.UserInfo.Username} can learn now.";
     }
 
     [Command("targets", "Set which players hammers go after (PvP on): Always, Combat (the game's combat state) or Fights (in a fight with the owner). Saved.")]

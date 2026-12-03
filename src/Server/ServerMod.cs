@@ -22,27 +22,7 @@ public class ServerMod : MelonMod
         Environment.GetCommandLineArgs().Any(a => string.Equals(a, "/start_server", StringComparison.OrdinalIgnoreCase));
 
     private static bool _subscribed;
-    private static bool _heart;
 
-    private static readonly AccessTools.FieldRef<HandToHeartInputStructure, Vector3> HeartOffset =
-        AccessTools.FieldRefAccess<HandToHeartInputStructure, Vector3>("fromBodyPivotToHeart");
-    private static readonly AccessTools.FieldRef<HandToHeartInputStructure, float> HeartReach =
-        AccessTools.FieldRefAccess<HandToHeartInputStructure, float>("maxDistanceToHeartSquared");
-
-    // Heartcall's heart spot sat low for players (closer to the stomach): raised and widened, once.
-    private static void MoveHeart()
-    {
-        _heart = true;
-        var tree = ProfessionSkillTree.GetProfessionTree(ProgressionPath.Forging);
-        foreach (var slot in tree.Slots)
-        {
-            if (slot.Skill is not HeartCall h || h.InputStructure is not HandToHeartInputStructure heart) continue;
-            HeartOffset(heart) += Vector3.up * Config.HeartRaise;
-            HeartReach(heart) = Config.HeartRadius * Config.HeartRadius;
-            Core.Log.Msg($"Heartcall's heart spot raised {Config.HeartRaise:F2} m, reach {Config.HeartRadius:F2} m.");
-            return;
-        }
-    }
     private static float _nextCheck;
 
     public override void OnInitializeMelon()
@@ -106,8 +86,8 @@ public class ServerMod : MelonMod
             ServerHandler.Current.PlayerLeft += PlayerLeft;
         }
         Core.Guard("store", Store.Tick);
-        if (!_heart && Skills.Added > 0) Core.Guard("heart", MoveHeart);
-        Core.Guard("binding", Binding.Tick);
+        Core.Guard("stormcall", Stormcall.Tick);
+        Core.Guard("ritual", Ritual.Tick);
         Core.Guard("odin", Odin.Tick);
         Core.Guard("targets", Targets.Tick);
         Core.Guard("knockback", Knockback.Tick);
@@ -127,7 +107,8 @@ public class ServerMod : MelonMod
         Hofund.Left(player);
         Odin.Left(player);
         Regrab.Left(player);
-        Binding.Left(player);
+        Stormcall.Left(player);
+        Ritual.Left(player);
         ThorFlight.Left(player);
         Foes.Left(player);
         foreach (var b in Hammers.Snapshot())
@@ -154,7 +135,7 @@ public class ServerMod : MelonMod
                 }
                 if (check && !StillValid(b)) continue;
                 Weight.Tick(b, check);
-                Binding.TickHammer(b);
+                Stormcall.TickHammer(b);
                 Flight.Tick(b, dt);
                 Discharge.Tick(b, dt);
                 ThorFlight.Tick(b);
@@ -247,13 +228,13 @@ internal static class Throws
             if (b == null)
             {
                 // Practising the orb: any valid hammer flies like a bound one, once.
-                if (!Skills.Has(player, Skills.Worthy) || Skills.Owns(player, Skills.Worthy) || __instance.Rigidbody == null) return;
+                if (Skills.Practising(player) is not { } practising || Skills.Owns(player, practising) || __instance.Rigidbody == null) return;
                 if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;
                 var recipe = Recipes.Match(__instance) ?? (Recipes.IsPracticeHammer(__instance) ? Recipes.All[0] : null);
                 if (recipe == null) return;
                 b = Hammers.Bind(id, player.UserInfo.Username, Hands.Of(interactor.Controller.PlayerController, interactor.Controller) ?? Hand.Right, __instance, recipe, trial: true);
             }
-            else if (!Odin.IsOn(id) && (b.Owner != id || !Skills.Has(player, Skills.Worthy))) return;
+            else if (!Odin.IsOn(id) && (b.Owner != id || !Skills.CanUse(player, b.Def))) return;
             // Let go mid-flight: no throw, they just fall (the game's own fall damage).
             if (ThorFlight.Flying(b))
             {
@@ -261,7 +242,6 @@ internal static class Throws
                 return;
             }
             Odin.Used(player, b);
-            Binding.Released(b);
             Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);
             if (b.Trial && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);
         });

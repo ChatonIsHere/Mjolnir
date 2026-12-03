@@ -27,7 +27,7 @@ internal static class Config
     private static MelonPreferences_Category _cat;
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
-        _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _bindStrike, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _empower, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _heartRaise, _heartRadius, _damageStart, _damageFull, _damageMax, _effFloor, _bindRaise, _bindAbove,
+        _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _attuneSeconds, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _unattuneSeconds, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _shrineRadius, _raiseSeconds, _damageStart, _damageFull, _damageMax, _effFloor, _shrineHeight, _bindAbove,
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _perfectSeconds, _perfectCharge, _curveRadius, _lightForgeCharge, _lightForgeSeconds, _lightForgeDamage, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
@@ -51,7 +51,7 @@ internal static class Config
     public static float UnseenDegrees => _unseenDegrees.Value;
     public static float RecallJumpMeters => _recallJump.Value;
     public static float LeashSeconds => _leash.Value;
-    public static float BindStrikeSeconds => _bindStrike.Value;
+    public static float AttuneSeconds => _attuneSeconds.Value;
     public static float ChargeStrikeSeconds => _chargeStrike.Value;
     public static float CatchLeadSeconds => _catchLead.Value;
     public static float OdinConeDegrees => _odinCone.Value;
@@ -65,17 +65,17 @@ internal static class Config
     public static float DashConeDegrees => _dashCone.Value;
     public static float DashConeSeconds => _dashConeSeconds.Value;
     public static float RecallRampSeconds => _recallRamp.Value;
-    public static float EmpowerSeconds => _empower.Value;
+    public static float UnattuneSeconds => _unattuneSeconds.Value;
     public static float OverchargeStart => _overchargeStart.Value;
     public static float OverchargeBuildSeconds => _overchargeBuild.Value;
     public static float OverchargeSeconds => _overchargeLasts.Value;
-    public static float HeartRaise => _heartRaise.Value;
-    public static float HeartRadius => _heartRadius.Value;
+    public static float ShrineRadius => _shrineRadius.Value;
+    public static float RaiseSeconds => _raiseSeconds.Value;
     public static float BlastRadius => _blastRadius.Value;
     public static float BlastDamage => _blastDamage.Value;
     public static float BlastEdge => _blastEdge.Value;
     public static float TeleportRadius => _teleportRadius.Value;
-    public static float BindRaiseSeconds => _bindRaise.Value;
+    public static float ShrineHeight => _shrineHeight.Value;
     public static float BindAboveHead => _bindAbove.Value;
     public static float WeightReference => _weightRef.Value;
     public static float WeightSpeedExponent => _weightExp.Value;
@@ -170,14 +170,14 @@ internal static class Config
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
         _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
         _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Runeforged's admin tablet app and Odin mode.");
-        _bindStrike = Entry("BindStrikeSeconds", 0.95f, "Binding: how far into the bind sound the bolt (and the binding) comes.");
-        _chargeStrike = Entry("ChargeStrikeSeconds", 0.6f, "Thor: how far into the charge sound the first bolt comes.");
+        _attuneSeconds = Entry("AttuneSeconds", 10f, "Attuning: how long (s) the weapon is held up at its shrine before the strike attunes it.");
+        _chargeStrike = Entry("ChargeStrikeSeconds", 0.6f, "Stormcaller: how far into the charge sound the first bolt comes.");
         _catchLead = Entry("CatchLeadSeconds", 1.7f, "A call: how far into the catch sound the catch is; it starts that long before the hammer's due.");
         _leash = Entry("LeashSeconds", 120f, "How long (s) after it lands the chunk a hammer is in stays loaded, so it can still fly back when called.");
         _recallRamp = Entry("RecallRampSeconds", 1.6f, "A called hammer builds up to full speed over this long (0: at once).");
-        _empower = Entry("EmpowerSeconds", 10f, "Heartcall charged on your bound hammer empowers it for this long.");
-        _heartRaise = Entry("HeartRaise", 0.12f, "Moves Heartcall's heart spot up by this much (m), for everyone on the server.");
-        _heartRadius = Entry("HeartRadius", 0.2f, "How close (m) to the heart spot counts for Heartcall (the game's own is 0.15).");
+        _unattuneSeconds = Entry("UnattuneSeconds", 5f, "Unattuning: how long (s) the weapon is held down at your side at a shrine.");
+        _shrineRadius = Entry("ShrineRadius", 2.5f, "Attuning: how far (m, across the ground) from a shrine's centre counts as at the shrine.");
+        _raiseSeconds = Entry("StormcallerRaiseSeconds", 1f, "Stormcaller and Storm Edge: how long (s) the weapon is held straight up before the storm answers.");
         _overchargeStart = Entry("OverchargeStart", 0.2f, "Thor: the charge (0-1) the first lightning strike gives the hammer.");
         _overchargeBuild = Entry("OverchargeBuildSeconds", 4f, "Thor: how long (s) held up it takes to build from nothing to a full charge.");
         _overchargeLasts = Entry("OverchargeSeconds", 30f, "Thor: how long (s) a charge lasts once the hammer is lowered, if it isn't thrown.");
@@ -193,8 +193,8 @@ internal static class Config
         _damageFull = Entry("DamageFullMeters", 25f, "Flight distance (m) at which the damage bonus is full.");
         _damageMax = Entry("DamageMaxMultiplier", 2.25f, "Damage multiplier at full distance.");
         _effFloor = Entry("EffectivenessFloor", 0.6f, "Lowest effectiveness a thrown hit counts as (0-1).");
-        _bindRaise = Entry("BindRaiseSeconds", 3f, "After Heartcall charges, how long there is to raise the hammer above your head to bind it.");
-        _bindAbove = Entry("BindAboveHead", 0.15f, "How far (m) above the head the hand holding the hammer must go.");
+        _shrineHeight = Entry("ShrineHeight", 4f, "Attuning: how far (m) above or below a shrine's centre still counts as at the shrine.");
+        _bindAbove = Entry("RaiseAboveHead", 0.15f, "Attuning and charging: how far (m) above the head the hand holding the weapon must go.");
         _weightRef = Entry("WeightReference", 1.75f, "A hammer this heavy (the game's weight, metals included) flies at the speeds above: a standard iron Hammer Head on a Rod Medium.");
         _weightExp = Entry("WeightSpeedExponent", 0.4f, "How much weight slows a hammer: speed x (WeightReference / weight) to this power. Turning goes 1.4 times as hard.");
         _weightMin = Entry("WeightSpeedMin", 0.9f, "The slowest a heavy hammer gets, as a share of the speeds above.");

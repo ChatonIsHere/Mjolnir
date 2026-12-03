@@ -941,12 +941,12 @@ internal static class Flight
         if (!b.CatchSounded || caller?.UserInfo == null || caller.UserInfo.Identifier != b.Owner || b.Entity == null) return;
         float off = now - b.CatchDueAt;
         if (Mathf.Abs(off) > Config.PerfectCatchSeconds) return;
-        bool thor = Skills.Has(caller, Skills.Thor) || Odin.IsOn(caller);
+        bool thor = Skills.Has(caller, Skills.Charger(b.Def)) || Odin.IsOn(caller);
         if (thor && Config.PerfectCatchCharge > 0f)
         {
             b.Overcharge = Mathf.Min(1f, b.Overcharge + Config.PerfectCatchCharge);
             b.OverchargedUntil = now + Config.OverchargeSeconds;
-            Binding.SendCharge(b);
+            Stormcall.SendCharge(b);
         }
         Wire.Send(caller, WireKind.Called, b.Entity.Identifier, true, level: PerfectLevel);
         Core.Log.Msg($"{b.OwnerName} caught their hammer on the beat ({off * 1000f:+0;-0} ms){(thor ? $": charge {b.Overcharge:P0}" : "")}.");

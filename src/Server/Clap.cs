@@ -59,7 +59,7 @@ internal static class Clap
     {
         float charge = b.Overcharge;
         if (charge <= 0f || b.Tool == null) return;
-        Binding.EndOvercharge(b);
+        Stormcall.EndOvercharge(b);
         b.NextClap = Time.time + Cooldown;
         float radius = Mathf.Max(1f, Config.ClapRadius * Mathf.Lerp(0.5f, 1f, charge) * Storm.Reach);
         float damage = b.Tool.Damage * Blast.HeadDamage(b) * Config.ClapDamage * Mathf.Lerp(0.4f, 1f, charge) * Storm.Boost;

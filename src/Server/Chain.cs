@@ -49,8 +49,8 @@ internal static class Chain
         }
         Wire.SendToAll(WireKind.Chain, b.Entity.Identifier, true, text: Ids.ToString());
         b.Overcharge = charge * 0.5f;
-        if (b.Overcharge < 0.05f) Binding.EndOvercharge(b);
-        else Binding.SendCharge(b);
+        if (b.Overcharge < 0.05f) Stormcall.EndOvercharge(b);
+        else Stormcall.SendCharge(b);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker chained lightning through {struck} more ({conducting} conducting, {damage:F2} at first, {charge:P0} charged).");
     }
 }

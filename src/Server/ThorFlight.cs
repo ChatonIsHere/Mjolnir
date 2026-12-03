@@ -138,9 +138,9 @@ internal static class ThorFlight
             {
                 // EndOvercharge only ends a charge that's still there.
                 b.Overcharge = 0.001f;
-                Binding.EndOvercharge(b);
+                Stormcall.EndOvercharge(b);
             }
-            else Binding.SendCharge(b);
+            else Stormcall.SendCharge(b);
         }
         b.FlightStart = Time.time;
         Wire.Send(player, WireKind.Fly, b.Entity.Identifier, true, string.Format(CultureInfo.InvariantCulture,

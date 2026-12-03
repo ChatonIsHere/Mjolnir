@@ -63,10 +63,23 @@ internal static class Metals
 
     // Stormbreaker: a mythril Metal Hammer Head on a Rod Long and a mythril Axe Head GreatCurve beside it (forged on, on
     // a Craft Piece Side: Forge.cs).
-    public static bool IsStormbreaker(Bound b) =>
-        b.Axe?.Entity?.Prefab != null && b.Axe.Entity.Prefab.Hash == 10056 && b.Recipe.Handle.Prefab == 44066 && b.Recipe.Head.Prefab == 22876
-        && string.Equals(b.Metal, "Mythril", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(b.AxeMetal, "Mythril", StringComparison.OrdinalIgnoreCase);
+    public static bool IsStormbreaker(Bound b) => IsStormbreaker(b.Recipe, b.Metal, b.Axe, b.AxeMetal);
+
+    private static bool IsStormbreaker(HammerRecipe recipe, string metal, Alta.Crafting.CraftingPart axe, string axeMetal) =>
+        axe?.Entity?.Prefab != null && axe.Entity.Prefab.Hash == 10056 && recipe.Handle.Prefab == 44066 && recipe.Head.Prefab == 22876
+        && string.Equals(metal, "Mythril", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(axeMetal, "Mythril", StringComparison.OrdinalIgnoreCase);
+
+    // What an unattuned weapon is, as far as where it's attuned goes, from how it's made: Gungnir (a spear head),
+    // Stormbreaker, or else a hammer (the true Mjolnir needs its tassel, tied on only once it's attuned).
+    public static Definition DefOf(Pickup pickup, HammerRecipe recipe)
+    {
+        if (recipe.Head.Kind == HeadKind.Spear) return Weapons.Gungnir;
+        Recipes.Match(pickup, out var head, out var axe);
+        string metal = head?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
+        string axeMetal = axe?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
+        return IsStormbreaker(recipe, metal, axe, axeMetal) ? Weapons.Stormbreaker : Weapons.Hammer;
+    }
 
     // Like a bow's arrow: the standard weight flies at the configured speeds, heavier slower, lighter faster.
     public static float SpeedFor(float weight) =>
