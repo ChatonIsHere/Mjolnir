@@ -10,6 +10,7 @@ internal static class TasselHint
 {
     private const float ShowMeters = 0.45f;
     private const string RopeName = "Rope Clump";
+    private const uint StripsPrefab = 63204;
 
     private static SplineParticlesPooled _line;
     private static Transform _end;
@@ -37,7 +38,7 @@ internal static class TasselHint
             var top = held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
             if (top.Entity == null) continue;
             if (BoundView.IsMineUnstrapped(top.Entity.Identifier)) hammer = top;
-            else if (top.Entity.name.IndexOf(RopeName, System.StringComparison.OrdinalIgnoreCase) >= 0) rope = top;
+            else if (top.Entity.name.IndexOf(RopeName, System.StringComparison.OrdinalIgnoreCase) >= 0 || top.Entity.Prefab?.Hash == StripsPrefab) rope = top;
         }
         return hammer != null && rope != null;
     }

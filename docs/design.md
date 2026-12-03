@@ -82,7 +82,7 @@ needs that shrine's own tree.
 | Binding: Heartcall, then raise within 3 s | Attuning: the shrine ritual |
 | Thor: Heartcall, then raise to charge | Stormcaller: raise and hold for a second |
 | Heartcall on your own hammer empowered it for 10 s | Empowering comes with Stormcaller's charge; an uncharged hammer isn't empowered |
-| Rites and lightning forging wanted a Heartcall-empowered hammer | A Power Strike charge (vanilla) or a Stormcaller charge |
+| Rites and lightning forging wanted a Heartcall-empowered hammer | Rites: a strike from any hammer. Lightning forging: a Stormcaller charge |
 
 Heartcall itself keeps working as the game made it; Runeforged just stops hooking it.
 
@@ -301,11 +301,10 @@ glow are Runeworks effects on top (section 7a).
 
 A rite takes three things:
 1. items laid on an anvil (within 1.2 m of it, close together);
-2. a deliberate strike: a Power Strike (the game's own Forging skill, which every smith has) from any hammer the
-   smith holds, or a Stormcaller-charged hit from their own attuned hammer. Any hammer, so the first enchanted weapon
-   on a new server can be made at all. The charge is only the trigger, so setting items down or tapping them never
-   sets a rite off, and a smith doesn't need the hammer-fighting branch. Only a rite's own ingredient on the anvil
-   (the Crystal Gem Blue, a forge core) makes a strike a rite, so Power Strikes on hot metal stay ordinary forging;
+2. a strike on the anvil from any hammer the smith holds: a plain one does, with no charge and no skill move, so the
+   first rite on a new server needs nothing magic (user decision, 3 Dec). Setting items down never sets a rite off,
+   because only a hit from a held hammer counts. Only a rite's own ingredient on the anvil (the Crystal Gem Blue, a
+   forge core) makes a strike a rite, so ordinary forging on the anvil goes on as the game made it;
 3. conditions that must hold at that moment.
 
 **Only smiths forge.** Enchanting needs Enchanter; forging a legendary and every rank upgrade need Legendsmith. A smith
@@ -365,6 +364,7 @@ So a weapon shows what it can do, and what you can do with it.
 | ᛚ Laguz | flowing, pull | Grapple, Harpoon, Woodsman's Call |
 | ᚺ Hagalaz | hail, storm | Storm call, Thunder cleave |
 | ᛞ Dagaz | breakthrough | Bifrost, short Bifrost |
+| ᛋ Sowilo | sun | An enchanted sword's edge |
 | ᚨ Ansuz | Odin | Odin's mark |
 | ᛟ Othala | heritage | Marks a legendary (one on every legendary) |
 
@@ -382,6 +382,26 @@ So a weapon shows what it can do, and what you can do with it.
 
 Mjolnir alone wears the triquetra knot on its head's two faces, with its runes round the head's sides.
 
+**As built (phase 4):** the runes are read from the hand end, and a legendary's rank bands sit next to the hand.
+- Every rune is lit by the owner being attuned and able to use the weapon. Thurisaz and Hagalaz also need
+  Stormcaller (on hammers) or Storm Edge (on axes), and Ehwaz needs Stormrider.
+- Rank III makes every rune and band glow faintly all the time.
+- Thurisaz brightens with a held charge. Raidho flares when flight starts, and Hagalaz flares when lightning chains.
+- The server sends each loaded magic item's runes and glow when they change, and everything again every 10 s.
+
+| Weapon | Runes |
+| --- | --- |
+| Enchanted hammer | Raidho, Tiwaz, Thurisaz, Ehwaz |
+| Mjolnir | Othala, then the hammer's, then Gebo, Hagalaz |
+| Enchanted axe | Raidho, Tiwaz, Thurisaz |
+| Stormbreaker | Othala, Raidho, Tiwaz, Thurisaz, Hagalaz |
+| Enchanted spear | Raidho, Tiwaz |
+| Gungnir | Othala, Raidho, Tiwaz |
+| Enchanted sword | Sowilo |
+| Hofund | Othala, Dagaz |
+
+Phase 5 and 6 skills add their runes to these rows.
+
 **Runeworks needs a new decal:** `Decals.Runes(part, runes, ...)`, laying a row of runes along a part's longest flat
 face, with per-rune glow (section 7a).
 
@@ -398,6 +418,9 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
 - **DyeingAPI (optional):** it dyes items by giving them a dyed material, so a rope or leather dipped in dye carries
   its colour into the wrap or tassel tied from it. Without DyeingAPI, wraps take the material's natural colour.
 - Wraps are cosmetic, saved with the weapon, and shown to everyone.
+- **As built (phase 4):** a rope tie makes the tassel. A leather tie (strips, or any leather or fabric material)
+  winds a spiral strip up the grip instead: one turn every 2.5 cm, over the lower half of the handle. Untying gives
+  back what was tied.
 
 ## 6b. Skill icons and tutorials
 
@@ -431,8 +454,19 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
 
   The practice completes when the server sees the move done properly: a throw that lands and a recall that's
   caught; a brace that stops a charge; a vault over the practice gap.
-- **To check when building:** how the game's practice flow fires its trigger, so ours complete the same way vanilla
-  ones do.
+- **Checked:** the game completes a practice when the skill it executes has the practising orb's
+  `SkillPracticeTrigger`. So a practice passes by executing the skill once for the player.
+- **As built (phase 4):** practice starts when a player begins at the orb, and an iron practice weapon of the
+  skill's class appears in front of them at waist height. Strike practices get an anvil too. All of it goes when they
+  stop or leave.
+  - **Attuned Forging, Melee and Woodcutting:** throw the practice hammer, spear or axe so that it hits.
+  - **Stormcaller and Storm Edge:** hold the hammer or axe straight up under open sky until the storm answers.
+  - **Enchanter and Legendsmith:** strike the anvil with the hammer.
+  - **Stormrider, Attuned Ranged and Attuned Mining:** still pass at once. Stormrider needs your own tasselled
+    hammer, and bows and picks come in phase 6.
+  - Each moving practice has two step pictures, drawn in the icons' style.
+  - **Known issue:** a spear head the server spawns and finishes itself shows no blade on clients, though it's
+    whole on the server. The practice spear has this; spear heads players forge don't.
 
 ## 7. Code structure
 
@@ -522,6 +556,8 @@ biggest refactor; it touches nearly every server file.
 | Runeworks | Required | Every effect (section 7a) |
 | TownRain | Optional | Storms |
 | Heimdall | Optional | Hofund's full Bifrost bridge (without it, the mini Bifrost) |
+| TabletUILib | Optional (client) | The Runeforged tablet app: each player's settings, and the admin pages. Without it, settings are in the MelonPreferences file |
+| Grippy | Optional (client) | Tells a slid grip from a real drop, so sliding your hand along a handle isn't a throw |
 | DyeingAPI | Optional | Colour for wraps and tassels (leather and rope only) |
 
 ## 7a. Effects live in Runeworks
@@ -593,7 +629,6 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 
 Checked when building rather than decided:
 - which handles have a leather grip of their own;
-- how the game's practice fires its trigger;
 - which side slot puts Stormbreaker's hammer head facing out.
 
 Settled:

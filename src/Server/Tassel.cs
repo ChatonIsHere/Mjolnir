@@ -13,7 +13,10 @@ internal static class Tassel
     private const float StateSeconds = 10f;
     // Let go of within this long of being at the handle's end (s), it ties on: it starts to fall as the hand opens.
     private const float LetGoSeconds = 0.4f;
+    // What ties on: a Rope Clump (a tassel), or the game's leather strips (a wrap down the grip). Either takes the
+    // colour of what it was tied from.
     private const string RopeName = "Rope Clump";
+    private const uint StripsPrefab = 63204;
 
     private static float _nextStates, _nextTie;
     private static uint _ropePrefab;
@@ -79,7 +82,7 @@ internal static class Tassel
         Store.Changed();
         Send(b);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
-        Core.Log.Msg(again ? $"{b.OwnerName} wrapped their hammer's grip again ({material?.name ?? "rope"})."
+        Core.Log.Msg(again || Recipes.IsLeather(material) ? $"{b.OwnerName} wrapped their weapon's grip{(again ? " again" : "")} ({material?.name ?? "rope"})."
             : $"{b.OwnerName} tied a tassel on their hammer ({material?.name ?? "rope"}){(IsTrueMjolnir(b) ? ": it's the true Mjolnir" : "")}.");
     }
 
@@ -101,7 +104,7 @@ internal static class Tassel
         {
             if (hand?.Interactor?.InteractingWith is not Pickup held) continue;
             var top = held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
-            if (top == b.Pickup || top.Entity == null || top.Entity.name.IndexOf(RopeName, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (top == b.Pickup || top.Entity == null || !Ties(top)) continue;
             if (!Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle)) return;
             var end = Recipes.Pommel(head, handle, b.Grip);
             var rope = top.GetComponentInChildren<Collider>();
@@ -113,7 +116,11 @@ internal static class Tassel
         }
     }
 
-    // The binding has really ended: the tassel comes off as a Rope Clump beside the hammer.
+    private static bool Ties(Pickup p) =>
+        p.Entity.name.IndexOf(RopeName, StringComparison.OrdinalIgnoreCase) >= 0 || p.Entity.Prefab?.Hash == StripsPrefab;
+
+    // The binding has really ended: the tassel comes off as what it was tied from (a Rope Clump or the strips) beside
+    // the hammer.
     public static void Untie(Bound b)
     {
         if (!b.Tassel) return;
@@ -123,7 +130,7 @@ internal static class Tassel
         b.Wrap = 0;
         try
         {
-            uint prefab = RopePrefab();
+            uint prefab = Recipes.IsLeather(material) ? StripsPrefab : RopePrefab();
             if (prefab == 0 || b.Entity == null) return;
             var at = b.Entity.transform.position + Vector3.up * 0.2f;
             SpawnHelper.Spawn(prefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity,

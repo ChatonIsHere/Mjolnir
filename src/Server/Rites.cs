@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Forging rites: things laid on an anvil, struck by a smith's charged hammer, become magic. The strike is a Power
-// Strike from any hammer the smith holds, or a hit from their own attuned hammer charged by Stormcaller. Only a rite's
-// own ingredient on the anvil (a Crystal Gem Blue to enchant, a Smelter Gem to forge a legendary) makes a strike a
-// rite, so ordinary Power Strikes on hot metal go on as the game made them.
+// Forging rites: things laid on an anvil, struck by a smith with any hammer, become magic. No charge or skill move is
+// needed, so the first rite on a new server needs only a plain hammer. Only a rite's own ingredient on the anvil (a
+// Crystal Gem Blue to enchant, a Smelter Gem to forge a legendary) makes a strike a rite, so ordinary forging on the
+// anvil goes on as the game made it.
 internal static class Rites
 {
     public const uint CrystalGemBlue = 8002;
@@ -26,7 +26,7 @@ internal static class Rites
         if (player?.UserInfo != null) Resting.Remove(player.UserInfo.Identifier);
     }
 
-    // From Hits, for every tool hit: a smith's charged hammer striking an anvil or something on it.
+    // From Hits, for every tool hit: a smith's hammer striking an anvil or something on it.
     public static void Hit(ImpactDetector detector, ImpactHitWithTool hit)
     {
         var tool = hit.Tool.Pickup;
@@ -35,23 +35,13 @@ internal static class Rites
         if (!Skills.Has(smith, Skills.Enchanter)) return;
         var recipe = Recipes.Match(hammer);
         if (recipe == null || Metals.DefOf(hammer, recipe).Class != WeaponClass.Hammer) return;
+        // Practising Enchanter or Legendsmith: any hammer struck on an anvil passes.
+        if (Practice.Striking(smith) && Forge.OnAnvil(hit.Point)) Practice.Struck(smith);
         int id = smith.UserInfo.Identifier;
         if (Resting.TryGetValue(id, out float until) && Time.time < until) return;
-        var b = Hammers.Of(hammer);
-        bool storm = b is { Trial: false } && b.Owner == id && b.Overcharged;
-        var power = Hits.Charged(smith, hammer, out _) as PowerStrike;
-        if (!storm && power == null) return;
         if (!Forge.OnAnvil(hit.Point)) return;
         if (!Strike(smith, hammer, hit.Point, out string done)) return;
         Resting[id] = Time.time + RestSeconds;
-        // The charge is spent whether it took or fizzled.
-        if (power != null) power.SendConsumed(hammer.Entity, smith);
-        else
-        {
-            b.Overcharge -= Config.LightForgeCharge;
-            if (b.Overcharge < 0.05f) Stormcall.EndOvercharge(b);
-            else Stormcall.SendCharge(b);
-        }
         Wire.Send(smith, WireKind.Note, 0, false, done);
     }
 

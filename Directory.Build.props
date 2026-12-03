@@ -22,6 +22,9 @@
     <Compile Include="src\Shared\**\*.cs" />
     <!-- The skill orb's glyph, drawn by assets/draw-glyph.py in the style of the game's own. -->
     <EmbeddedResource Include="assets\Glyph_Runeforged.png" LogicalName="Runeforged.Glyph.png" />
+    <!-- Each skill's own icon, drawn by assets/draw-icons.py (Skill_<name>.png). -->
+    <EmbeddedResource Include="assets\icons\*.png" LogicalName="Runeforged.%(Filename).png" />
+    <EmbeddedResource Include="assets\practice\*.png" LogicalName="Runeforged.%(Filename).png" />
     <EmbeddedResource Include="assets\Practice_Throw.png" LogicalName="Runeforged.Practice1.png" />
     <EmbeddedResource Include="assets\Practice_Hit.png" LogicalName="Runeforged.Practice2.png" />
   </ItemGroup>

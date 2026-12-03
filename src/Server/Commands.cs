@@ -17,7 +17,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Runeforged {Core.Version}. Skills {(Skills.Added > 0 ? $"added ({string.Join(", ", System.Linq.Enumerable.Select(Skills.All, x => $"{x.Name} in {x.Tree}"))})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Rites.Count} smiths resting, {Javelins.Count} spears flying, {Stormcall.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Rites.Count} smiths resting, {Javelins.Count} spears flying, {RuneMarks.Count} rune-marked items, {Practice.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
@@ -109,9 +109,7 @@ public static class Commands
         var headEntity = SpawnHelper.Spawn(headHash, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
         if (headEntity != null && !Metal(headEntity, headMetal)) return $"No metal called {headMetal}.";
         // A forged head (a spear head) comes out of the mould unfinished, and can't be joined on until it's done.
-        if (headEntity != null)
-            foreach (var forged in headEntity.GetComponentsInChildren<Alta.Blacksmithing.ForgedModel>())
-                if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
+        Forged.Finish(headEntity);
         var handlePart = handleEntity?.CommonPickup?.CraftingPart;
         var headPart = headEntity?.CommonPickup?.CraftingPart;
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
@@ -183,7 +181,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), wrapped in this material if named (as a dyed rope would), or take it off (it drops as a Rope Clump).")]
+    [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), wrapped in this material if named (spaces as _; as a dyed rope would; a leather one wraps the grip as leather strips do), or take it off (it drops as what it was tied from).")]
     private static string TasselCommand(Player player, bool on = true, string material = "-")
     {
         var b = Hammers.Mine(player.UserInfo.Identifier);
@@ -194,6 +192,7 @@ public static class Commands
             b.Tassel = true;
             if (material != "-")
             {
+                material = material.Replace('_', ' ');
                 PhysicalMaterial found = null;
                 foreach (var m in PhysicalMaterial.All)
                     if (m != null && string.Equals(m.name, material, System.StringComparison.OrdinalIgnoreCase)) found = m;
@@ -401,9 +400,7 @@ public static class Commands
                 if (slot.ConnectedPart != null) guard = slot.ConnectedPart;
             var blade = SpawnHelper.Spawn(63886u, SpawnData.Default, (Alta.Chunks.Chunk)null, hilt.transform.position + Vector3.up * 0.4f, Quaternion.identity);
             var bladePart = blade?.CommonPickup?.CraftingPart;
-            if (blade != null)
-                foreach (var forged in blade.GetComponentsInChildren<Alta.Blacksmithing.ForgedModel>())
-                    if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
+            Forged.Finish(blade);
             if (guard == null || bladePart == null || !Metal(blade, "Gold") || !Join(guard, bladePart))
                 return $"Couldn't put the blade on. Guard: {(guard == null ? "none" : Describe(guard))}.";
             if (kind == "sword") return $"{name} holds a gold great sword ({hilt.Entity.SafeName}).";
@@ -412,7 +409,7 @@ public static class Commands
             Legends.Remake(Weapons.Hofund, hilt, null, null, out _);
             Store.Attune(hilt, swordKind, id, name, Hands.Holding(player.PlayerController, hilt) ?? Hand.Right);
             Hits.Celebrate(player);
-            return $"{name} holds Hofund (rank {rank}), attuned to them: hold it straight up over your head to open the Bifrost.";
+            return $"{name} holds Hofund (rank {rank}, {hilt.Entity.SafeName}), attuned to them: hold it straight up over your head to open the Bifrost.";
         }
         var legend = kind switch
         {
@@ -449,7 +446,7 @@ public static class Commands
         Store.Track(b);
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
-        return $"{name} holds {legend.Name} (rank {rank}), attuned to them.";
+        return $"{name} holds {legend.Name} (rank {rank}, {pickup.Entity.SafeName}), attuned to them.";
     }
 
     // A loose part spawned at a point, in a metal ("-": as it comes).
@@ -663,7 +660,7 @@ public static class Commands
         return Lightforge.Strike(b, target) ? $"Struck {target.name}: charge now {b.Overcharge:P0}." : $"Nothing to do to {target.name} (not hot and unfinished, nor a weapon).";
     }
 
-    [Command("rite", "Strike the item (its entity id) lying on an anvil with the hammer the player holds, as a charged strike would: a forging rite if its ingredients are there (the player needs the smith's skill).")]
+    [Command("rite", "Strike the item (its entity id) lying on an anvil with the hammer the player holds, as a hit on the anvil would: a forging rite if its ingredients are there (the player needs the smith's skill).")]
     private static string Rite(Player player, int entity)
     {
         var hammer = Held(player);
@@ -723,6 +720,22 @@ public static class Commands
             s.Append(e != null ? e.SafeName + " " : "");
         }
         return $"Spawned {s.ToString().Trim()}.";
+    }
+
+    [ServerOnly]
+    [Command("finish", "Finish forging a part (its entity id), as if forged to the end, for tests.")]
+    private static string Finish(int entity)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        if (e == null) return "No such item.";
+        int n = 0;
+        foreach (var model in e.GetComponentsInChildren<Alta.Blacksmithing.ForgedModel>())
+            if (!model.IsDone)
+            {
+                model.ForceComplete(isPlayingEffects: true);
+                n++;
+            }
+        return $"Finished {n} forged part(s) of {e.SafeName}.";
     }
 
     [ServerOnly]
@@ -976,8 +989,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("put", "Lay a loose item (its entity id) flat at a point, resting on it and still, for setting up tests (laying things on an anvil).")]
-    private static string Put(int entity, float x, float y, float z)
+    [Command("put", "Lay a loose item (its entity id) flat at a point, resting on it and still, for setting up tests (laying things on an anvil). Frozen, it stays there even on a slope (for pictures).")]
+    private static string Put(int entity, float x, float y, float z, bool freeze = false)
     {
         var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
         var pickup = e?.CommonPickup;
@@ -986,8 +999,20 @@ public static class Commands
         var top = pickup.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
         // Lying down, its lowest point on the given height: stood on end it would be pushed out of what it's put on.
         top.transform.position = new Vector3(x, y, z);
-        if (Bounds(top) is { } upright && upright.size.y > Mathf.Max(upright.size.x, upright.size.z))
-            top.transform.RotateAround(upright.center, Vector3.right, 90f);
+        // Of three square turns, the one it lies lowest in: its longest side flat, whatever way it fell.
+        var yaw = Quaternion.Euler(0f, top.transform.eulerAngles.y, 0f);
+        Quaternion flattest = top.transform.rotation;
+        float lowest = float.MaxValue;
+        foreach (var turn in new[] { Quaternion.identity, Quaternion.Euler(90f, 0f, 0f), Quaternion.Euler(0f, 0f, 90f) })
+        {
+            top.transform.rotation = yaw * turn;
+            if (Bounds(top) is { } b && b.size.y < lowest)
+            {
+                lowest = b.size.y;
+                flattest = top.transform.rotation;
+            }
+        }
+        top.transform.rotation = flattest;
         if (Bounds(top) is { } laid) top.transform.position += new Vector3(x - laid.center.x, y + 0.02f - laid.min.y, z - laid.center.z);
         Physics.SyncTransforms();
         var body = top.GetComponent<Rigidbody>();
@@ -995,9 +1020,24 @@ public static class Commands
         {
             body.velocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
+            if (freeze) body.isKinematic = true;
         }
         top.Entity.ForcePositionSync();
-        return $"Put {top.Entity.SafeName} at {x:F1}, {y:F1}, {z:F1}.";
+        return $"Put {top.Entity.SafeName} at {x:F1}, {y:F1}, {z:F1}{(freeze && body != null ? ", frozen" : "")}.";
+    }
+
+    [ServerOnly]
+    [Command("pos", "Where an item (its entity id) is now: x y z of its middle, or of a weapon's head or blade, for aiming a camera at it.")]
+    private static string Pos(int entity)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        if (e == null) return "No such item.";
+        var top = e.CommonPickup?.CraftingPart?.GetTopLevel()?.Pickup ?? e.CommonPickup;
+        Component main = top == null ? e
+            : Recipes.Match(top) is { } recipe && Recipes.Parts(top, recipe, out var head, out _) ? head
+            : (Component)HofundSword.AnyBladeOf(top) ?? top;
+        var at = Bounds(main) is { } b ? b.center : main.transform.position;
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture, "pos {0:F2} {1:F2} {2:F2}", at.x, at.y, at.z);
     }
 
     [ServerOnly]
@@ -1120,7 +1160,7 @@ public static class Commands
             + (Odin.IsOn(player) ? $", Odin mode: the right arm points at {(aimed != null ? aimed.OwnerName + "'s hammer" : "no hammer")}" : "");
     }
 
-    private static bool Join(Alta.Crafting.CraftingPart into, Alta.Crafting.CraftingPart part)
+    internal static bool Join(Alta.Crafting.CraftingPart into, Alta.Crafting.CraftingPart part)
     {
         if (part.Insert == null) return false;
         foreach (var slot in into.Slots)

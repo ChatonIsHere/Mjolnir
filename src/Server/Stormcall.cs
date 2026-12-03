@@ -5,39 +5,14 @@ namespace Runeforged;
 
 // Stormcaller (hammers) and Storm Edge (axes): an attuned weapon raised straight up over its owner's head and held
 // there for StormcallerRaiseSeconds calls the storm, and lightning comes down onto it, charging it more the longer it's
-// held up. A charged weapon is empowered (a wider homing cone, more range, a higher damage cap). Also: practising one
-// of the mod's orbs counts at once.
+// held up. A charged weapon is empowered (a wider homing cone, more range, a higher damage cap).
 internal static class Stormcall
 {
     private const float CheckInterval = 0.1f;
     // While a weapon is held up charging, a bolt comes down onto it every this many seconds (at random between).
     private const float ChargeBoltMin = 1f, ChargeBoltMax = 2f;
 
-    // Players whose practice at one of the mod's orbs has been counted, until they stop practising.
-    private static readonly HashSet<int> Practised = new();
     private static float _next;
-
-    public static int Count => Practised.Count;
-
-    // Practising at one of the mod's orbs counts at once: the practice area's Training Hammer can't be thrown well
-    // enough to test anything, so there's nothing to pass.
-    private static void Practise(Player player, int id)
-    {
-        var orb = player.ProgressionManager?.PracticingOrb;
-        if (Skills.Of(orb?.Skill) is not { } skill)
-        {
-            Practised.Remove(id);
-            return;
-        }
-        if (!Practised.Add(id)) return;
-        skill.Instance.Executed(player);
-        Core.Log.Msg($"{player.UserInfo.Username} practised {skill.Name} ({skill.Tree}): counted at once.");
-    }
-
-    public static void Left(Player player)
-    {
-        if (player?.UserInfo != null) Practised.Remove(player.UserInfo.Identifier);
-    }
 
     public static void Tick()
     {
@@ -49,7 +24,6 @@ internal static class Stormcall
             if (p is not Player player || player.UserInfo == null) continue;
             var pc = player.PlayerController;
             if (pc == null || !pc.IsAlive) continue;
-            Practise(player, player.UserInfo.Identifier);
             Check(player, pc, pc.RightController, now);
             Check(player, pc, pc.LeftController, now);
         }

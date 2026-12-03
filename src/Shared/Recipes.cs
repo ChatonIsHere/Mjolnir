@@ -245,6 +245,11 @@ internal static class Recipes
 
     public static uint Guard => _guard != 0 ? _guard : _guard = PrefabNamed("Guard Pointy Ends");
 
+    // Tied from leather strips (by their material): a wrap down the grip rather than a rope tassel.
+    public static bool IsLeather(PhysicalMaterial m) =>
+        m != null && (m.name.IndexOf("Leather", System.StringComparison.OrdinalIgnoreCase) >= 0
+            || m.name.IndexOf("Fabric", System.StringComparison.OrdinalIgnoreCase) >= 0);
+
     // A prefab's name (as the game lists it, not a spawned copy's), or its hash if it has none.
     public static string PrefabName(uint hash) =>
         Alta.Networking.PrefabManager.GetPrefab(hash)?.Entity is { } e ? e.name : hash.ToString(System.Globalization.CultureInfo.InvariantCulture);

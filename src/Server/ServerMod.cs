@@ -99,6 +99,8 @@ public class ServerMod : MelonMod
         Core.Guard("foes", Foes.Tick);
         Core.Guard("stun", Stun.Tick);
         Core.Guard("hofund", Hofund.Tick);
+        Core.Guard("rune marks", RuneMarks.Tick);
+        Core.Guard("practice", Practice.Tick);
     }
 
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
@@ -107,9 +109,9 @@ public class ServerMod : MelonMod
         Hofund.Left(player);
         Odin.Left(player);
         Regrab.Left(player);
-        Stormcall.Left(player);
         Ritual.Left(player);
         Rites.Left(player);
+        Practice.Left(player);
         ThorFlight.Left(player);
         Foes.Left(player);
         foreach (var b in Hammers.Snapshot())

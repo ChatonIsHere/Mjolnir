@@ -33,6 +33,9 @@ internal sealed class SkillDef
     public RuneforgedSkill Instance;
     public ProgressionSlot Slot;
 
+    // Its icon's name (assets/icons/Skill_<this>.png): an Attuned skill's names its tree.
+    public string IconName => (Name == "Attuned" ? Name + Tree : Name).Replace(" ", "");
+
     public override string ToString() => Name;
 }
 
@@ -160,7 +163,6 @@ internal static class Skills
             }
         }
         var glyph = Glyph();
-        var pictures = PracticePictures();
         var props = PracticeProps();
         foreach (var s in All)
         {
@@ -171,12 +173,13 @@ internal static class Skills
             // The testing area loops over both lists, so neither may be null.
             Static(skill) = new List<PositionedStaticPrefab>();
             Dynamic(skill) = new List<PositionedNetworkPrefab>(props);
-            // The practice area's pictures: throw the hammer hard, and it strikes the dummy.
-            CustomSkillsAPI.Core.AddProfessionSkill(skill, pictures);
+            // The practice area's pictures: the move Practice.cs checks for, step by step.
+            CustomSkillsAPI.Core.AddProfessionSkill(skill, PracticePictures(PictureNames(s)));
             var after = new List<uint>();
             if (s.After != null) after.Add(s.After.SlotHash);
             else if (s.AfterGame != null) after.Add(s.AfterGame(ProfessionSkillTree.GetProfessionTree(s.Tree)).Hash);
-            s.Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, s.Name, s.Cost, after, s.SlotHash, s.Position, s.Tree, glyph);
+            var icon = Picture($"Runeforged.Skill_{s.IconName}.png", $"Glyph_Runeforged_{s.IconName}") ?? glyph;
+            s.Slot = CustomSkillsAPI.Core.AddProgressionSlot(skill, s.Name, s.Cost, after, s.SlotHash, s.Position, s.Tree, icon);
             s.Instance = skill;
             Core.Log.Msg($"Added {s.Name} to the {s.Tree} tree {(after.Count == 0 ? "as a root" : $"after {after[0]}")}, cost {s.Cost}.");
         }
@@ -204,16 +207,27 @@ internal static class Skills
         Has(player, s) && player.ProgressionManager.IsSlotAvailable(s.Slot) is SkillStatus.Owned or SkillStatus.OwnedLocked
             or SkillStatus.TestingOwned or SkillStatus.TestingLockedOwned;
 
-    // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
+    // The orb's glyph for a skill with no icon of its own, embedded in the mod. Null (the game's fallback) if it won't load.
     private static Texture2D Glyph() => Picture("Runeforged.Glyph.png", "Glyph_Runeforged");
 
+    // Each skill's practice pictures (Practice.cs has the moves): throw it so it hits; hold it up for the storm; strike
+    // the anvil. Skills that pass at once have none.
+    private static string[] PictureNames(SkillDef s) =>
+        s == AttunedForging ? new[] { "Practice1", "Practice2" }
+        : s == AttunedMelee ? new[] { "Practice_ThrowSpear", "Practice2" }
+        : s == AttunedWoodcutting ? new[] { "Practice_ThrowAxe", "Practice2" }
+        : s == Stormcaller ? new[] { "Practice_RaiseHammer1", "Practice_RaiseHammer2" }
+        : s == StormEdge ? new[] { "Practice_RaiseAxe1", "Practice_RaiseAxe2" }
+        : s == Enchanter || s == Legendsmith ? new[] { "Practice_Strike1", "Practice_Strike2" }
+        : new string[0];
+
     // The practice area's pictures, in order. Any that won't load are left out.
-    private static Sprite[] PracticePictures()
+    private static Sprite[] PracticePictures(string[] names)
     {
         var sprites = new List<Sprite>();
-        for (int i = 1; i <= 2; i++)
+        foreach (var name in names)
         {
-            var texture = Picture($"Runeforged.Practice{i}.png", $"Runeforged_Practice{i}");
+            var texture = Picture($"Runeforged.{name}.png", $"Runeforged_{name}");
             if (texture == null) continue;
             var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width);
             sprite.name = texture.name;

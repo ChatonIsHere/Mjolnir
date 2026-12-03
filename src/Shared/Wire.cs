@@ -89,8 +89,11 @@ internal enum WireKind : uint
     // Both ways, Hofund on the Bifrost bridge. Server to client: you're holding Hofund on the bridge and can send
     // everyone on it somewhere (On), or not any more. Client to server: pulled the trigger aiming at a destination
     // (Text: its id, or "back"). The server checks the sword, the skill and the bridge before anyone goes.
-    // (The kind goes in 5 bits: 31 is the last.)
     Hofund = 31,
+    // Server to client: this loaded item is magic (On) with these runes (Text "legend;rank;rune,rune,...;glow bits",
+    // RuneMarks.cs), or no longer (not On). Sent when it changes and again every 10 s.
+    // (The kind goes in 6 bits: 63 is the last.)
+    Magic = 32,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -151,7 +154,7 @@ internal static class Wire
             or WireKind.Spin or WireKind.Launch or WireKind.Prefs or WireKind.Hofund;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund or WireKind.Magic;
 
     public static void Start()
     {
@@ -199,8 +202,8 @@ internal static class Wire
 
     private static void Handle(Player owner, IPlayer sender, Stream stream, WireMessage message)
     {
-        // 5 bits: kinds up to 31 (4 bits cut every kind from 16 up down to its low bits).
-        stream.SerializeBits(ref message.Kind, 5);
+        // 6 bits: kinds up to 63 (fewer would cut the higher kinds down to their low bits).
+        stream.SerializeBits(ref message.Kind, 6);
         stream.SerializeUnsignedInt(ref message.Entity);
         stream.SerializeBool(ref message.On);
         if (HasText((WireKind)message.Kind))

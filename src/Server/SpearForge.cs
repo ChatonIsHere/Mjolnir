@@ -32,8 +32,7 @@ internal static class SpearForge
     public static bool Fuse(CraftingPart rod, CraftingPart head)
     {
         if (rod == null || head?.Insert == null || head.ConnectedTo != null) return false;
-        foreach (var forged in head.GetComponentsInChildren<ForgedModel>())
-            if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
+        Forged.Finish(head);
         foreach (var slot in rod.Slots)
             if (!slot.IsUsed && EndSlot(slot)) return slot.TryConnect(head, true);
         return false;

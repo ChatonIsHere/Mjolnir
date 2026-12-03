@@ -13,6 +13,7 @@ internal static class Forge
     private const int TopSlot = 1;
     // How far from an anvil an item may lie.
     private const float AnvilMeters = 1.2f;
+    public const uint AnvilPrefab = 23182;
     private static readonly Collider[] Found = new Collider[256];
 
     public static bool OnAnvil(Vector3 at)

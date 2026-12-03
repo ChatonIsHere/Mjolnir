@@ -88,6 +88,7 @@ public class ClientMod : MelonMod
             case WireKind.Flight:
                 bool was = FlightView.IsFlying(m.Entity);
                 FlightView.Set(m.Entity, m.On);
+                if (m.On && !was) MagicView.Flare(m.Entity, Futhark.Raidho);
                 Sparks(m.Entity);
                 if (m.On && !was && Heads.Of(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
                 break;
@@ -95,8 +96,12 @@ public class ClientMod : MelonMod
             case WireKind.Hofund: HofundAim.Set(m.On); break;
             case WireKind.Knockback: KnockView.Set(m.Text, m.Millis); break;
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level, m.Millis); break;
+            case WireKind.Magic: MagicView.Set(m.Entity, m.On, m.Text); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
-            case WireKind.Chain: ChainView.Set(m.Entity, m.Text); break;
+            case WireKind.Chain:
+                ChainView.Set(m.Entity, m.Text);
+                MagicView.Flare(m.Entity, Futhark.Hagalaz);
+                break;
             case WireKind.StormStrike: ChainView.Storm(m.Text); break;
             case WireKind.Share: ChainView.Share(m.Entity, m.Text); break;
             case WireKind.SpinShow:
@@ -142,6 +147,7 @@ public class ClientMod : MelonMod
                 if (m.On && m.Level > 0) Overcharged[m.Entity] = Mathf.Clamp01(m.Level / 100f);
                 else Overcharged.Remove(m.Entity);
                 BoundView.Charge(m.Entity, m.On ? Mathf.Clamp01(m.Level / 100f) : 0f);
+                MagicView.Charge(m.Entity, m.On ? Mathf.Clamp01(m.Level / 100f) : 0f);
                 // Charging has its own sound; the charge running out uses the game's.
                 if (charged && !Overcharged.ContainsKey(m.Entity) && Heads.Of(m.Entity) is { } held)
                     Sounds.At(SoundEffect.HoldUpChargeOff, held.position, held.gameObject);
@@ -181,6 +187,7 @@ public class ClientMod : MelonMod
         PullView.Tick();
         KnockView.Tick();
         BoundView.Tick();
+        MagicView.Tick();
         FireInput.Tick();
         SpinInput.Tick();
         SpinView.Tick();
@@ -237,6 +244,7 @@ public class ClientMod : MelonMod
         PullView.Clear();
         KnockView.Clear();
         BoundView.Clear();
+        MagicView.Clear();
         FireInput.Clear();
         SpinInput.Clear();
         SpinView.Clear();

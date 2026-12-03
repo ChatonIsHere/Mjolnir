@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Bound hammers here, from the server's State messages: each gets the scorched knot on its head, glowing with
-// Thor's charge, and a tassel if it has one. All drawn as children of the hammer, so they go with it.
+// Bound hammers here, from the server's State messages: the true Mjolnir gets the scorched knot on its head, glowing
+// with its charge, and a tassel if it has one (every magic item's runes are MagicView's). All drawn as children of the hammer, so they go with it.
 internal static class BoundView
 {
     private const float ForgetSeconds = 25f;
@@ -72,6 +72,13 @@ internal static class BoundView
         bool seen = Known.TryGetValue(entity, out var s);
         if (!seen) Known[entity] = s = new Seen();
         if (!seen || s.Flags != flags) Core.Log.Msg($"Bound hammer {entity} here (flags {(HammerFlags)flags}).");
+        // The knot is the true Mjolnir's alone.
+        if (((s.Flags ^ flags) & (uint)HammerFlags.TrueMjolnir) != 0 && s.Marks != null)
+        {
+            foreach (var m in s.Marks)
+                if (m != null) m.Remove();
+            s.Marks = null;
+        }
         if ((s.Flags != flags || s.Wrap != wrap) && s.Tassel != null)
         {
             Object.Destroy(s.Tassel);
@@ -121,7 +128,8 @@ internal static class BoundView
     // Whatever it's missing, if the hammer is here now (and again if it was unloaded and has come back).
     private static void Draw(uint entity, Seen s)
     {
-        if (s.Head != null && (s.Marks != null || Headless) && (s.Tassel != null || (s.Flags & (uint)HammerFlags.Tassel) == 0)) return;
+        bool knot = (s.Flags & (uint)HammerFlags.TrueMjolnir) != 0;
+        if (s.Head != null && (s.Marks != null || Headless || !knot) && (s.Tassel != null || (s.Flags & (uint)HammerFlags.Tassel) == 0)) return;
         var pickup = NetworkSceneManager.Current?.GetEntity(entity)?.CommonPickup;
         var recipe = pickup != null ? Recipes.Match(pickup) : null;
         if (recipe == null || !Recipes.Parts(pickup, recipe, out var head, out var handle)) return;
@@ -133,13 +141,13 @@ internal static class BoundView
         var grip = Recipes.Grip(handle);
         if (grip == null) return;
         var toHand = grip.bounds.center - head.transform.position;
-        if (s.Marks == null && !Headless)
+        if (s.Marks == null && !Headless && knot)
         {
             Core.Guard("scorch marks", () => s.Marks = Decals.ScorchSides(head.transform, toHand.normalized));
             Core.Log.Msg(s.Marks != null ? $"Scorch marks on {entity}: {s.Marks.Length} on {head.name}." : $"No scorch marks on {entity}: no mesh found on {head.name}.");
             if (s.Marks != null && s.Glow > 0f) Charge(entity, s.Glow);
         }
-        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(head, handle, grip, Rope(s.Wrap));
+        if (s.Tassel == null && (s.Flags & (uint)HammerFlags.Tassel) != 0) s.Tassel = TasselOn(head, handle, grip, Rope(s.Wrap), Recipes.IsLeather(Material(s.Wrap)));
     }
 
     private static void Undraw(Seen s)
@@ -199,7 +207,17 @@ internal static class BoundView
 
     private static readonly string[] TintNames = { "_Color", "_Color1", "_Color2" };
 
-    private static GameObject TasselOn(CraftingPart headPart, CraftingPart handlePart, Collider grip, Material rope)
+    private static PhysicalMaterial Material(uint hash)
+    {
+        if (hash == 0) return null;
+        foreach (var m in PhysicalMaterial.All)
+            if (m != null && (uint)m.Hash == hash) return m;
+        return null;
+    }
+
+    // A tassel: rope wound round the handle's end and a loop hanging from it. Tied from leather strips: a wrap wound
+    // down the grip instead, with no loop.
+    private static GameObject TasselOn(CraftingPart headPart, CraftingPart handlePart, Collider grip, Material rope, bool leather)
     {
         // The end of the handle away from the head (where the server ties it), and how thick the grip is there.
         var end = Recipes.Pommel(headPart, handlePart, grip);
@@ -213,6 +231,20 @@ internal static class BoundView
         go.transform.SetParent(handle, false);
         go.transform.position = end - toHand * 0.03f;
         go.transform.rotation = Quaternion.LookRotation(toHand);
+        if (leather)
+        {
+            // Strips wound down the grip, a turn every 2.5 cm, over most of the way from the end toward the head.
+            float length = Mathf.Clamp(Vector3.Distance(end, Recipes.Middle(headPart)) * 0.55f, 0.06f, 0.3f);
+            float turns = length / 0.025f;
+            int points = Mathf.Clamp(Mathf.CeilToInt(turns * 12f), 24, 200);
+            var strips = Line(go, "wrap", 0.012f, points, rope);
+            for (int i = 0; i < points; i++)
+            {
+                float t = i / (points - 1f), a = t * Mathf.PI * 2f * turns;
+                strips.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0.015f - t * length));
+            }
+            return go;
+        }
         const int wrapPoints = 31;
         var wrap = Line(go, "wrap", 0.008f, wrapPoints, rope);
         for (int i = 0; i < wrapPoints; i++)
