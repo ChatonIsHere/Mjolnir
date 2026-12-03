@@ -31,10 +31,10 @@ Anything marked **Open** still needs a decision.
   that ends in a lightning strike. You need that shrine's Attuned skill.
 - **Two attunements per player, one per hand.** Grip, recall and trigger only work for the hand the weapon was
   attuned with.
-- **Legendaries are better versions of a weapon:**
-  - simple stat bonuses over the enchanted version;
-  - at least one unique skill;
-  - a second one, unlocked by a forge core from a higher-tier trial.
+- **Legendaries are better versions of a weapon, and look it.** Each has three ranks, one per combat trial:
+  - Rank I (forged with the first trial's core) unlocks its signature ability;
+  - Rank II and III (each a later trial's core) improve the signature or add a new ability, with stats rising each
+    rank.
 - **Runes are cut into the metal parts** of every magical weapon, one rune per property. They light up for the
   properties you can use. Only Mjolnir carries the triquetra knot.
 
@@ -44,7 +44,7 @@ The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it,
 
 | Shrine | l1 (needs one vanilla skill first) | l2 | l3 |
 | --- | --- | --- | --- |
-| Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin, Heartcall empowering) | Stormcaller (hammer lightning); Enchanter (smithing) | Stormrider (flight, needs Stormcaller); Legendsmith (smithing, needs Enchanter) |
+| Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin) | Stormcaller (hammer lightning); Enchanter (smithing) | Stormrider (flight, needs Stormcaller); Legendsmith (smithing, needs Enchanter) |
 | Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace | Vault, Harpoon |
 | Woodcutting | Attuned: enchanted axes (whirling throw, recall) | Feller, Splitter, Storm Edge (axe lightning) | Timber, Woodsman's Call, Boomerang |
 | Ranged | Attuned: enchanted bows (guided arrows, arrow recall) | Split Shot, Pinning Shot | Arrow Rain, Phase Shot |
@@ -63,10 +63,24 @@ branch (Enchanter, Legendsmith) for smiths. A hammer fighter never needs the smi
 **Legendsmith:** it gives basic magic for every class, so a smith can test what they forge. Every skill past l1 still
 needs that shrine's own tree.
 
+**Moving off Heartcall.** Mjolnir leaned on the game's Heartcall skill in three places. Each one changes:
+
+| Was | Becomes |
+| --- | --- |
+| Worthy sat after Heartcall in the Forging tree | Attuned needs the tree's first vanilla skill, like the other four trees (which one, per tree, is checked when building) |
+| Binding: Heartcall, then raise within 3 s | Attuning: the shrine ritual |
+| Thor: Heartcall, then raise to charge | Stormcaller: raise and hold for a second |
+| Heartcall on your own hammer empowered it for 10 s | Empowering comes with Stormcaller's charge; an uncharged hammer isn't empowered |
+| Rites and lightning forging wanted a Heartcall-empowered hammer | A Power Strike charge (vanilla) or a Stormcaller charge |
+
+Heartcall itself keeps working as the game made it; Runeforged just stops hooking it.
+
 **What each skill does:**
 - **Forging**
-  - **Stormcaller:** after Heartcall, raise an attuned hammer to the sky and lightning charges it, more the longer you
-    hold it up. Charged hits explode, chain, Thunderclap, share charge, and do lightning forging. (Today's Thor,
+  - **Stormcaller:** raise an attuned hammer straight up over your head and hold it there: after a second the storm
+    answers and lightning charges it, more the longer you hold it up. No Heartcall first (see "Moving off Heartcall"
+    below). A charged hammer is also empowered: a wider homing cone, more range and a higher damage cap, growing with
+    the charge. Charged hits explode, chain, Thunderclap, share charge, and do lightning forging. (Today's Thor,
     renamed.)
   - **Stormrider:** spin a tasselled hammer to full, then thrust: flight, as now.
   - **Enchanter:** forge enchanted weapons (the enchanting rite, section 5).
@@ -180,7 +194,7 @@ and gains its class's basic magic for whoever is attuned to it:
 
 | Class | Basic magic (shrine Attuned) |
 | --- | --- |
-| Hammer | Throw (homing, distance bonus), recall, flicks, perfect catch, pin, Heartcall empowering, and every head and handle trait Mjolnir has now (ricochet, pierce, spring back, tumble...) |
+| Hammer | Throw (homing, distance bonus), recall, flicks, perfect catch, pin, and every head and handle trait Mjolnir has now (ricochet, pierce, spring back, tumble...) |
 | Spear | Throw (point first, light homing, distance bonus), recall |
 | Sword | Recall to the attuned hand; rune edge: hits on creatures add a small spark of damage |
 | Axe | Whirling throw that cleaves up to two creatures, recall |
@@ -189,37 +203,59 @@ and gains its class's basic magic for whoever is attuned to it:
 
 ### Legendary weapons
 
-Every legendary has:
-- **stat bonuses** over its enchanted counterpart, set by the forge core's tier;
-- **a unique skill** from tier 1;
-- **a second unique skill** awakened at tier 3.
+A legendary has three ranks, one per combat trial. It's forged at rank I and upgraded by striking it on a legendary
+anvil again with the next trial's core, in order:
 
-A legendary can be reforged with a higher-tier core to raise it.
+| Rank | Forge core | Stats over the enchanted version | Abilities |
+| --- | --- | --- | --- |
+| I | First trial | +10% damage, +10% throw speed, recall 20% faster | The signature ability |
+| II | Second trial | +20%, +20%, 35% faster | The signature improved, or a new ability |
+| III | Third trial | +30%, +30%, 50% faster | A new ability, or the signature improved again |
 
-| Forge core | Stats | Unique skills |
-| --- | --- | --- |
-| Tier 1 trial | +10% damage, +10% throw speed, recall 20% faster | First |
-| Tier 2 trial | +20%, +20%, 35% faster | First |
-| Tier 3 trial | +30%, +30%, 50% faster | First and the awakened second |
+The game has three trial tiers (section 5), so three ranks. Each rank also shows on the weapon (section 4a).
 
 One per shrine, at least:
 
-| Legendary | Shrine | Made of | Unique skill | Awakened (tier 3) |
-| --- | --- | --- | --- | --- |
-| **Mjolnir** | Forging | Mythril Hammer Head on a Handle Medium Straight (wood), tassel. The triquetra knot burns on its head. | **Stream:** charged, point and hold the trigger to stream lightning | **Storm call:** in a storm, its hits call lightning from the sky onto the target and up to three others |
-| **Gungnir** | Melee | A mundane spear with a mythril spear head | **Never misses:** its lock never breaks and it always comes back | **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
-| **Hofund** | Melee | A gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost bridge; from it, point and pull the trigger to send everyone to a destination | **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you |
-| **Stormbreaker** | Woodcutting | Mythril Metal Hammer Head on a Handle Medium Straight (wood), a mythril Axe Head GreatCurve on a Craft Piece Side to the side, head facing the right way | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
-| **Ullr's Bow** | Ranged | **Open:** the game's bow pieces need checking (Bow, Metal Bow with Bow Blades, Handle Bow) | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
-| **Brokkr's Pick** | Mining | Mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue fused into it | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | **Brokkr's touch:** ore it breaks falls as ingots |
+| Legendary | Shrine | Made from | Rank I: signature | Rank II | Rank III |
+| --- | --- | --- | --- | --- | --- |
+| **Mjolnir** | Forging | An enchanted mythril Hammer Head on a Handle Medium Straight, tasselled | **Stream:** charged, point and hold the trigger to stream lightning at creatures | Improve: the stream forks to a second creature and drains slower | Add: **Storm call:** in a storm, its hits call lightning from the sky onto the target and up to three others |
+| **Gungnir** | Melee | An enchanted spear with a mythril head | **Never misses:** its lock never breaks and it always comes back | Improve: it pierces through its target to the next one in line | Add: **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
+| **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost bridge; from it, point and pull the trigger to send everyone to a destination | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** from the bridge, point at a player anywhere in sight and send everyone to them |
+| **Stormbreaker** | Woodcutting | An enchanted mythril Axe Head GreatCurve on a Handle Medium Straight | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | Improve: bigger circles, from twice as far | Add: **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
+| **Ullr's Bow** | Ranged | **Open:** the game's bow pieces need checking (Bow, Metal Bow with Bow Blades, Handle Bow) | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | Improve: a wider circle, and small creatures freeze solid for a moment | Add: **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
+| **Brokkr's Pick** | Mining | An enchanted mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | Improve: 10 m, through rock | Add: **Brokkr's touch:** ore it breaks falls as ingots |
 
 Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendary is a nod to its maker.
 
+### 4a. How a weapon looks
+
+Each tier changes how a weapon looks, so you can tell at a glance what you're holding:
+
+- **Enchanted:** its runes appear on the metal parts (section 6). Nothing else changes.
+- **Legendary:** the rite remakes it.
+
+  | Legendary | What the rite changes |
+  | --- | --- |
+  | Mjolnir | Turns full mythril: the wooden handle becomes mythril. The triquetra knot burns into the head's faces. |
+  | Stormbreaker | The Metal Hammer Head is forged onto the side of the axe (on a Craft Piece Side), facing out. |
+  | Gungnir | The wooden shaft turns white gold, and a small guard (Guard Pointy Ends) is forged on below the head: a winged spear. |
+  | Hofund | The guard and handle turn gold to match the blade. A faint Bifrost shimmer runs along the blade's edge. |
+  | Ullr's Bow | The limbs turn white gold, with frost rime on the metal that never melts. |
+  | Brokkr's Pick | The Crystal Gem Blue is set into the head, and the head turns red iron: the colour of a dwarven forge. |
+
+- **Ranks:** each rank burns in one more ring of runes round the weapon's main metal part. At rank III the runes
+  glow faintly all the time, and sparks drift off it in a storm.
+
+Material swaps use what binding uses now (a part's PhysicalMaterial set by the server, synced to everyone). Extra
+parts are forged on with the same slot joining the Stormbreaker and Gungnir forges use. The shimmer, the rime and the
+glow are Runeworks effects on top (section 7a).
+
 **Weapon changes from today:**
 - **Stormbreaker:**
-  - a wooden Handle Medium Straight, shorter than the Rod Long it uses now;
-  - the handle stays wood, nothing turns it mythril;
-  - the blade goes on the other side slot, so the hammer head faces the right way (confirm in game);
+  - starts as an axe: the Axe Head GreatCurve on the end of a wooden Handle Medium Straight, which is shorter than
+    the Rod Long it uses now (the GreatCurve's insert fits a handle's end, like a hammer head);
+  - the legendary rite adds the hammer head on the side, facing out (confirm the side in game);
+  - the handle stays wood: nothing turns it mythril;
 - **Gungnir:** made from a mundane spear with a mythril head, no longer from a loose spear head and a rod. Only
   Gungnir can be attuned among spears made that way; other spears need the enchanting rite first.
 - **Hofund:** it's never thrown, so it doesn't need throw or recall magic. Like every magical weapon, its owner
@@ -230,7 +266,8 @@ Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendar
 
 A rite takes three things:
 1. items laid on an anvil (within 1.2 m of it, close together);
-2. a strike from an attuned hammer that is charged: empowered by Heartcall, or charged by Stormcaller;
+2. a strike from an attuned hammer that is charged: by a Power Strike (the game's own Forging skill, which every smith
+   has) or by Stormcaller;
 3. conditions that must hold at that moment.
 
 When they all hold, lightning forges the items into the result. When one fails, the strike fizzles: a spark and a
@@ -243,9 +280,13 @@ dull clang, and the server log and the smith's game say what's missing.
 | Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
 | Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
-**Forge cores:** the combat trials' rewards. The game's trial rewards appear to be **Smelter Gem 1, 2 and 3**, one per
-trial tier, used to upgrade the smelter. **Open:** confirm these are the cores you mean. If they are, spending one on
-a legendary means not spending it on the smelter: a real cost.
+**Forge cores:** the combat trials' rewards.
+- The game has three trial tiers, going by its trial spawners: T-1, T-2 and T-3 (Turabada), W-1, W-2 and W-3
+  (Wyrms), and variants (T-3-Myth, W-2-Crys, and MD-T1 to T3, MD-W1 and W2).
+- Its rewards appear to be **Smelter Gem 1, 2 and 3**, one per tier, used to upgrade the smelter.
+- So: Gem 1 forges a legendary at rank I, Gem 2 takes it to II, Gem 3 to III.
+- **Open:** confirm these are the cores you mean, and count the trials in the world. Spending a gem on a legendary
+  means not spending it on the smelter: a real cost.
 
 **Legendary sites:**
 - An anvil at a position on high ground, from a configurable list.
@@ -302,7 +343,55 @@ So a weapon shows what it can do, and what you can do with it.
 Mjolnir alone wears the triquetra knot on its head's two faces, with its runes round the head's sides.
 
 **Runeworks needs a new decal:** `Decals.Runes(part, runes, ...)`, laying a row of runes along a part's longest flat
-face, with per-rune glow. Runeworks belongs to the Heimdall session; ask there rather than editing it.
+face, with per-rune glow (section 7a).
+
+## 6a. Wraps and colour
+
+Leather and rope are the only parts a player can colour. Metal and wood keep their material's look.
+
+- **Wraps:** tie a Rope Clump or a strip of cloth or leather to a magical weapon's handle, as a tassel is tied now,
+  and it wraps the grip. The wrap takes the colour of what it was tied from.
+- **Tassels** (Mjolnir) work as now.
+- **Handles with a leather grip of their own:** the grip's leather is tinted to the wrap's colour. Only its leather
+  sub-material is touched; which handles have one is checked when building.
+- **DyeingAPI (optional):** it dyes items by giving them a dyed material, so a rope or leather dipped in dye carries
+  its colour into the wrap or tassel tied from it. Without DyeingAPI, wraps take the material's natural colour.
+- Wraps are cosmetic, saved with the weapon, and shown to everyone.
+
+## 6b. Skill icons and tutorials
+
+**Icons:**
+- Every skill gets its own icon, drawn to sit naturally among the game's: the same size, line weight and palette.
+- The game's own icons are extracted first (UnityPy, already set up) to match their style.
+- One motif per skill, for example:
+  - Attuned: the shrine's symbol inside a rune ring;
+  - Stormcaller: a raised hammer under a bolt;
+  - Stormrider: a hammer with motion lines;
+  - Skewer: a spear through a ring;
+  - Brace: a planted spear;
+  - Vault: an arc over a spear;
+  - Harpoon: a spear on a line;
+  - Feller: an axe through a trunk;
+  - Storm Edge: an axe under a bolt;
+  - Enchanter: a rune over an anvil;
+  - Legendsmith: a crown over an anvil.
+- The icons are drawn as vectors and rendered to the game's texture size, so they can be redrawn or tinted.
+
+**Tutorials:**
+- Today Mjolnir's practice orbs pass as soon as they start. Runeforged makes them real.
+- The game's practice is built into each skill:
+  - props to spawn at the practice spot (`staticContentPrefabs`, `dynamicContentPrefabs`);
+  - a practice trigger that completes it when the skill is used;
+  - glyph pictures showing the steps (`practiceGlyphSprites`).
+- Each skill gets all three:
+  - a practice weapon, attuned to the practising player for the practice only and gone after;
+  - a target to use it on (a dummy, a log, a stump, a boulder);
+  - two to four step glyphs, in the icons' style.
+
+  The practice completes when the server sees the move done properly: a throw that lands and a recall that's
+  caught; a brace that stops a charge; a vault over the practice gap.
+- **To check when building:** how the game's practice flow fires its trigger, so ours complete the same way vanilla
+  ones do.
 
 ## 7. Code structure
 
@@ -389,10 +478,34 @@ biggest refactor; it touches nearly every server file.
 | Mod | Required? | What for |
 | --- | --- | --- |
 | CustomSkillsAPI | Required | Skills |
-| Runeworks | Required | Effects, rune decals |
+| Runeworks | Required | Every effect (section 7a) |
 | TownRain | Optional | Storms |
 | Heimdall | Optional | Hofund's Bifrost. **Open:** what Hofund does without it |
-| DyeingAPI | Optional | Tassel colour |
+| DyeingAPI | Optional | Colour for wraps and tassels (leather and rope only) |
+
+## 7a. Effects live in Runeworks
+
+Every visual and sound effect goes into Runeforged's dependency Runeworks, so other mods can reuse it. Runeforged
+only decides when to play them. Runeworks belongs to the Heimdall session: new effects are asked for there.
+
+Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bifrost, frost burst, scorches, knot):
+
+| Effect | Used by |
+| --- | --- |
+| A rune row on a part, with per-rune glow and flare (`Decals.Runes`) | All runes, rank rings |
+| An attunement sequence: build-up crackles, rising and turning circles, a hush, a big strike and shockwave, in a shrine's pattern and colour, cancellable | The attunement ritual |
+| A forging flash and a fizzle (spark, dull clang) | Every rite |
+| Crackling sparks along an item's metal, at a level (0 to 1) | Charge on hammers and axes, the ritual's build-up |
+| An edge shimmer along a blade, in rainbow or a colour | Hofund |
+| Rime on an item's metal | Ullr's Bow |
+| A steady faint glow on an item's runes, and drifting sparks | Rank III |
+| A lightning wall along a path, for a time | Thunder cleave |
+| A frost circle that lingers, and frozen-solid creatures | Winter's arrows |
+| A trail left by a creature, seen by one player | Ullr's hunt |
+| See-through outlines of creatures and players, for one player | Heimdall's sight |
+| An ore ping where ore lies, for one player; ore veins glowing through rock | Deep Echo, Prospector's Sense |
+| An earth shockwave that cracks the ground | Tremor |
+| A pulling line from a weapon to what it drags | Harpoon, Woodsman's Call |
 
 ## 8. Order of work
 
@@ -412,11 +525,12 @@ biggest refactor; it touches nearly every server file.
    - the legendary rite with sites, storms and forge cores;
    - Stormbreaker, Gungnir and Hofund reworked;
    - tier bonuses.
-4. **Runes:** the Runeworks decal, the rune map and glow rules.
+4. **Looks:** the Runeworks rune decal, the rune map and glow rules, legendary appearance changes, wraps and dye,
+   skill icons and real tutorials.
 5. **New skills:**
    - spear (Skewer, Brace, Vault, Harpoon);
    - woodcutting (Feller, Splitter, Timber, Woodsman's Call, Boomerang);
-   - the awakened legendary skills.
+   - the legendaries' rank II and III abilities.
 6. **New classes:** bows (Ranged) and picks (Mining) with their skills, Ullr's Bow and Brokkr's Pick.
 
 **Testing:**
