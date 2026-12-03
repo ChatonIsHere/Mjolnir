@@ -92,6 +92,7 @@ public class ClientMod : MelonMod
                 if (m.On && !was && Heads.Of(m.Entity) is { } off) Sounds.At(SoundEffect.ArrowWoosh, off.position, off.gameObject);
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
+            case WireKind.Hofund: HofundAim.Set(m.On); break;
             case WireKind.Knockback: KnockView.Set(m.Text, m.Millis); break;
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level, m.Millis); break;
             case WireKind.Stream: StreamView.Set(m.Entity, m.On, m.Text); break;
@@ -190,6 +191,7 @@ public class ClientMod : MelonMod
         Settings.Tick();
         Lift.Tick();
         Hands.Tick();
+        HofundAim.Tick();
         Prune();
         Mixer.Tick();
     }

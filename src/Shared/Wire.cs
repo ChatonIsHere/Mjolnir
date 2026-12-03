@@ -85,8 +85,12 @@ internal enum WireKind : uint
     // Server to client: the hammer hit the ground hard (Level 1: a heavy hammer's thud; 2: a Thunderclap).
     Slam = 29,
     // Server to client: two touching hammers (Entity and Text: the other's id) just shared their charge: an arc between.
-    // (The kind goes in 5 bits: 31 is the last.)
     Share = 30,
+    // Both ways, Hofund on the Bifrost bridge. Server to client: you're holding Hofund on the bridge and can send
+    // everyone on it somewhere (On), or not any more. Client to server: pulled the trigger aiming at a destination
+    // (Text: its id, or "back"). The server checks the sword, the skill and the bridge before anyone goes.
+    // (The kind goes in 5 bits: 31 is the last.)
+    Hofund = 31,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -144,10 +148,10 @@ internal static class Wire
 
     private static bool IsFromClient(WireKind kind) =>
         kind is WireKind.HandsBusy or WireKind.Odin or WireKind.List or WireKind.Act or WireKind.Regrab or WireKind.Fire
-            or WireKind.Spin or WireKind.Launch or WireKind.Prefs;
+            or WireKind.Spin or WireKind.Launch or WireKind.Prefs or WireKind.Hofund;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund;
 
     public static void Start()
     {
@@ -221,7 +225,8 @@ internal static class Wire
             if (from != null) Core.Guard("wire from client", () => from(owner, message));
             return;
         }
-        if (IsFromClient(kind) && kind != WireKind.Odin) return;
+        // (Odin and Hofund go both ways.)
+        if (IsFromClient(kind) && kind is not (WireKind.Odin or WireKind.Hofund)) return;
         var received = Received;
         if (received != null) Core.Guard("wire receive", () => received(message));
     }

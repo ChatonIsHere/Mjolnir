@@ -61,6 +61,7 @@ public class ServerMod : MelonMod
         Regrab.Start();
         Discharge.Start();
         ThorFlight.Start();
+        Hofund.Start();
         Store.Load();
 
         Core.Patch(AccessTools.Method(typeof(ImpactDetector), nameof(ImpactDetector.OnToolHit)), "Hits",

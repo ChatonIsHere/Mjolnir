@@ -116,6 +116,12 @@ Every part matters:
   [Heimdall](https://github.com/ChatonIsHere/Heimdall) on the server, the Bifrost opens: you and everyone and everything
   near you go up to its bridge. Only the worthy (with the Mjolnir skill) can open it.
 
+  Up on the bridge, point Hofund around: a beam runs along the blade, and when it points at a destination (the spawn,
+  the smithy, the climbing tower) a sphere lights up over it, which only you see. Pull the trigger and everyone on the
+  bridge goes there, spread round a landing spot. Point it straight up (the beam turns gold) and pull to send everyone
+  back where they came from. While you're on the bridge holding Hofund, it has a keeper; if nobody worthy holds it up
+  there (you drop it, or log off), Heimdall warns everyone and sends them back 15 seconds later.
+
 ## Dependencies
 
 | Dependency | Where | | What for |
@@ -145,7 +151,8 @@ The same actions are console commands, which [Heimdall](https://github.com/Chato
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
 `goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir, Stormbreaker or Gungnir, bound, or Hofund) and `learn` (the
 Mjolnir skills without spending points). `ragnarok start|stop|clear|status` runs Ragnarok. `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`,
-`colliders`, `tree`, `touch`, `grow`, `heat`, `anvilstrike` and `hofund` are for testing.
+`colliders`, `tree`, `touch`, `grow`, `heat`, `anvilstrike`, `hofund` and `hofundto` (send everyone on the Bifrost as
+the trigger would) are for testing.
 
 ## Settings
 

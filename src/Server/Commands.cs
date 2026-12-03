@@ -206,6 +206,10 @@ public static class Commands
     private static string HofundCommand(Player player, bool check = false) => check ? Hofund.Pose(player) : Hofund.Raise(player);
 
     [ServerOnly]
+    [Command("hofundto", "From the Bifrost bridge, send everyone on it as the player pulling the trigger with Hofund would: to a destination (spawn, smithy, tower) or back.")]
+    private static string HofundTo(Player player, string destination) => Hofund.SendFrom(player, destination.Trim().ToLowerInvariant());
+
+    [ServerOnly]
     [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve and Craft Piece Side within 3 m, as an anvil strike with a charged hammer would, for tests.")]
     private static string ForgeCommand(Player player)
     {
