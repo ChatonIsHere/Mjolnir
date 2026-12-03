@@ -19,6 +19,41 @@ internal enum Mode
     Hover,
 }
 
+// Which hand a weapon is attuned to: each player has one slot per hand.
+internal enum Hand : byte
+{
+    Left,
+    Right,
+}
+
+internal static class Hands
+{
+    public static string Name(Hand hand) => hand == Hand.Left ? "left" : "right";
+
+    public static Hand? Parse(string s) => s == "left" ? Hand.Left : s == "right" ? Hand.Right : null;
+
+    public static Controller Controller(PlayerController pc, Hand hand) => pc == null ? null : hand == Hand.Left ? pc.LeftController : pc.RightController;
+
+    public static Hand? Of(PlayerController pc, Controller c) =>
+        pc == null || c == null ? null : c == pc.LeftController ? Hand.Left : c == pc.RightController ? Hand.Right : null;
+
+    // The hand holding this item (by its top level), or null.
+    public static Hand? Holding(PlayerController pc, Pickup pickup)
+    {
+        if (pc == null || pickup == null) return null;
+        if (Top(pc.RightController) == pickup) return Hand.Right;
+        if (Top(pc.LeftController) == pickup) return Hand.Left;
+        return null;
+    }
+
+    // What this hand holds, by its top level.
+    public static Pickup Top(Controller c)
+    {
+        if (c?.Interactor?.InteractingWith is not Pickup held) return null;
+        return held.CraftingPart?.GetTopLevel()?.Pickup ?? held;
+    }
+}
+
 // Something a flying hammer is steering at.
 internal sealed class Target
 {
@@ -57,6 +92,8 @@ internal sealed class Bound
     public ImpactTool Tool;
     public int Owner;
     public string OwnerName;
+    // The owner's hand it's attuned to: only that hand calls it.
+    public Hand Hand;
     public HammerRecipe Recipe;
     // Lent to a player practising the orb, for one throw. Never saved.
     public bool Trial;
@@ -225,22 +262,27 @@ internal sealed class Bound
     public bool Spares(int player) => player == Owner || (Thrower?.UserInfo != null && Thrower.UserInfo.Identifier == player);
 }
 
-// The live bindings: at most one hammer per owner, found by entity or by owner.
+// The live bindings: at most one weapon per owner's hand, found by entity or by owner and hand.
 internal static class Hammers
 {
     private static readonly Dictionary<uint, Bound> ByEntity = new();
-    private static readonly Dictionary<int, Bound> ByOwner = new();
+    private static readonly Dictionary<long, Bound> BySlot = new();
     private static readonly List<Bound> Scratch = new();
 
     public static int Count => ByEntity.Count;
     public static IEnumerable<Bound> All => ByEntity.Values;
+
+    public static long Slot(int owner, Hand hand) => ((long)owner << 1) | (byte)hand;
 
     public static Bound Of(Pickup pickup) =>
         pickup?.Entity != null && ByEntity.TryGetValue(pickup.Entity.Identifier, out var b) ? b : null;
 
     public static Bound OfEntity(uint id) => ByEntity.TryGetValue(id, out var b) ? b : null;
 
-    public static Bound OfOwner(int owner) => ByOwner.TryGetValue(owner, out var b) ? b : null;
+    public static Bound Of(int owner, Hand hand) => BySlot.TryGetValue(Slot(owner, hand), out var b) ? b : null;
+
+    // Either of the owner's weapons, the right hand's first (for commands that act on "their weapon").
+    public static Bound Mine(int owner) => Of(owner, Hand.Right) ?? Of(owner, Hand.Left);
 
     // A copy to loop over, so a tick can unbind as it goes.
     public static List<Bound> Snapshot()
@@ -250,12 +292,12 @@ internal static class Hammers
         return Scratch;
     }
 
-    public static Bound Bind(int owner, string ownerName, Pickup pickup, HammerRecipe recipe, bool trial)
+    public static Bound Bind(int owner, string ownerName, Hand hand, Pickup pickup, HammerRecipe recipe, bool trial)
     {
-        // The hammer they already have: nothing changes (its tassel and the rest stay).
+        // The weapon that hand already has: nothing changes (its tassel and the rest stay).
         Bound old = null;
-        if (!trial && ByOwner.TryGetValue(owner, out old) && old.Pickup == pickup) return old;
-        if (old != null) Unbind(old, "a new hammer was bound", forget: true);
+        if (!trial && BySlot.TryGetValue(Slot(owner, hand), out old) && old.Pickup == pickup) return old;
+        if (old != null) Unbind(old, "a new weapon was attuned to that hand", forget: true);
         if (Of(pickup) is { } taken) Unbind(taken, "it was bound again", forget: true);
         var tool = pickup.GetComponent<ImpactTool>();
         var b = new Bound
@@ -266,6 +308,7 @@ internal static class Hammers
             Tool = tool,
             Owner = owner,
             OwnerName = ownerName,
+            Hand = hand,
             Recipe = recipe,
             Trial = trial,
         };
@@ -273,7 +316,7 @@ internal static class Hammers
         b.Grip = Flight.FindGrip(b);
         Runeforged.Tassel.Send(b);
         ByEntity[b.Entity.Identifier] = b;
-        if (!trial) ByOwner[owner] = b;
+        if (!trial) BySlot[Slot(owner, hand)] = b;
         b.Entity.DestroyedByScene += Destroyed;
         if (tool != null)
         {
@@ -281,7 +324,7 @@ internal static class Hammers
             tool.OnCollided += b.Collided;
         }
         if (!trial) Store.Track(b);
-        if (Config.Debug) Core.Log.Msg($"Bound {b.Entity.SafeName} to {ownerName} ({owner}){(trial ? " for a trial throw" : "")}.");
+        if (Config.Debug) Core.Log.Msg($"Bound {b.Entity.SafeName} to {ownerName}'s {Hands.Name(hand)} hand ({owner}){(trial ? " for a trial throw" : "")}.");
         return b;
     }
 
@@ -299,7 +342,7 @@ internal static class Hammers
         Leash.Release(b);
         Odin.Forget(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
-        if (ByOwner.TryGetValue(b.Owner, out var current) && current == b) ByOwner.Remove(b.Owner);
+        if (!b.Trial && BySlot.TryGetValue(Slot(b.Owner, b.Hand), out var current) && current == b) BySlot.Remove(Slot(b.Owner, b.Hand));
         if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;
         if (b.Tool != null && b.Collided != null) b.Tool.OnCollided -= b.Collided;
         b.Collided = null;
@@ -311,7 +354,7 @@ internal static class Hammers
         ThorFlight.End(b, "it was unbound");
         if (!b.Trial)
         {
-            if (forget) Store.Forget(b.Owner);
+            if (forget) Store.Forget(b.Owner, b.Hand);
             Store.Changed();
         }
         if (Config.Debug) Core.Log.Msg($"Unbound {b.Entity?.SafeName ?? "a hammer"} from {b.OwnerName}: {why}.");

@@ -251,7 +251,7 @@ internal static class Throws
                 if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;
                 var recipe = Recipes.Match(__instance) ?? (Recipes.IsPracticeHammer(__instance) ? Recipes.All[0] : null);
                 if (recipe == null) return;
-                b = Hammers.Bind(id, player.UserInfo.Username, __instance, recipe, trial: true);
+                b = Hammers.Bind(id, player.UserInfo.Username, Hands.Of(interactor.Controller.PlayerController, interactor.Controller) ?? Hand.Right, __instance, recipe, trial: true);
             }
             else if (!Odin.IsOn(id) && (b.Owner != id || !Skill.Has(player))) return;
             // Let go mid-flight: no throw, they just fall (the game's own fall damage).

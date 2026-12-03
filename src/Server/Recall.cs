@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Calling the hammer back, read on the server from each player's synced hands: an empty hand held out, gripping,
-// for half a second. "Held out" is measured against the player's own arm: the furthest they've reached, so short arms
+// Calling a weapon back, read on the server from each player's synced hands: an empty hand held out, gripping,
+// for half a second, calls the weapon attuned to that hand. "Held out" is measured against the player's own arm: the furthest they've reached, so short arms
 // needn't stretch as far as long ones. Or, anywhere, a quick grip and let go, then grip and hold (RecallDoubleGrip).
 // Letting go before it arrives drops it where it is. A quick flick of a gripping hand in the first
 // half second of the grip, anywhere (held out or not), hovers the hammer or sends it off instead.
@@ -13,6 +13,7 @@ internal static class Recall
 {
     private sealed class State
     {
+        public int Id;
         public Controller Hand;
         // When the grip started, and since when the hand has been held out with it (-1: not held out).
         public float Since = -1f;
@@ -29,8 +30,9 @@ internal static class Recall
         public bool Flicked;
         // Which hands the client says hold something (1 left, 2 right).
         public uint Busy;
-        // When they last held their own hammer: no gestures while they hold it, nor just after it leaves their hand.
-        public float LastHeldAt = -10f;
+        // When each hand (by Hand) last held one of their own weapons: no gestures with that hand while it holds one,
+        // nor just after it leaves the hand.
+        public readonly float[] LastHeldAt = { -10f, -10f };
         // The furthest out (m, level with the head or near it) either hand has been seen: their arm's reach.
         public float Reach;
         // The last grip that ended without doing anything: which hand, how long it lasted and when it ended.
@@ -100,7 +102,7 @@ internal static class Recall
         {
             if (p is not Player player || player.UserInfo == null) continue;
             int id = player.UserInfo.Identifier;
-            if (Hammers.OfOwner(id) == null && Store.Of(id) == null && !Odin.IsOn(id))
+            if (!Store.HasAny(id) && !Odin.IsOn(id))
             {
                 States.Remove(id);
                 continue;
@@ -113,14 +115,17 @@ internal static class Recall
     {
         if (!States.TryGetValue(id, out var s))
         {
-            s = new State();
+            s = new State { Id = id };
             States[id] = s;
         }
         var pc = player.PlayerController;
         s.Busy = BusyHands.TryGetValue(id, out uint busy) ? busy : 0u;
         bool able = pc != null && pc.IsAlive && Playing(player) && (Skill.Has(player) || Odin.IsOn(id));
-        if (pc != null && Hammers.OfOwner(id) is { } own && Weight.HeldBy(own, id)) s.LastHeldAt = Time.time;
-        if (Time.time - s.LastHeldAt < AfterHoldSeconds) able = false;
+        if (pc != null)
+        {
+            if (Hammers.Of(Hands.Top(pc.LeftController)) is { } inLeft && inLeft.Owner == id) s.LastHeldAt[(int)Hand.Left] = Time.time;
+            if (Hammers.Of(Hands.Top(pc.RightController)) is { } inRight && inRight.Owner == id) s.LastHeldAt[(int)Hand.Right] = Time.time;
+        }
         bool forced = Time.time < s.ForcedUntil;
         Explain(player, pc, s, id, able);
         if (pc != null)
@@ -132,7 +137,7 @@ internal static class Recall
         var hand = !able ? null : forced || (s.Hand != null && Holding(s.Hand, pc, s)) ? s.Hand : Gripping(pc, s);
         if (hand == null || (s.Hand != null && hand != s.Hand))
         {
-            if (s.Latched && !s.Flicked) Released(id);
+            if (s.Latched && !s.Flicked) Released(id, s.Hand);
             // A grip that did nothing: it may be the first of a double grip.
             if (s.Since >= 0f && !s.Latched)
             {
@@ -166,7 +171,7 @@ internal static class Recall
             s.Latched = true;
             Trigger(player, id, hand, s);
         }
-        else if (s.Latched && s.Waiting && !Odin.IsOn(id) && Hammers.OfOwner(id) is { } b)
+        else if (s.Latched && s.Waiting && !Odin.IsOn(id) && Hammers.Of(id, HandOf(pc, hand)) is { } b)
         {
             // The chunk it was in has loaded and the hammer was found again.
             s.Waiting = false;
@@ -192,12 +197,13 @@ internal static class Recall
         string why = !Empty(hand, pc, s) ? "their game says that hand holds something"
             : !pc.IsAlive ? "they're dead"
             : !Playing(player) ? $"they're in the {player.StateManager?.CurrentStateType} state"
-            : !able && !Skill.Has(player) && !Odin.IsOn(id) ? "they don't have Worthy"
-            : !able ? "they held their hammer a moment ago"
+            : !able ? "they don't have the skill"
+            : !Attuned(hand, pc, s) ? "nothing is attuned to that hand"
+            : !Rested(hand, pc, s) ? "that hand held their weapon a moment ago"
             : !Out(hand, head, s) && !s.Double ? $"the hand is {new Vector2(out_.x, out_.z).magnitude:F2} m out from the head (a call needs {Needed(s):F2}) "
                 + $"and {-out_.y:F2} m below it (at most {Config.RecallMaxDrop:F2})"
             : $"it's held out but hasn't called (grip held {now - s.Since:F1} s, out {(s.OutSince < 0f ? 0f : now - s.OutSince):F1} s, "
-                + $"hammer {(Hammers.OfOwner(id) != null ? "loaded" : Store.Of(id) != null ? "parked" : "none")})";
+                + $"weapon {(Hammers.Of(id, HandOf(pc, hand)) != null ? "loaded" : "parked")})";
         Core.Log.Msg($"{player.UserInfo.Username} grips an empty {(hand == pc.LeftController ? "left" : "right")} hand but can't call: {why}.");
     }
 
@@ -212,7 +218,7 @@ internal static class Recall
     public static bool Trigger(Player player, Controller hand, float holdSeconds = 30f)
     {
         int id = player.UserInfo.Identifier;
-        if (!States.TryGetValue(id, out var s)) States[id] = s = new State();
+        if (!States.TryGetValue(id, out var s)) States[id] = s = new State { Id = id };
         s.Hand = hand;
         s.Since = Time.time - Config.RecallHoldSeconds;
         s.Latched = true;
@@ -230,13 +236,14 @@ internal static class Recall
             if (Flight.Recall(aimed, player, hand)) Odin.Used(player, aimed);
             return true;
         }
-        var b = Hammers.OfOwner(id);
+        var h = HandOf(player.PlayerController, hand);
+        var b = Hammers.Of(id, h);
         if (b == null)
         {
-            if (Store.Of(id) == null) return false;
-            Core.Log.Msg($"{player.UserInfo.Username} called their parked hammer: loading where it is.");
+            if (Store.Of(id, h) == null) return false;
+            Core.Log.Msg($"{player.UserInfo.Username} called their parked {Hands.Name(h)}-hand weapon: loading where it is.");
             s.Waiting = true;
-            Store.LoadChunkOf(id);
+            Store.LoadChunkOf(id, h);
             return true;
         }
         if (b.Mode == Mode.Returning && b.Caller == player) return true;
@@ -267,7 +274,7 @@ internal static class Recall
         if (move.magnitude < Config.FlickMeters) return false;
         s.Latched = true;
         s.Flicked = true;
-        if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.OfOwner(id)) is not { } b) return true;
+        if ((Odin.IsOn(id) ? Odin.Current(id) : Hammers.Of(id, HandOf(pc, hand))) is not { } b) return true;
         var way = move.normalized;
         // Nearly straight up hovers; up and to the side is a dash that way.
         if (way.y > 0.92f) Flight.Hover(b, player);
@@ -276,11 +283,20 @@ internal static class Recall
     }
 
     // The calling hand let go before it arrived: whatever it called drops where it is.
-    private static void Released(int id)
+    private static void Released(int id, Controller hand)
     {
         foreach (var b in Hammers.Snapshot())
-            if (b.Mode == Mode.Returning && b.Caller?.UserInfo != null && b.Caller.UserInfo.Identifier == id) Flight.CancelRecall(b);
+            if (b.Mode == Mode.Returning && b.CallerHand == hand && b.Caller?.UserInfo != null && b.Caller.UserInfo.Identifier == id) Flight.CancelRecall(b);
     }
+
+    // The slot a controller calls: the hand it is (a command's odd controller counts as the right).
+    private static Hand HandOf(PlayerController pc, Controller c) => Hands.Of(pc, c) ?? Hand.Right;
+
+    // Something is attuned to this hand (loaded or parked), or an admin in Odin mode calls with any hand.
+    private static bool Attuned(Controller c, PlayerController pc, State s) => Odin.IsOn(s.Id) || Store.Has(s.Id, HandOf(pc, c));
+
+    // This hand hasn't held one of their weapons a moment ago (letting go of it isn't a call).
+    private static bool Rested(Controller c, PlayerController pc, State s) => Time.time - s.LastHeldAt[(int)HandOf(pc, c)] >= AfterHoldSeconds;
 
     // An empty gripping hand, or null; one held out first, as that one may be calling.
     private static Controller Gripping(PlayerController pc, State s)
@@ -293,9 +309,11 @@ internal static class Recall
         return rg ? r : lg ? l : null;
     }
 
-    private static bool Holding(Controller c, PlayerController pc, State s) => Empty(c, pc, s) && Grip(c) >= Config.RecallGrip * 0.8f;
+    private static bool Holding(Controller c, PlayerController pc, State s) => Ready(c, pc, s) && Grip(c) >= Config.RecallGrip * 0.8f;
 
-    private static bool Grips(Controller c, PlayerController pc, State s) => Empty(c, pc, s) && Grip(c) >= Config.RecallGrip;
+    private static bool Grips(Controller c, PlayerController pc, State s) => Ready(c, pc, s) && Grip(c) >= Config.RecallGrip;
+
+    private static bool Ready(Controller c, PlayerController pc, State s) => Empty(c, pc, s) && Attuned(c, pc, s) && Rested(c, pc, s);
 
     // Holding nothing the server knows of, and nothing the client says it holds.
     private static bool Empty(Controller c, PlayerController pc, State s) =>

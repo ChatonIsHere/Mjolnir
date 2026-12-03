@@ -44,20 +44,28 @@ public static class Commands
     {
         var pickup = Held(player);
         if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound.";
-        Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
+        var hand = Hands.Holding(player.PlayerController, pickup) ?? Hand.Right;
+        Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, hand, pickup, Recipes.Match(pickup), trial: false);
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
-        return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}.";
+        return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}'s {Hands.Name(hand)} hand.";
     }
 
     [ServerOnly]
-    [Command("unbind", "Unbind the player's hammer (a tassel comes off as a Rope Clump).")]
-    private static string Unbind(Player player)
+    [Command("unbind", "Unbind the player's weapons, both hands' or one (left or right); a tassel comes off as a Rope Clump.")]
+    private static string Unbind(Player player, string hand = "both")
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
-        if (b != null) Hammers.Unbind(b, "a command", forget: true);
-        else Store.Forget(player.UserInfo.Identifier);
-        return $"{player.UserInfo.Username} has no bound hammer now.";
+        int id = player.UserInfo.Identifier;
+        var only = Hands.Parse(hand);
+        if (only == null && hand != "both") return "left, right or both";
+        foreach (var h in new[] { Hand.Left, Hand.Right })
+        {
+            if (only != null && h != only) continue;
+            var b = Hammers.Of(id, h);
+            if (b != null) Hammers.Unbind(b, "a command", forget: true);
+            else Store.Forget(id, h);
+        }
+        return $"{player.UserInfo.Username} has no bound weapon in {(only == null ? "either hand" : $"the {hand} hand")} now.";
     }
 
     // The hammer the last give made, for unique to bind.
@@ -103,7 +111,7 @@ public static class Commands
     [Command("throw", "Throw the player's bound hammer from their head, the way they're looking (tipped down this many degrees), at this speed, spinning flat at spin rad/s (a sidearm throw; minus for the other way) if given.")]
     private static string Throw(Player player, float speed = 15f, float down = 0f, float spin = 0f)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         var pc = player.PlayerController;
         if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
         if (b.Pickup.IsInteractedWith) b.Pickup.ForceDrop(isForcingClient: true);
@@ -123,7 +131,7 @@ public static class Commands
     [Command("throwat", "Throw the player's bound hammer toward an entity, turned this many degrees to the side, from their head or from this many metres off, to test homing.")]
     private static string ThrowAt(Player player, int entity, float offsetDegrees = 5f, float speed = 15f, float from = 0f)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         var pc = player.PlayerController;
         var target = NetworkSceneManager.Current?.GetEntity((uint)entity);
         if (b == null || pc == null || target == null) return "Need a bound hammer, a body and that entity.";
@@ -155,7 +163,7 @@ public static class Commands
     [Command("tassel", "Tie a tassel on the player's bound hammer (short and medium handles only), wrapped in this material if named (as a dyed rope would), or take it off (it drops as a Rope Clump).")]
     private static string TasselCommand(Player player, bool on = true, string material = "-")
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         if (on && !Tassel.Fits(b)) return $"{b.Recipe.Handle.Name} is too long for a tassel.";
         if (on)
@@ -181,7 +189,7 @@ public static class Commands
     [Command("fire", "Pull or let go of the trigger for the player: on the true Mjolnir in hand it streams lightning; for Stormbreaker out of hand, the next call opens the Bifrost.")]
     private static string Fire(Player player, bool on = true)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         if (b.Stormbreaker)
         {
@@ -196,7 +204,7 @@ public static class Commands
     [Command("bifrost", "Open the Bifrost from the player's Stormbreaker as a call with the trigger held would (needs its charge, open sky, and it hovering; sight isn't checked).")]
     private static string BifrostCommand(Player player)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         return Bifrost.Try(b, player, sight: false) ? "The Bifrost opens." : $"No Bifrost (Stormbreaker {b.Stormbreaker}, {b.Overcharge:P0} charged, held {b.Pickup.IsInteractedWith}).";
     }
@@ -213,7 +221,7 @@ public static class Commands
     [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve and Craft Piece Side within 3 m, as an anvil strike with a charged hammer would, for tests.")]
     private static string ForgeCommand(Player player)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         if (!Forge.Candidate(b)) return "It isn't a mythril Metal Hammer Head on a Rod Long without a blade.";
         var blade = Forge.BladeNear(b.Body.position, 3f, needAnvil: false);
@@ -347,11 +355,11 @@ public static class Commands
 
     [ServerOnly]
     [Command("summon", "Call a player's bound hammer to someone's empty hand (the owner's own if no one is named), loading it first if it's parked far away, as the admin tablet's Summon does.")]
-    private static string Summon(Player owner, Player to = null) => Odin.Do(to ?? owner, owner.UserInfo.Identifier, "summon");
+    private static string Summon(Player owner, Player to = null) => Odin.Do(to ?? owner, owner.UserInfo.Identifier, null, "summon");
 
     [ServerOnly]
     [Command("goto", "Send a player to where another player's bound hammer is (or was last seen), as the admin tablet's Go to does.")]
-    private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
+    private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, null, "goto");
 
     [ServerOnly]
     [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound. hofund: a gold Great Sword Blade in a gold Large Guard TShape on a Handle Large Standard (a sword, never bound).")]
@@ -383,7 +391,7 @@ public static class Commands
         // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;
         if (pickup == null) return given;
-        var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, pickup, Recipes.Match(pickup), trial: false);
+        var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, Hands.Holding(player.PlayerController, pickup) ?? Hand.Right, pickup, Recipes.Match(pickup), trial: false);
         if (storm)
         {
             var blade = SpawnHelper.Spawn(10056u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
@@ -432,7 +440,7 @@ public static class Commands
     [Command("overcharge", "Empower the player's bound hammer and charge it with Thor's lightning (0-1, default full), as raising it to the sky would.")]
     private static string Overcharge(Player player, float level = 1f)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         b.EmpoweredUntil = Time.time + Config.EmpowerSeconds;
         Binding.SetOvercharge(b, level);
@@ -443,7 +451,7 @@ public static class Commands
     [Command("fall", "Let go of the player's bound hammer this high (m) above the ground in front of them, head up, or above an entity (its id) to test pinning; dropped false makes it fall as a thrown one does (it can't pin).")]
     private static string DropCmd(Player player, float height = 2f, int entity = 0, bool dropped = true)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         var pc = player.PlayerController;
         if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
         Flight.Stop(b);
@@ -481,7 +489,7 @@ public static class Commands
     [Command("standing", "Whether the player's bound hammer rests on a creature it pins, and which way its head points.")]
     private static string StandingCmd(Player player)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         var head = b.Body.rotation * b.HeadAxis;
         return $"Resting {b.Resting}{(b.StandOn != null ? ", pinning " + b.StandOn.SafeName + (Stun.Stunned(b.StandOn) ? " (stunned)" : "") + ", doing " + Stun.Doing(b.StandOn) : "")}, "
@@ -503,7 +511,7 @@ public static class Commands
     [Command("clap", "Charge the player's bound hammer (0-1) and let it out as a Thunderclap at their feet, as a slam or a flight's landing would, for tests.")]
     private static string ClapCmd(Player player, float charge = 1f)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         var pc = player.PlayerController;
         if (b == null || pc == null) return $"{player.UserInfo.Username} has no bound hammer, or no body.";
         Binding.SetOvercharge(b, charge);
@@ -531,8 +539,8 @@ public static class Commands
     [Command("touch", "Lay the player's bound hammer head to head with another player's, to test charge sharing.")]
     private static string Touch(Player player, Player other)
     {
-        var a = Hammers.OfOwner(player.UserInfo.Identifier);
-        var b = Hammers.OfOwner(other.UserInfo.Identifier);
+        var a = Hammers.Mine(player.UserInfo.Identifier);
+        var b = Hammers.Mine(other.UserInfo.Identifier);
         if (a == null || b == null || a == b) return "Both need a bound hammer of their own.";
         if (!Recipes.Parts(a.Pickup, a.Recipe, out var headA, out _) || !Recipes.Parts(b.Pickup, b.Recipe, out var headB, out _)
             || headA == null || headB == null) return "Couldn't find both heads.";
@@ -585,7 +593,7 @@ public static class Commands
     [Command("anvilstrike", "Strike the item lying on an anvil within reach with the player's bound hammer, as a charged strike would (lightning forging), for tests.")]
     private static string AnvilStrike(Player player, int entity)
     {
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
+        var b = Hammers.Mine(player.UserInfo.Identifier);
         if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
         var target = NetworkSceneManager.Current?.GetEntity((uint)entity)?.CommonPickup;
         if (target == null) return "No such item.";
@@ -694,7 +702,7 @@ public static class Commands
     [Command("shape", "Show where the player's bound hammer's parts are: origin, centre of mass, head, handle and the ground below, and which way is head.")]
     private static string Shape(Player player)
     {
-        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
         Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle);
         var grip = b.Grip != null ? b.Grip : Flight.FindGrip(b);
         var s = new System.Text.StringBuilder($"{b.Entity.SafeName}: origin y {b.Body.position.y:F2}, centre of mass y {b.Body.worldCenterOfMass.y:F2}, head way {(b.Body.rotation * b.HeadAxis):F2}");
@@ -781,7 +789,7 @@ public static class Commands
     [Command("spin", "Set how spun up (0-1) the player's strapped hammer is, as their game would report it, for tests.")]
     private static string SpinCmd(Player player, float momentum)
     {
-        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
         ThorFlight.Spun(b, momentum);
         return $"Spin {b.SpinMomentum:P0}{(b.Tassel ? "" : " (no strap: it doesn't count)")}.";
     }
@@ -789,7 +797,7 @@ public static class Commands
     [Command("fly", "Ask for Thor flight for the player as a thrust after a spin would (x y z: the thrust's way), for tests.")]
     private static string FlyCmd(Player player, float x = 0f, float y = 1f, float z = 1f)
     {
-        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
         ThorFlight.Launch(b, player, string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0},{1},{2}", x, y, z));
         return ThorFlight.Flying(b) ? "Flying." : "Refused (see the log).";
     }
@@ -797,7 +805,7 @@ public static class Commands
     [Command("hover", "Make the player's bound hammer hover where it is, as a flick up would.")]
     private static string HoverCmd(Player player)
     {
-        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
         Flight.Hover(b, player);
         return b.Mode == Mode.Hover ? "Hovering." : "It's in someone's hand.";
     }
@@ -806,7 +814,7 @@ public static class Commands
     [Command("dash", "Send the player's bound hammer off this way (x y z), as a flick would, for tests.")]
     private static string DashCmd(Player player, float x, float y, float z)
     {
-        if (Hammers.OfOwner(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { } b) return $"{player.UserInfo.Username} has no bound hammer.";
         Flight.Dash(b, player, new Vector3(x, y, z));
         return b.Mode == Mode.Thrown ? "Sent." : "It's in someone's hand.";
     }

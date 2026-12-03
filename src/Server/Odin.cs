@@ -17,6 +17,7 @@ internal static class Odin
         public Bound Current;
         // A parked hammer to call once its chunk has loaded.
         public int SummonWhenLoaded;
+        public Hand SummonHand;
         public float SummonUntil;
     }
 
@@ -130,7 +131,7 @@ internal static class Odin
             if (s.SummonWhenLoaded != 0)
             {
                 if (now > s.SummonUntil) s.SummonWhenLoaded = 0;
-                else if (Hammers.OfOwner(s.SummonWhenLoaded) is { } b)
+                else if (Hammers.Of(s.SummonWhenLoaded, s.SummonHand) is { } b)
                 {
                     s.SummonWhenLoaded = 0;
                     Summon(player, s, b);
@@ -205,41 +206,46 @@ internal static class Odin
                 _ => b.Mode.ToString(),
             };
             string notes = (b.Empowered ? "empowered " : "") + (b.Overcharged ? "overcharged " : "") + (b.Pinned ? "pinned" : "");
-            rows.Add(Row(b.Owner, b.OwnerName, state, Vector3.Distance(head, pos), pos, Weight.Holder(b)?.UserInfo?.Username ?? "", notes.Trim()));
+            rows.Add(Row(b.Owner, b.Hand, b.OwnerName, state, Vector3.Distance(head, pos), pos, Weight.Holder(b)?.UserInfo?.Username ?? "", notes.Trim()));
         }
         foreach (var p in Store.AllPrints)
-            if (Hammers.OfOwner(p.Owner) == null)
-                rows.Add(Row(p.Owner, p.OwnerName, "parked", Vector3.Distance(head, p.Position), p.Position, "", p.Chunk));
+            if (Hammers.Of(p.Owner, p.Hand) == null)
+                rows.Add(Row(p.Owner, p.Hand, p.OwnerName, "parked", Vector3.Distance(head, p.Position), p.Position, "", p.Chunk));
         Wire.Send(player, WireKind.List, (uint)rows.Count, false);
         foreach (var r in rows) Wire.Send(player, WireKind.Row, 0, false, r);
     }
 
-    private static string Row(int owner, string name, string state, float distance, Vector3 at, string holder, string notes) =>
-        string.Join("\t", owner.ToString(CultureInfo.InvariantCulture), Clean(name), state,
+    private static string Row(int owner, Hand hand, string name, string state, float distance, Vector3 at, string holder, string notes) =>
+        string.Join("\t", owner.ToString(CultureInfo.InvariantCulture), Clean(name) + $" ({Hands.Name(hand)})", state,
             distance.ToString("F0", CultureInfo.InvariantCulture),
-            string.Format(CultureInfo.InvariantCulture, "{0:F0} {1:F0} {2:F0}", at.x, at.y, at.z), Clean(holder), Clean(notes));
+            string.Format(CultureInfo.InvariantCulture, "{0:F0} {1:F0} {2:F0}", at.x, at.y, at.z), Clean(holder), Clean(notes), Hands.Name(hand));
 
     private static string Clean(string s) => (s ?? "").Replace('\t', ' ');
 
-    private static void Act(Player admin, State s, int owner, string action)
+    // The tablet says which hand's weapon as "action@hand".
+    private static void Act(Player admin, State s, int owner, string text)
     {
-        string done = Do(admin, s, owner, action);
+        int at = text.IndexOf('@');
+        string action = at < 0 ? text : text.Substring(0, at);
+        string done = Do(admin, s, owner, at < 0 ? null : Hands.Parse(text.Substring(at + 1)), action);
         Note(admin, done);
         if (action != "debug" && !action.StartsWith("ragnarok", System.StringComparison.Ordinal)) List(admin);
     }
 
     // A tablet action (summon, goto, hover, drop, unbind) on owner's hammer for this player, from the console.
-    public static string Do(Player player, int owner, string action)
+    // No hand given: the right hand's weapon if it has one, else the left's.
+    public static string Do(Player player, int owner, Hand? hand, string action)
     {
         int id = player.UserInfo.Identifier;
         if (!States.TryGetValue(id, out var s)) States[id] = s = new State();
-        return Do(player, s, owner, action);
+        return Do(player, s, owner, hand, action);
     }
 
-    private static string Do(Player admin, State s, int owner, string action)
+    private static string Do(Player admin, State s, int owner, Hand? which, string action)
     {
-        var b = Hammers.OfOwner(owner);
-        var print = Store.Of(owner);
+        var hand = which ?? (Store.Has(owner, Hand.Right) ? Hand.Right : Hand.Left);
+        var b = Hammers.Of(owner, hand);
+        var print = Store.Of(owner, hand);
         string who = b?.OwnerName ?? print?.OwnerName ?? owner.ToString(CultureInfo.InvariantCulture);
         string done;
         switch (action)
@@ -249,8 +255,9 @@ internal static class Odin
                 else if (print != null)
                 {
                     s.SummonWhenLoaded = owner;
+                    s.SummonHand = hand;
                     s.SummonUntil = Time.time + 10f;
-                    Store.LoadChunkOf(owner);
+                    Store.LoadChunkOf(owner, hand);
                     done = $"Loading {who}'s hammer's chunk; it comes when it's in.";
                 }
                 else done = $"{who} has no bound hammer.";
@@ -284,7 +291,7 @@ internal static class Odin
                 break;
             case "unbind":
                 if (b != null) Hammers.Unbind(b, $"{admin.UserInfo.Username} unbound it", forget: true);
-                else Store.Forget(owner);
+                else Store.Forget(owner, hand);
                 done = b != null || print != null ? $"Unbound {who}'s hammer." : $"{who} has no bound hammer.";
                 break;
             case "ragnarok start":

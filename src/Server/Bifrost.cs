@@ -111,7 +111,7 @@ internal static class Bifrost
                     if (lift > 0f && m.Player.NetworkPlayer is { } p) Carry(p, up: false, lift);
                 }
             }
-            if (Hammers.OfOwner(b.Owner) == b && pc != null && Recall.Playing(player))
+            if (Hammers.Of(b.Owner, b.Hand) == b && pc != null && Recall.Playing(player))
             {
                 var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
                 if (!hand.Interactor.IsInteracting) Flight.Recall(b, player, hand);

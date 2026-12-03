@@ -11,6 +11,8 @@ internal static class Tablet
     private sealed class Row
     {
         public uint Owner;
+        // Which of the owner's hands it's attuned to ("left" or "right").
+        public string Hand;
         public string Name, State, Distance, At, Holder, Notes;
         public bool Parked => State == "parked";
     }
@@ -66,7 +68,7 @@ internal static class Tablet
     {
         var f = (text ?? "").Split('\t');
         if (f.Length < 7 || !uint.TryParse(f[0], out uint owner)) return;
-        Rows.Add(new Row { Owner = owner, Name = f[1], State = f[2], Distance = f[3], At = f[4], Holder = f[5], Notes = f[6] });
+        Rows.Add(new Row { Owner = owner, Name = f[1], State = f[2], Distance = f[3], At = f[4], Holder = f[5], Notes = f[6], Hand = f.Length > 7 ? f[7] : "" });
         if (Rows.Count >= _expected) _asking = false;
         Refresh();
     }
@@ -94,9 +96,12 @@ internal static class Tablet
 
     private static void Act(uint owner, string action) => Wire.SendToServer(Me, WireKind.Act, owner, false, action);
 
+    // An action on one weapon: the server reads "action@hand".
+    private static void Act(Row r, string action) => Act(r.Owner, string.IsNullOrEmpty(r.Hand) ? action : action + "@" + r.Hand);
+
     private static Page Home()
     {
-        var page = new Page("MJOLNIR", string.IsNullOrEmpty(_event) ? "Your settings" : _event)
+        var page = new Page("RUNEFORGED", string.IsNullOrEmpty(_event) ? "Your settings" : _event)
             .Toggle("Call with a double grip", () => Settings.DoubleGrip, v => Settings.DoubleGrip = v)
             .Text("Grip once and let go, then grip and hold: your hammer comes from anywhere")
             .Toggle("Rumble as it comes", () => Settings.CallRumble, v => Settings.CallRumble = v)
@@ -140,21 +145,21 @@ internal static class Tablet
         foreach (var r in Rows)
         {
             var row = r;
-            page.Link(row.Name, $"{row.State}, {row.Distance} m", () => Detail(row.Owner));
+            page.Link(row.Name, $"{row.State}, {row.Distance} m", () => Detail(row.Owner, row.Hand));
         }
         return page.Button("Refresh", "ask again", Ask);
     }
 
-    private static Row Find(uint owner)
+    private static Row Find(uint owner, string hand)
     {
         foreach (var r in Rows)
-            if (r.Owner == owner) return r;
+            if (r.Owner == owner && r.Hand == hand) return r;
         return null;
     }
 
-    private static Page Detail(uint owner)
+    private static Page Detail(uint owner, string hand)
     {
-        var r = Find(owner);
+        var r = Find(owner, hand);
         if (r == null) return new Page("HAMMER", "Not bound any more.").Button("Refresh", Ask);
         var page = new Page(r.Name.ToUpperInvariant(), string.IsNullOrEmpty(_note) ? r.State : _note)
             .Text("State", r.State)
@@ -162,21 +167,21 @@ internal static class Tablet
             .Text("At", r.At);
         if (!string.IsNullOrEmpty(r.Holder)) page.Text("Held by", r.Holder);
         if (!string.IsNullOrEmpty(r.Notes)) page.Text(r.Parked ? "Chunk" : "Notes", r.Notes);
-        page.Button("Summon it", r.Parked ? "loads it, then calls it to your hand" : "to your empty hand", () => Act(owner, "summon"))
-            .Button("Go to it", "teleports you there", () => Act(owner, "goto"));
+        page.Button("Summon it", r.Parked ? "loads it, then calls it to your hand" : "to your empty hand", () => Act(r, "summon"))
+            .Button("Go to it", "teleports you there", () => Act(r, "goto"));
         if (!r.Parked)
-            page.Button("Hover", "where it is", () => Act(owner, "hover"))
-                .Button("Drop", "out of any hand or bag, flight stopped", () => Act(owner, "drop"));
-        return page.Link("Unbind", "asks first", () => Unbind(owner));
+            page.Button("Hover", "where it is", () => Act(r, "hover"))
+                .Button("Drop", "out of any hand or bag, flight stopped", () => Act(r, "drop"));
+        return page.Link("Unbind", "asks first", () => Unbind(owner, hand));
     }
 
-    private static Page Unbind(uint owner)
+    private static Page Unbind(uint owner, string hand)
     {
-        var r = Find(owner);
+        var r = Find(owner, hand);
         return new Page("UNBIND?", r != null ? $"{r.Name} loses their hammer for good" : "")
             .Button("Unbind it", () =>
             {
-                Act(owner, "unbind");
+                if (r != null) Act(r, "unbind");
                 TabletUI.Back();
             })
             .Button("Keep it", TabletUI.Back);

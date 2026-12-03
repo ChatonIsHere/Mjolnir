@@ -10,11 +10,12 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Where a bound hammer was last seen. The game gives items new ids each time they load, so a hammer is recognised
+// Where a bound weapon was last seen. The game gives items new ids each time they load, so a weapon is recognised
 // again by owner, recipe, place and wear.
 internal sealed class Fingerprint
 {
     public int Owner;
+    public Hand Hand;
     public string OwnerName;
     public string Recipe;
     public Vector3 Position;
@@ -30,7 +31,7 @@ internal static class Store
     // How far a loaded hammer may be from where it was last seen and still be the same one.
     private const float MatchMeters = 3f;
 
-    private static readonly Dictionary<int, Fingerprint> Prints = new();
+    private static readonly Dictionary<long, Fingerprint> Prints = new();
     // Loaded hammers to check against parked bindings on the next tick.
     private static readonly HashSet<CraftingPart> Loaded = new();
     private static readonly List<CraftingPart> LoadedScratch = new();
@@ -48,12 +49,17 @@ internal static class Store
         {
             int n = 0;
             foreach (var p in Prints.Values)
-                if (Hammers.OfOwner(p.Owner) == null) n++;
+                if (Hammers.Of(p.Owner, p.Hand) == null) n++;
             return n;
         }
     }
 
-    public static Fingerprint Of(int owner) => Prints.TryGetValue(owner, out var p) ? p : null;
+    public static Fingerprint Of(int owner, Hand hand) => Prints.TryGetValue(Hammers.Slot(owner, hand), out var p) ? p : null;
+
+    // Attuned in that hand: loaded, or parked to be found again.
+    public static bool Has(int owner, Hand hand) => Hammers.Of(owner, hand) != null || Of(owner, hand) != null;
+
+    public static bool HasAny(int owner) => Has(owner, Hand.Left) || Has(owner, Hand.Right);
 
     public static void Load()
     {
@@ -62,21 +68,22 @@ internal static class Store
         foreach (var line in File.ReadAllLines(_file))
         {
             var f = line.Split('\t');
-            if (f.Length < 8 || line.StartsWith("#")) continue;
+            if (f.Length < 9 || line.StartsWith("#")) continue;
             try
             {
                 var p = new Fingerprint
                 {
                     Owner = int.Parse(f[0], CultureInfo.InvariantCulture),
-                    OwnerName = f[1],
-                    Recipe = f[2],
-                    Position = new Vector3(Num(f[3]), Num(f[4]), Num(f[5])),
-                    Integrity = Num(f[6]),
-                    Chunk = f[7],
-                    Tassel = f.Length > 8 && f[8].StartsWith("tassel", StringComparison.Ordinal),
-                    Wrap = f.Length > 8 && f[8].StartsWith("tassel:", StringComparison.Ordinal) && uint.TryParse(f[8].Substring(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint wrap) ? wrap : 0u,
+                    Hand = Hands.Parse(f[1]) ?? throw new FormatException($"no hand called {f[1]}"),
+                    OwnerName = f[2],
+                    Recipe = f[3],
+                    Position = new Vector3(Num(f[4]), Num(f[5]), Num(f[6])),
+                    Integrity = Num(f[7]),
+                    Chunk = f[8],
+                    Tassel = f.Length > 9 && f[9].StartsWith("tassel", StringComparison.Ordinal),
+                    Wrap = f.Length > 9 && f[9].StartsWith("tassel:", StringComparison.Ordinal) && uint.TryParse(f[9].Substring(7), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint wrap) ? wrap : 0u,
                 };
-                Prints[p.Owner] = p;
+                Prints[Hammers.Slot(p.Owner, p.Hand)] = p;
             }
             catch (Exception e)
             {
@@ -90,9 +97,9 @@ internal static class Store
 
     public static void Changed() => _dirty = true;
 
-    public static void Forget(int owner)
+    public static void Forget(int owner, Hand hand)
     {
-        if (Prints.Remove(owner)) _dirty = true;
+        if (Prints.Remove(Hammers.Slot(owner, hand))) _dirty = true;
     }
 
     // A hammer whose chunk is unloading: remember exactly where, to find it again.
@@ -100,7 +107,7 @@ internal static class Store
     {
         Refresh(b);
         _dirty = true;
-        if (Config.Debug && Prints.TryGetValue(b.Owner, out var p))
+        if (Config.Debug && Prints.TryGetValue(Hammers.Slot(b.Owner, b.Hand), out var p))
             Core.Log.Msg($"Parked {b.OwnerName}'s hammer at {p.Position:F1} in {p.Chunk} (entity chunk {b.Entity?.Chunk?.ChunkIdentifier ?? "none"}, "
                 + $"position chunk {LocationChunkHelper.GetBestContaining(p.Position)?.ChunkIdentifier ?? "none"}).");
     }
@@ -110,10 +117,10 @@ internal static class Store
     private static void Refresh(Bound b)
     {
         if (b.Trial || b.Entity == null) return;
-        if (!Prints.TryGetValue(b.Owner, out var p))
+        if (!Prints.TryGetValue(Hammers.Slot(b.Owner, b.Hand), out var p))
         {
-            p = new Fingerprint { Owner = b.Owner };
-            Prints[b.Owner] = p;
+            p = new Fingerprint { Owner = b.Owner, Hand = b.Hand };
+            Prints[Hammers.Slot(b.Owner, b.Hand)] = p;
             _dirty = true;
         }
         var pos = b.Entity.transform.position;
@@ -173,7 +180,7 @@ internal static class Store
             // Binding refreshes the print from the hammer, so what it remembers is read first.
             bool tassel = print.Tassel;
             uint wrap = print.Wrap;
-            var found = Hammers.Bind(print.Owner, print.OwnerName, pickup, recipe, trial: false);
+            var found = Hammers.Bind(print.Owner, print.OwnerName, print.Hand, pickup, recipe, trial: false);
             found.Tassel = tassel;
             found.Wrap = wrap;
             Track(found);
@@ -191,7 +198,7 @@ internal static class Store
         float bestScore = float.MaxValue;
         foreach (var p in Prints.Values)
         {
-            if (p.Recipe != recipe.Name || Hammers.OfOwner(p.Owner) != null) continue;
+            if (p.Recipe != recipe.Name || Hammers.Of(p.Owner, p.Hand) != null) continue;
             float d = (p.Position - pos).magnitude;
             if (d > MatchMeters) continue;
             // Same place first, then the closest wear.
@@ -206,11 +213,11 @@ internal static class Store
     }
 
     // Loads the chunk a parked hammer is in, so a recall can reach it. Server only, from the main thread.
-    public static async void LoadChunkOf(int owner)
+    public static async void LoadChunkOf(int owner, Hand hand)
     {
         try
         {
-            if (!Prints.TryGetValue(owner, out var p)) return;
+            if (!Prints.TryGetValue(Hammers.Slot(owner, hand), out var p)) return;
             // The chunk it was recorded in and the one its last position is in: a chunk's name isn't always there
             // while it unloads, so load whichever of the two isn't loaded.
             Chunk.ChunksByIdentifier.TryGetValue(p.Chunk ?? "", out var named);
@@ -223,7 +230,7 @@ internal static class Store
                 await c.ForceLoad();
                 if (first == null) first = c;
                 else second = c;
-                if (Hammers.OfOwner(owner) != null) break;
+                if (Hammers.Of(owner, hand) != null) break;
             }
             if (first == null)
             {
@@ -232,8 +239,8 @@ internal static class Store
                 return;
             }
             // Once it's found, its leash holds them (and lets them go when it has left); not found, they go now.
-            for (int i = 0; i < 50 && Hammers.OfOwner(owner) == null; i++) await System.Threading.Tasks.Task.Delay(100);
-            var b = Hammers.OfOwner(owner);
+            for (int i = 0; i < 50 && Hammers.Of(owner, hand) == null; i++) await System.Threading.Tasks.Task.Delay(100);
+            var b = Hammers.Of(owner, hand);
             foreach (var c in new[] { first, second })
             {
                 if (c == null) continue;
@@ -254,9 +261,9 @@ internal static class Store
         try
         {
             Text.Clear();
-            Text.Append("# owner\tname\trecipe\tx\ty\tz\tintegrity\tchunk\ttassel\n");
+            Text.Append("# owner\thand\tname\trecipe\tx\ty\tz\tintegrity\tchunk\ttassel\n");
             foreach (var p in Prints.Values)
-                Text.Append(p.Owner.ToString(CultureInfo.InvariantCulture)).Append('\t')
+                Text.Append(p.Owner.ToString(CultureInfo.InvariantCulture)).Append('\t').Append(Hands.Name(p.Hand)).Append('\t')
                     .Append(Clean(p.OwnerName)).Append('\t').Append(Clean(p.Recipe)).Append('\t')
                     .Append(p.Position.x.ToString("R", CultureInfo.InvariantCulture)).Append('\t')
                     .Append(p.Position.y.ToString("R", CultureInfo.InvariantCulture)).Append('\t')

@@ -13,8 +13,8 @@ internal static class Discharge
     public static void Start() => Wire.FromClient += (player, m) =>
     {
         if ((WireKind)m.Kind != WireKind.Fire || player?.UserInfo == null) return;
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
-        if (b == null || b.Entity == null || b.Entity.Identifier != m.Entity) return;
+        var b = Hammers.OfEntity(m.Entity);
+        if (b == null || b.Trial || b.Owner != player.UserInfo.Identifier) return;
         // Stormbreaker: the trigger held on an empty hand turns the next call into the Bifrost (Recall.Trigger).
         if (b.Stormbreaker)
         {

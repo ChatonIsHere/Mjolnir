@@ -105,7 +105,7 @@ internal static class Binding
         }
         if (s.BindAt > 0f)
         {
-            if (now >= s.BindAt) Bind(player, id, s, hammer, input);
+            if (now >= s.BindAt) Bind(player, id, s, Hands.Of(pc, hand) ?? Hand.Right, hammer, input);
             return;
         }
         if (input == null || !input.IsActive)
@@ -145,14 +145,14 @@ internal static class Binding
     }
 
     // The bolt: bound. The Heartcall charge is spent on it.
-    private static void Bind(Player player, int id, State s, Pickup hammer, ISkillInputMethod input)
+    private static void Bind(Player player, int id, State s, Hand hand, Pickup hammer, ISkillInputMethod input)
     {
         input?.Reset(isCallingEvent: true);
         States.Remove(id);
-        var b = Hammers.Bind(id, player.UserInfo.Username, hammer, Recipes.Match(hammer), trial: false);
+        var b = Hammers.Bind(id, player.UserInfo.Username, hand, hammer, Recipes.Match(hammer), trial: false);
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
-        Core.Log.Msg($"{player.UserInfo.Username} bound a hammer.");
+        Core.Log.Msg($"{player.UserInfo.Username} bound a hammer to their {Hands.Name(hand)} hand.");
     }
 
     // Heartcall on a bound hammer you wield. The moment it charges, the hammer is empowered (Heartcall itself carries

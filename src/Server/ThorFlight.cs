@@ -23,8 +23,8 @@ internal static class ThorFlight
     {
         var kind = (WireKind)m.Kind;
         if (kind is not (WireKind.Spin or WireKind.Launch) || player?.UserInfo == null) return;
-        var b = Hammers.OfOwner(player.UserInfo.Identifier);
-        if (b == null || b.Entity == null || b.Entity.Identifier != m.Entity) return;
+        var b = Hammers.OfEntity(m.Entity);
+        if (b == null || b.Trial || b.Owner != player.UserInfo.Identifier) return;
         if (kind == WireKind.Spin)
         {
             Spun(b, m.Level / 100f);
