@@ -1,0 +1,428 @@
+# Runeforged: design
+
+Runeforged turns Mjolnir into a mod about enchanted weapons. Mjolnir becomes one of its built-in legendaries. The
+mod is written as if it had never been released: there's no backwards compatibility with Mjolnir's skills, saves,
+config or commands.
+
+This document covers:
+- the game rules: skills, attunement, forging and each weapon;
+- the code structure that keeps weapons modular;
+- the order of work.
+
+Anything marked **Open** still needs a decision.
+
+## 1. The rules in one page
+
+- **Magic is a skill.** Each of the five skill shrines (Forging, Melee, Woodcutting, Ranged, Mining) has an
+  **Attuned** skill. Attuned at a shrine lets you attune to that shrine's weapons and use their basic magic: throw and
+  recall for the throwing weapons, and the basic enchantment for the rest.
+- **More skills branch off Attuned,** two levels deep, in each tree.
+- **Weapons come in three tiers:**
+
+  | Tier | What it is |
+  | --- | --- |
+  | Mundane | Normal game items. This mod adds snap-together spears. |
+  | Enchanted | A mundane weapon forged with magic by a smith with **Enchanter**. |
+  | Legendary | A named weapon forged by a smith with **Legendsmith**, at a legendary site, in a storm, with a forge core from a combat trial. |
+
+- **To use a weapon's magic, you must be attuned to it.** You attune at the weapon's shrine, in a 10-second ritual
+  that ends in a lightning strike. You need that shrine's Attuned skill.
+- **Two attunements per player, one per hand.** Grip, recall and trigger only work for the hand the weapon was
+  attuned with.
+- **Legendaries are better versions of a weapon:**
+  - simple stat bonuses over the enchanted version;
+  - at least one unique skill;
+  - a second one, unlocked by a forge core from a higher-tier trial.
+- **Runes are cut into the metal parts** of every magical weapon, one rune per property. They light up for the
+  properties you can use. Only Mjolnir carries the triquetra knot.
+
+## 2. Skill trees
+
+The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it, l3 two levels above.
+
+| Shrine | l1 (needs one vanilla skill first) | l2 | l3 |
+| --- | --- | --- | --- |
+| Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin, Heartcall empowering) | Enchanter: forge enchanted weapons | Legendsmith: forge legendary weapons, and counts as Attuned at every shrine for basic magic |
+| Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace (spears); Thor (lightning, for hammers and axes) | Vault, Harpoon (spears); Stormrider (flight, needs Thor) |
+| Woodcutting | Attuned: enchanted axes (whirling throw, recall) | Feller, Splitter | Timber, Woodsman's Call, Boomerang |
+| Ranged | Attuned: enchanted bows (guided arrows, arrow recall) | Split Shot, Pinning Shot | Arrow Rain, Phase Shot |
+| Mining | Attuned: enchanted picks (thrown mining, recall) | Prospector's Sense, Shatter | Tremor, Deep Echo |
+
+**Costs:** Attuned 1 point, l2 skills 1 point, l3 skills 2 points. Enchanter costs 2 and Legendsmith 3: they're the
+gate to the whole economy.
+
+**Cross-tree links (deliberate):**
+- Thor is a Melee skill but charges hammers and axes, so Mjolnir's lightning needs Forging Attuned and Melee Thor.
+- Stormbreaker's charged chain needs Woodcutting Attuned and Melee Thor.
+
+**Legendsmith:** it gives basic magic for every class, so a smith can test what they forge. Every skill past l1 still
+needs that shrine's own tree.
+
+**What each skill does:**
+- **Forging**
+  - **Enchanter:** forge enchanted weapons (the enchanting rite, section 5).
+  - **Legendsmith:** forge legendary weapons (the legendary rite).
+- **Melee**
+  - **Thor:** raise an attuned hammer or axe after Heartcall and lightning charges it. Charged hits explode, chain,
+    Thunderclap, and do lightning forging. This is Mjolnir's current Thor, moved.
+  - **Stormrider:** spin a tasselled hammer or strapped axe to full, then thrust: Thor flight, as now.
+  - **Skewer:** a thrown spear pins a small creature where it lands (the stunnable ones, as hammer pinning) until you
+    pull the spear out.
+  - **Brace:** plant the spear butt-down and hold it pointing forward. A creature that runs onto it takes heavy
+    damage and stops.
+  - **Vault:** plant the spear ahead of you and push off from it. You arc over it, far enough to cross a small gap
+    (about 3 m) or onto a ledge at chest height. The push-off is aimed by where you plant it and how you push.
+  - **Harpoon:** call the spear back while it's stuck in a creature. The creature is dragged toward you, or you
+    toward it if it's too heavy.
+- **Woodcutting**
+  - **Feller:** a hard throw through a standing tree fells it the way the axe was going and flies on, up to three
+    trees a throw (what Stormbreaker does today).
+  - **Splitter:** a thrown hit on a log splits it, as a felling strike would.
+  - **Timber:** a tree felled by your throw hurts creatures it falls on.
+  - **Woodsman's Call:** calling the axe back drags a felled log within 3 m of where it was along with it.
+  - **Boomerang:** thrown sidearm, spinning flat, it curves round and comes home (today's Stormbreaker sidearm throw).
+- **Ranged**
+  - **Split Shot:** a fully drawn arrow splits into three, a few degrees apart.
+  - **Pinning Shot:** an arrow pins a small creature, as Skewer does.
+  - **Arrow Rain:** an arrow loosed straight up comes down as a shower on the spot you looked at.
+  - **Phase Shot:** an arrow passes through the first creature and carries on.
+- **Mining**
+  - **Prospector's Sense:** ore veins within 15 m glow faintly through rock while you hold an attuned pick.
+  - **Shatter:** a charged hit on a boulder or vein breaks it into bigger chunks at once.
+  - **Tremor:** slam the pick into the ground. A shockwave stuns creatures nearby and loosens ore round you (the
+    Thunderclap code, earth-flavoured).
+  - **Deep Echo:** strike rock and a ring sweeps out; ore within 40 m pings once where it lies.
+
+## 3. Attunement
+
+- **Who:** you need the Attuned skill of the weapon's shrine, or Legendsmith.
+
+  | Class | Shrine |
+  | --- | --- |
+  | Hammer | Forging |
+  | Sword, spear | Melee |
+  | Axe | Woodcutting |
+  | Bow | Ranged |
+  | Pick | Mining |
+
+- **Slots:** two per player, one per hand. Attuning a weapon in your left hand fills the left slot, replacing what
+  was there; that weapon goes back to being plain enchanted, unowned. A weapon can only be attuned to one player at a
+  time.
+- **Per hand:** grip-to-recall, flicks, the trigger and the catch only answer on the attuned hand. This removes every
+  "which hand did they mean" question: the Stormbreaker trigger bug, and Hofund's left or right aim.
+- **What it does:**
+  - An attuned weapon's magic works only for its owner.
+  - Anyone can pick up and use an enchanted weapon, but only as the mundane item it is.
+  - Legendaries can only be lifted by their owner: the Mjolnir rule, kept and widened. Others find them too heavy.
+- **Persistence:** attunements survive logging out, restarts and death, as bindings do now.
+
+### The attunement ritual
+
+Stand within 2 m of the shrine's centre, hold the weapon up in the hand to attune (the hand above your head, the
+weapon pointing up), and keep it there for 10 seconds:
+
+| Time | What happens |
+| --- | --- |
+| 0-2 s | A low hum. Sparks crackle along the weapon's metal; its runes flicker faintly. |
+| 2-4 s | A rune circle burns into the ground round the shrine with a deep chime, in the shrine's pattern and colour. |
+| 4-6 s | A second, smaller circle rises up round you to waist height and turns. Wind; dust lifts. |
+| 6-8 s | The weapon's runes light one by one, each with a click. Crackles grow louder and arc between weapon and circle. |
+| 8-9.5 s | Everything goes quiet for a moment. The sky dims overhead, and the circles flare white. |
+| 10 s | A big lightning strike down onto the weapon. Thunder, a shockwave across the ground (no damage), and the runes burn in and stay lit. |
+
+**Breaking it off:** lowering the weapon or stepping out of the centre stops the ritual. The circles collapse with a
+fizzle, and you start again.
+
+**Visuals:** each shrine has its own circle pattern and colour, all existing Runeworks rune-circle patterns:
+- Forging: `compass`, orange;
+- Melee: `valknut`, red;
+- Woodcutting: `spiral`, green;
+- Ranged: `star8`, ice blue;
+- Mining: `star6`, amber.
+
+**Shrine centres:** taken from the game's shrine positions, so no setup is needed:
+- Forging (-641, 152, 28)
+- Melee (-1400, 177, 169)
+- Woodcutting (-413, 164, 19)
+- Ranged (-834, 214, 377)
+- Mining (-822, 181, -54)
+
+Unattuning is the same ritual at any shrine with the weapon held down at your side, 5 s. Admins have
+`runeforged attune` / `unattune` for testing.
+
+## 4. Weapons
+
+### Mundane spears (new)
+
+- **Building:** spear heads (Standard, Pyramid, Spiky) snap onto Rod Long, Rod Medium and Handle Spear at a crafting
+  station like any other part.
+  - The game ships spear heads with an untyped insert, so nothing takes them. At load, both server and client give
+    the insert a spear type and add that type to those handles' end slots.
+  - This is a prefab change, so it needs the mod on every client, which the mod requires anyway.
+- **Thrown:** it flies like an arrow, point first, turning to follow its arc. It hits with the head's damage, sticks
+  in what it hits, and can be pulled out.
+- **Light aim help:** a 2-3° cone gently bends the path toward a creature. There's no lock and no return: good aim,
+  not magic.
+- Usable by anyone, no skill.
+
+### Enchanted weapons
+
+Any mundane weapon of a class, enchanted by the enchanting rite (section 5). It keeps its look and stats, gets runes,
+and gains its class's basic magic for whoever is attuned to it:
+
+| Class | Basic magic (shrine Attuned) |
+| --- | --- |
+| Hammer | Throw (homing, distance bonus), recall, flicks, perfect catch, pin, Heartcall empowering, and every head and handle trait Mjolnir has now (ricochet, pierce, spring back, tumble...) |
+| Spear | Throw (point first, light homing, distance bonus), recall |
+| Sword | Recall to the attuned hand; rune edge: hits on creatures add a small spark of damage |
+| Axe | Whirling throw that cleaves up to two creatures, recall |
+| Bow | Guided arrows (light homing on a full draw); grip-call brings your arrows within 30 m back to your quiver |
+| Pick | Thrown pick mines where it hits, as a strike; recall |
+
+### Legendary weapons
+
+Every legendary has:
+- **stat bonuses** over its enchanted counterpart, set by the forge core's tier;
+- **a unique skill** from tier 1;
+- **a second unique skill** awakened at tier 3.
+
+A legendary can be reforged with a higher-tier core to raise it.
+
+| Forge core | Stats | Unique skills |
+| --- | --- | --- |
+| Tier 1 trial | +10% damage, +10% throw speed, recall 20% faster | First |
+| Tier 2 trial | +20%, +20%, 35% faster | First |
+| Tier 3 trial | +30%, +30%, 50% faster | First and the awakened second |
+
+One per shrine, at least:
+
+| Legendary | Shrine | Made of | Unique skill | Awakened (tier 3) |
+| --- | --- | --- | --- | --- |
+| **Mjolnir** | Forging | Mythril Hammer Head on a Handle Medium Straight (wood), tassel. The triquetra knot burns on its head. | **Stream:** charged, point and hold the trigger to stream lightning | **Storm call:** in a storm, its hits call lightning from the sky onto the target and up to three others |
+| **Gungnir** | Melee | A mundane spear with a mythril spear head | **Never misses:** its lock never breaks and it always comes back | **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
+| **Hofund** | Melee | A gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost bridge; from it, point and pull the trigger to send everyone to a destination | **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you |
+| **Stormbreaker** | Woodcutting | Mythril Metal Hammer Head on a Handle Medium Straight (wood), a mythril Axe Head GreatCurve on a Craft Piece Side to the side, head facing the right way | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
+| **Ullr's Bow** | Ranged | **Open:** the game's bow pieces need checking (Bow, Metal Bow with Bow Blades, Handle Bow) | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
+| **Brokkr's Pick** | Mining | Mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue fused into it | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | **Brokkr's touch:** ore it breaks falls as ingots |
+
+Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendary is a nod to its maker.
+
+**Weapon changes from today:**
+- **Stormbreaker:**
+  - a wooden Handle Medium Straight, shorter than the Rod Long it uses now;
+  - the handle stays wood, nothing turns it mythril;
+  - the blade goes on the other side slot, so the hammer head faces the right way (confirm in game);
+  - it can take a tassel (a strap) for Stormrider.
+- **Gungnir:** made from a mundane spear with a mythril head, no longer from a loose spear head and a rod. Only
+  Gungnir can be attuned among spears made that way; other spears need the enchanting rite first.
+- **Hofund:** it's never thrown, so it doesn't need throw or recall magic. Like every magical weapon, its owner
+  attunes to it (at the Melee shrine) to use the Bifrost; attuning is what gives access to the magic, not a throw. Its rite is the legendary rite like the
+  rest, which makes it expensive: gold great sword, forge core, storm, legendary site.
+
+## 5. Forging rites
+
+A rite takes three things:
+1. items laid on an anvil (within 1.2 m of it, close together);
+2. a strike from an attuned hammer that is charged: empowered by Heartcall, or charged by Thor;
+3. conditions that must hold at that moment.
+
+When they all hold, lightning forges the items into the result. When one fails, the strike fizzles: a spark and a
+dull clang, and the server log and the smith's game say what's missing.
+
+| Rite | Laid on the anvil | Who | Where and when |
+| --- | --- | --- | --- |
+| Enchanting | A mundane weapon, plus a Crystal Shard Blue (**Open:** the right cost) | Enchanter | Any anvil, under open sky |
+| Legendary | The legendary's base parts or weapon, plus a forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
+| Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
+| Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Thor | Any anvil |
+
+**Forge cores:** the combat trials' rewards. The game's trial rewards appear to be **Smelter Gem 1, 2 and 3**, one per
+trial tier, used to upgrade the smelter. **Open:** confirm these are the cores you mean. If they are, spending one on
+a legendary means not spending it on the smelter: a real cost.
+
+**Legendary sites:**
+- An anvil at a position on high ground, from a configurable list.
+- `runeforged site add <player>` saves where that player stands.
+- Testing starts with one by the Ranged Shrine (-834, 214, 377), about 85 m above the town, with an anvil spawned
+  there if none stands nearby.
+- **Open:** the real hill.
+
+**Storms:**
+- With TownRain, the rite needs a storm past half strength. Its strike calls a real bolt down onto the anvil.
+- Without TownRain, the site and the core are enough.
+- An admin's made-up storm counts, for tests.
+- **Open:** whether snowstorms count.
+
+## 6. Runes
+
+Every magical weapon has runes cut into its metal parts. A rune stands for a property:
+- a rune glows when you can use that property (you're attuned and have the skill);
+- it stays dark when you can't;
+- it flares when the property fires.
+
+So a weapon shows what it can do, and what you can do with it.
+
+| Rune | Meaning | Property |
+| --- | --- | --- |
+| ᚱ Raidho | journey | Throw and recall |
+| ᚦ Thurisaz | Thor | Lightning (Thor charge, chain, Stream) |
+| ᛖ Ehwaz | horse | Stormrider flight, Vault |
+| ᛏ Tiwaz | Tyr, true aim | Homing, Never misses |
+| ᛉ Algiz | protection | Brace |
+| ᛜ Ingwaz | seed, holding | Skewer, Pinning Shot |
+| ᚷ Gebo | gift | Charge sharing |
+| ᛃ Jera | harvest | Feller, Splitter, Timber |
+| ᛁ Isa | ice | Winter's arrows |
+| ᛇ Eihwaz | yew, the bow | Split Shot, Arrow Rain, Phase Shot |
+| ᚠ Fehu | wealth | Prospector's Sense, Heart of the mountain |
+| ᚺ Hagalaz | hail, storm | Storm call, Thunder cleave |
+| ᛞ Dagaz | breakthrough | Bifrost, short Bifrost |
+| ᚨ Ansuz | Odin | Odin's mark |
+| ᛟ Othala | heritage | Marks a legendary (one on every legendary) |
+
+**Placement:** along the flat faces of metal parts, both sides. Wooden parts get none.
+
+| Part | Where the runes go |
+| --- | --- |
+| Blades | A line along the centre of each face |
+| Hammer heads | Each cheek |
+| Axe heads | The cheek above the edge |
+| Spear heads | Down the centre ridge |
+| Pick heads | Along the top |
+| Guards | One rune each side |
+| Bow metal | Along the limbs |
+
+Mjolnir alone wears the triquetra knot on its head's two faces, with its runes round the head's sides.
+
+**Runeworks needs a new decal:** `Decals.Runes(part, runes, ...)`, laying a row of runes along a part's longest flat
+face, with per-rune glow. Runeworks belongs to the Heimdall session; ask there rather than editing it.
+
+## 7. Code structure
+
+The point of the restructure is to make a weapon mostly data, with behaviour in small reusable traits.
+
+```
+Runeforged/
+  src/Shared/          both builds
+    Weapons/           the definitions: one file per class (Hammers.cs, Spears.cs, Swords.cs, Axes.cs, Bows.cs, Picks.cs)
+    Definition.cs      a weapon: id, name, class, tier, recipe (parts, metals), shrine, traits, runes, rite
+    Skills.cs          every skill: tree, position, cost, what it needs, which traits it gates
+    Runes.cs           the rune for each trait
+    Wire.cs            one message id, as now
+  src/Server/
+    Core/              Attunement (two per-hand slots, saved), Ritual (shrine attuning), Rites (anvil recipes),
+                       Flight (one throw, home and return engine), Recall, Trigger, Weight, Store
+    Traits/            one file per trait: Throw, Homing, Ricochet, Pierce, Cleave, Boomerang, Feller, Splitter,
+                       Timber, WoodsmansCall, Lightning, Stream, StormCall, Clap, ShortBifrost, Skewer, Brace,
+                       Vault, Harpoon, ...
+    Commands.cs        runeforged ... (short alias rf)
+  src/Client/          visuals only: rune decals, the ritual, aim beams, the tablet's settings
+  docs/                this design; one page per weapon class
+```
+
+**Traits** hook a fixed set of events. A trait asks the skill registry whether the owner may use it, so the skill
+gate lives in one place:
+
+```csharp
+internal abstract class Trait
+{
+    public string Id;
+    public Skill Needs;                                   // null: the class's Attuned is enough
+    public virtual void Thrown(Weapon w, Throw t) { }
+    public virtual void Hit(Weapon w, Hit h) { }
+    public virtual void Returning(Weapon w) { }
+    public virtual void Caught(Weapon w, Controller hand) { }
+    public virtual void Trigger(Weapon w, bool down) { }
+    public virtual void HeldTick(Weapon w, float dt) { }
+}
+```
+
+**Definitions** read as a list of what the weapon is:
+
+```csharp
+Legendary("mjolnir", "Mjolnir", WeaponClass.Hammer)
+    .Parts(head: HammerHead, handle: HandleMediumStraight, metal: Mythril, tassel: true)
+    .Traits(Throw.Hammer, Recall, Stream, StormCall.Awakened)
+    .Runes(Othala, Raidho, Thurisaz, Hagalaz)
+    .Knot();
+```
+
+**Flight** is today's hammer flight, generalised:
+- one engine with a profile per class: hammers tumble, spears and arrows fly point first, axes whirl;
+- homing, the distance bonus, avoidance, teleport-home and the catch stay shared.
+
+Spear throw and recall are hammer throw and recall with a different profile, as asked.
+
+**Per-hand everything:** Recall, Trigger and Weight take a (player, hand) pair rather than a player. That's the
+biggest refactor; it touches nearly every server file.
+
+**Memory rules carry over:**
+- no `ConditionalWeakTable`;
+- every dictionary emptied on leave or destroy;
+- no allocations per physics step;
+- every subscription unsubscribed.
+
+**Naming:**
+
+| | Value |
+| --- | --- |
+| Repo | ChatonIsHere/Runeforged |
+| DLLs | Runeforged.Server and Runeforged.Client |
+| Mod id | ChatonIsHere.Runeforged |
+| Config section | `[Runeforged]` |
+| Saves | `UserData/Runeforged/` |
+| Console | `runeforged ...`, alias `rf` |
+
+- Skill hashes are all new.
+- The Mjolnir listing on TavernMods is retired by PR when Runeforged is listed.
+- Heimdall's voice commands that call `mjolnir ...` move to the new names (ask the Heimdall session).
+
+**Dependencies:**
+
+| Mod | Required? | What for |
+| --- | --- | --- |
+| CustomSkillsAPI | Required | Skills |
+| Runeworks | Required | Effects, rune decals |
+| TownRain | Optional | Storms |
+| Heimdall | Optional | Hofund's Bifrost. **Open:** what Hofund does without it |
+| DyeingAPI | Optional | Tassel colour |
+
+## 8. Order of work
+
+1. **Restructure, same gameplay:**
+   - rename to Runeforged;
+   - definitions, traits and skill registry;
+   - per-hand attunement with two slots;
+   - Flight generalised;
+   - today's weapons rebuilt as definitions.
+
+   Tests: the existing rover recipes, ported.
+2. **Skills and attunement:** the five Attuned skills and the tree layout above; the shrine ritual; Thor and
+   Stormrider moved to Melee.
+3. **Rites and tiers:**
+   - mundane spears;
+   - the enchanting rite;
+   - the legendary rite with sites, storms and forge cores;
+   - Stormbreaker, Gungnir and Hofund reworked;
+   - tier bonuses.
+4. **Runes:** the Runeworks decal, the rune map and glow rules.
+5. **New skills:**
+   - spear (Skewer, Brace, Vault, Harpoon);
+   - woodcutting (Feller, Splitter, Timber, Woodsman's Call, Boomerang);
+   - the awakened legendary skills.
+6. **New classes:** bows (Ranged) and picks (Mining) with their skills, Ullr's Bow and Brokkr's Pick.
+
+**Testing:**
+- Each phase is tested headless with rovers and console commands on mjolnir-test (renamed runeforged-test), with
+  test scripts kept on a separate tests branch.
+- VR checks go on a list for the user: the ritual's look, per-hand recall, Vault, Brace, aiming.
+
+## 9. Open questions
+
+1. Are the forge cores the Smelter Gems (1-3) the combat trials give?
+2. What does the enchanting rite cost: a Crystal Shard Blue, something else, or nothing but the skill?
+3. Where's the real legendary site (the hill)?
+4. Do snowstorms count as storms?
+5. How is a bow put together in the game, and what makes Ullr's Bow?
+6. What does Hofund do without the Heimdall mod?
+7. Should legendaries be liftable only by their owner (the Mjolnir rule)?
