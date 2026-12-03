@@ -40,16 +40,18 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("bind", "Bind the valid hammer the player is holding to them, without the Heartcall ritual.")]
-    private static string Bind(Player player)
+    [Command("bind", "Bind the valid hammer the player is holding (in that hand: left or right; either if not given) to that hand, without the ritual.")]
+    private static string Bind(Player player, string hand = "either")
     {
-        var pickup = Held(player);
-        if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound.";
-        var hand = Hands.Holding(player.PlayerController, pickup) ?? Hand.Right;
-        Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, hand, pickup, Recipes.Match(pickup), trial: false);
+        var only = Hands.Parse(hand);
+        if (only == null && hand != "either") return "left, right or either";
+        var pickup = Held(player, only);
+        if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound{(only == null ? "" : $" in the {hand} hand")}.";
+        var h = Hands.Holding(player.PlayerController, pickup) ?? Hand.Right;
+        Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, h, pickup, Recipes.Match(pickup), trial: false);
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
-        return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}'s {Hands.Name(hand)} hand.";
+        return $"Bound {pickup.Entity.SafeName} to {player.UserInfo.Username}'s {Hands.Name(h)} hand.";
     }
 
     [ServerOnly]
@@ -357,6 +359,11 @@ public static class Commands
     [ServerOnly]
     [Command("summon", "Call a player's bound hammer to someone's empty hand (the owner's own if no one is named), loading it first if it's parked far away, as the admin tablet's Summon does.")]
     private static string Summon(Player owner, Player to = null) => Odin.Do(to ?? owner, owner.UserInfo.Identifier, null, "summon");
+
+    [ServerOnly]
+    [Command("act", "Do an admin tablet action (summon, goto, hover, drop, unbind) as this player on the owner's weapon in that hand (left or right; the right's first if not given).")]
+    private static string Act(Player player, Player owner, string action, string hand = "either") =>
+        Odin.Do(player, owner.UserInfo.Identifier, Hands.Parse(hand), action);
 
     [ServerOnly]
     [Command("goto", "Send a player to where another player's bound hammer is (or was last seen), as the admin tablet's Go to does.")]
@@ -870,14 +877,17 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("recall", "Call the player's own bound hammer back to their hand, as if they held it out.")]
-    private static string Call(Player player)
+    [Command("recall", "Call the player's weapon attuned to that hand (left or right; the first empty one if not given) back to it, as if they held it out.")]
+    private static string Call(Player player, string which = "either")
     {
         var pc = player.PlayerController;
         if (pc == null) return $"{player.UserInfo.Username} has no body.";
-        var hand = !pc.RightController.Interactor.IsInteracting ? pc.RightController
+        var only = Hands.Parse(which);
+        if (only == null && which != "either") return "left, right or either";
+        var hand = only != null ? Hands.Controller(pc, only.Value)
+            : !pc.RightController.Interactor.IsInteracting ? pc.RightController
             : !pc.LeftController.Interactor.IsInteracting ? pc.LeftController : null;
-        if (hand == null) return $"{player.UserInfo.Username}'s hands are both full.";
+        if (hand == null || hand.Interactor.IsInteracting) return $"{player.UserInfo.Username}'s {(only == null ? "hands are both" : which + " hand is")} full.";
         return Recall.Trigger(player, hand) ? "Called." : $"{player.UserInfo.Username} has no bound hammer.";
     }
 
@@ -924,13 +934,13 @@ public static class Commands
             s => string.Join("/", System.Linq.Enumerable.Select(s.Types, t => t.name))));
 
     // The valid hammer in either hand.
-    private static Pickup Held(Player player)
+    // A valid hammer in that hand, or in either (the right first).
+    private static Pickup Held(Player player, Hand? hand = null)
     {
         var pc = player.PlayerController;
         if (pc == null) return null;
-        foreach (var c in new[] { pc.RightController, pc.LeftController })
-            if (c?.Interactor?.InteractingWith is Pickup p && p.CraftingPart?.GetTopLevel()?.Pickup is { } top
-                && Recipes.Match(top) != null)
+        foreach (var h in new[] { Hand.Right, Hand.Left })
+            if ((hand == null || hand == h) && Hands.Top(Hands.Controller(pc, h)) is { } top && Recipes.Match(top) != null)
                 return top;
         return null;
     }
