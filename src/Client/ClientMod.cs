@@ -214,7 +214,10 @@ public class ClientMod : MelonMod
             case WireKind.Odin: MjolnirTablet.Odin(m.On); break;
             case WireKind.List: MjolnirTablet.List((int)m.Entity); break;
             case WireKind.Row: MjolnirTablet.Add(m.Text); break;
-            case WireKind.Note: MjolnirTablet.Note(m.Text); break;
+            case WireKind.Note:
+                if (m.On) MjolnirTablet.Event(m.Text);
+                else MjolnirTablet.Note(m.Text);
+                break;
         }
     }
 

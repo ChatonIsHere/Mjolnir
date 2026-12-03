@@ -113,6 +113,7 @@ public class ServerMod : MelonMod
         Core.Guard("tassel", Tassel.Tick);
         Core.Guard("share", Share.Tick);
         Core.Guard("lightforge", Lightforge.TickAll);
+        Core.Guard("ragnarok", Ragnarok.Tick);
         Core.Guard("storm", Storm.Tick);
         Core.Guard("foes", Foes.Tick);
         Core.Guard("stun", Stun.Tick);

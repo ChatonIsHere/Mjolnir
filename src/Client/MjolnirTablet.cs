@@ -16,7 +16,7 @@ internal static class MjolnirTablet
     }
 
     private static bool _added, _admin, _odin, _asking;
-    private static string _note = "";
+    private static string _note = "", _event = "";
     private static int _expected;
     private static readonly List<Row> Rows = new();
 
@@ -38,6 +38,13 @@ internal static class MjolnirTablet
     public static void Odin(bool on)
     {
         _odin = on;
+        Refresh();
+    }
+
+    // News for everyone (Ragnarok), at the top of the app.
+    public static void Event(string text)
+    {
+        _event = text ?? "";
         Refresh();
     }
 
@@ -68,7 +75,7 @@ internal static class MjolnirTablet
     public static void Clear()
     {
         _admin = _odin = _asking = false;
-        _note = "";
+        _note = _event = "";
         Rows.Clear();
     }
 
@@ -89,7 +96,7 @@ internal static class MjolnirTablet
 
     private static Page Home()
     {
-        var page = new Page("MJOLNIR", "Your settings")
+        var page = new Page("MJOLNIR", string.IsNullOrEmpty(_event) ? "Your settings" : _event)
             .Toggle("Call with a double grip", () => Settings.DoubleGrip, v => Settings.DoubleGrip = v)
             .Text("Grip once and let go, then grip and hold: your hammer comes from anywhere")
             .Toggle("Rumble as it comes", () => Settings.CallRumble, v => Settings.CallRumble = v)
@@ -108,7 +115,23 @@ internal static class MjolnirTablet
                 Ask();
                 TabletUI.Go(HammerList);
             })
+            .Button("Ragnarok", "a storm and waves of creatures round you", () =>
+            {
+                Act(0, "ragnarok status");
+                TabletUI.Go(RagnarokPage);
+            })
             .Button("Server debug logs", "turn on or off", () => Act(0, "debug"));
+    }
+
+    private static Page RagnarokPage()
+    {
+        if (!_admin) return new Page("RAGNAROK", "Only for admins on this server.");
+        return new Page("RAGNAROK", string.IsNullOrEmpty(_note) ? "The end of the world, on demand" : _note)
+            .Text("A storm sets in, legendary hammers glow and charge faster, and five waves of creatures come down on lightning round where you stand")
+            .Button("Start", "centred on you", () => Act(0, "ragnarok start"))
+            .Button("Stop", "the storm passes; its creatures stay", () => Act(0, "ragnarok stop"))
+            .Button("Clear up", "remove every creature it brought", () => Act(0, "ragnarok clear"))
+            .Button("Status", "ask the server", () => Act(0, "ragnarok status"));
     }
 
     private static Page HammerList()

@@ -125,10 +125,18 @@ own settings. Players with a role in `AdminRoles` (default `owner, admin`, read 
 its admin pages: every bound hammer on the server, with summon, go to, hover, drop and unbind. It also turns on Odin
 mode, which lets an admin hold, throw and call any hammer; a call goes to whichever hammer their arm points at.
 
+**Ragnarok** is on the admin pages too, and only an admin starts it. A storm sets in (Thor's lightning at its
+strongest, charging faster), the true Mjolnir and Stormbreaker glow with a charge that doesn't fade, and five waves of
+Turabada, Babu and Gotera come down on lightning in a ring round where the admin stood, 40 seconds apart. Everyone
+sees the news at the top of their Mjolnir app, and with [Heimdall](https://github.com/ChatonIsHere/Heimdall) on the
+server Heimdall says it too. It ends when the last wave falls or an admin stops it; Clear up removes every creature it
+brought (they're never saved, so a restart clears them as well).
+
 The same actions are console commands, which [Heimdall](https://github.com/ChatonIsHere/Heimdall) can run by voice.
 `mjolnir status` shows every bound hammer; `help mjolnir` lists the rest, among them `bind`, `unbind`, `summon`,
 `goto`, `give`, `tassel`, `overcharge`, `unique` (a finished true Mjolnir or Stormbreaker, bound) and `learn` (the
-Mjolnir skills without spending points). `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`, `colliders` and `tree` are for testing.
+Mjolnir skills without spending points). `ragnarok start|stop|clear|status` runs Ragnarok. `spin`, `fly`, `shape`, `fall`, `standing`, `stun`, `clap`,
+`colliders`, `tree`, `touch`, `grow`, `heat` and `anvilstrike` are for testing.
 
 ## Settings
 

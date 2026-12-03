@@ -225,7 +225,7 @@ internal static class Odin
     {
         string done = Do(admin, s, owner, action);
         Note(admin, done);
-        if (action != "debug") List(admin);
+        if (action != "debug" && !action.StartsWith("ragnarok", System.StringComparison.Ordinal)) List(admin);
     }
 
     // A tablet action (summon, goto, hover, drop, unbind) on owner's hammer for this player, from the console.
@@ -286,6 +286,18 @@ internal static class Odin
                 if (b != null) Hammers.Unbind(b, $"{admin.UserInfo.Username} unbound it", forget: true);
                 else Store.Forget(owner);
                 done = b != null || print != null ? $"Unbound {who}'s hammer." : $"{who} has no bound hammer.";
+                break;
+            case "ragnarok start":
+                done = Ragnarok.Start(admin);
+                break;
+            case "ragnarok stop":
+                done = Ragnarok.Stop(admin.UserInfo.Username);
+                break;
+            case "ragnarok clear":
+                done = Ragnarok.Clear();
+                break;
+            case "ragnarok status":
+                done = Ragnarok.Status();
                 break;
             case "debug":
                 Config.Debug = !Config.Debug;

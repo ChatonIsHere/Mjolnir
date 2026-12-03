@@ -37,7 +37,7 @@ internal enum WireKind : uint
     Row = 11,
     // Client to server: do this (Text) to the hammer bound to this owner (Entity). Admins only.
     Act = 12,
-    // Server to client: a line for the admin tablet (what happened, or why not).
+    // Server to client: a line for the admin tablet (what happened, or why not); On: news for everyone (Ragnarok).
     Note = 13,
     // Server to client: one of Mjolnir's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
     // or stop it (not On).

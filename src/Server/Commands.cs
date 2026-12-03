@@ -518,6 +518,15 @@ public static class Commands
         return $"{player.UserInfo.Username}'s hammer head laid on {other.UserInfo.Username}'s (heads were {move.magnitude:F2} m apart).";
     }
 
+    [Command("ragnarok", "Ragnarok, as the admin tablet runs it: start (centred on the player), stop, clear (its creatures) or status.")]
+    private static string RagnarokCmd(string what, Player player = null) => what switch
+    {
+        "start" => player != null ? Ragnarok.Start(player) : "Name a player to centre it on.",
+        "stop" => Ragnarok.Stop("The console"),
+        "clear" => Ragnarok.Clear(),
+        _ => Ragnarok.Status(),
+    };
+
     [Command("grow", "Grow a tree now at a tree spawner (its id, as spawnat gives it), for testing clear-cutting.")]
     private static string Grow(int spawner)
     {
