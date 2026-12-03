@@ -25,7 +25,7 @@ Anything marked **Open** still needs a decision.
   | --- | --- |
   | Mundane | Normal game items. This mod adds snap-together spears. |
   | Enchanted | A mundane weapon forged with magic by a smith with **Enchanter**. |
-  | Legendary | A named weapon forged by a smith with **Legendsmith**, at a legendary site, in a storm, with a forge core from a combat trial. |
+  | Legendary | A named weapon forged by a smith with **Legendsmith**, at a legendary site, with a forge core from a combat trial, in a storm when TownRain is installed. |
 
 - **To use a weapon's magic, you must be attuned to it.** You attune at the weapon's shrine, in a 10-second ritual
   that ends in a lightning strike. You need that shrine's Attuned skill.
@@ -90,7 +90,7 @@ Heartcall itself keeps working as the game made it; Runeforged just stops hookin
 - **Forging**
   - **Stormcaller:** raise an attuned hammer straight up over your head and hold it there: after a second the storm
     answers and lightning charges it, more the longer you hold it up. No Heartcall first (see "Moving off Heartcall"
-    below). A charged hammer is also empowered: a wider homing cone, more range and a higher damage cap, growing with
+    above). A charged hammer is also empowered: a wider homing cone, more range and a higher damage cap, growing with
     the charge. Charged hits explode, chain, Thunderclap, share charge, and do lightning forging. (Today's Thor,
     renamed.)
   - **Stormrider:** spin a tasselled hammer to full, then thrust: flight, as now.
@@ -232,9 +232,9 @@ One per shrine, at least:
 | Legendary | Shrine | Made from | Rank I: signature | Rank II | Rank III |
 | --- | --- | --- | --- | --- | --- |
 | **Mjolnir** | Forging | An enchanted mythril Hammer Head on a Handle Medium Straight, tasselled | **Stream:** charged, point and hold the trigger to stream lightning at creatures | Improve: the stream forks to a second creature and drains slower | Add: **Storm call:** in a storm, its hits call lightning from the sky onto the target and up to three others |
-| **Gungnir** | Melee | An enchanted spear with a mythril head | **Never misses:** its lock never breaks and it always comes back | Improve: it pierces through its target to the next one in line | Add: **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
-| **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost; point and pull the trigger to send everyone on it to a destination (full bridge with Heimdall, a mini Bifrost without: see below) | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** from the bridge, point at a player anywhere in sight and send everyone to them |
-| **Stormbreaker** | Woodcutting | An enchanted mythril Axe Head GreatCurve on a Handle Medium Straight | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | Improve: bigger circles, from twice as far | Add: **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
+| **Gungnir** | Melee | An enchanted spear with a mythril head, and a Guard Pointy Ends | **Never misses:** its lock never breaks and it always comes back | Improve: it pierces through its target to the next one in line | Add: **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
+| **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost; hold the trigger, point at a destination and let go to send everyone on it there (full bridge with Heimdall, a mini Bifrost without: see below) | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** point at a player anywhere in sight instead of a destination and everyone goes to them |
+| **Stormbreaker** | Woodcutting | An enchanted mythril Axe Head GreatCurve on a Handle Medium Straight, plus a mythril Metal Hammer Head and a Craft Piece Side 2Way or 4Way | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | Improve: bigger circles, from twice as far | Add: **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
 | **Ullr's Bow** | Ranged | An enchanted Metal Bow with two mythril Bow Blades on it | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | Improve: a wider circle, and small creatures freeze solid for a moment | Add: **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
 | **Brokkr's Pick** | Mining | An enchanted mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | Improve: 10 m, through rock | Add: **Brokkr's touch:** ore it breaks falls as ingots |
 
@@ -291,11 +291,11 @@ glow are Runeworks effects on top (section 7a).
     the Rod Long it uses now (the GreatCurve's insert fits a handle's end, like a hammer head);
   - the legendary rite adds the hammer head on the side, facing out (confirm the side in game);
   - the handle stays wood: nothing turns it mythril;
-- **Gungnir:** made from a mundane spear with a mythril head, no longer from a loose spear head and a rod. Only
-  Gungnir can be attuned among spears made that way; other spears need the enchanting rite first.
+- **Gungnir:** made from an enchanted spear with a mythril head (a mundane spear snapped together, then enchanted),
+  no longer from a loose spear head and a rod.
 - **Hofund:** it's never thrown, so it doesn't need throw or recall magic. Like every magical weapon, its owner
-  attunes to it (at the Melee shrine) to use the Bifrost; attuning is what gives access to the magic, not a throw. Its rite is the legendary rite like the
-  rest, which makes it expensive: gold great sword, forge core, storm, legendary site.
+  attunes to it (at the Melee shrine) to use the Bifrost. Its rite is the legendary rite like the rest, which makes
+  it expensive: a gold great sword, a forge core, a legendary site and a storm.
 
 ## 5. Forging rites
 
@@ -315,8 +315,7 @@ dull clang, and the server log and the smith's game say what's missing.
 | Rite | Laid on the anvil | Who | Where and when |
 | --- | --- | --- | --- |
 | Enchanting | A mundane weapon, plus a Crystal Gem Blue (the game files it as a Magical Resource) | Enchanter | Any anvil, under open sky |
-| Legendary (forge, or upgrade a rank) | The legendary's base weapon (or the legendary, to upgrade), plus the next forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
-| Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
+| Legendary (forge, or upgrade a rank) | The legendary's base weapon and any parts it adds (Stormbreaker's hammer head and Craft Piece Side, Gungnir's guard), plus the forge core; to upgrade, the legendary and the next core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
 | Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
 **Forge cores:** the combat trials' rewards.
@@ -526,7 +525,8 @@ biggest refactor; it touches nearly every server file.
 ## 7a. Effects live in Runeworks
 
 Every visual and sound effect goes into Runeforged's dependency Runeworks, so other mods can reuse it. Runeforged
-only decides when to play them. Runeworks belongs to the Heimdall session: new effects are asked for there.
+only decides when to play them. They're built on a `runeforged` branch of Runeworks (the user's call), in a separate
+worktree so the Heimdall session's own Runeworks work isn't disturbed, and told to that session as they land.
 
 Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bifrost, frost burst, scorches, knot):
 
@@ -573,10 +573,16 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
    - woodcutting (Feller, Splitter, Timber, Woodsman's Call, Boomerang);
    - the legendaries' rank II and III abilities.
 6. **New classes:** bows (Ranged) and picks (Mining) with their skills, Ullr's Bow and Brokkr's Pick.
+7. **Rename and release:**
+   - rename the repo to ChatonIsHere/Runeforged (the user's go-ahead first: it's public);
+   - README in the Steady voice, CI releases;
+   - list ChatonIsHere.Runeforged on TavernMods and retire the Mjolnir listing, by PR;
+   - merge the Runeworks branch;
+   - point Heimdall's voice commands at the new names, through the Heimdall session.
 
 **Testing:**
-- Each phase is tested headless with rovers and console commands on mjolnir-test (renamed runeforged-test), with
-  test scripts kept on a separate tests branch.
+- Each phase is tested headless with rovers and console commands on mjolnir-test, with test scripts kept on a
+  separate tests branch.
 - VR checks go on a list for the user: the ritual's look, per-hand recall, Vault, Brace, aiming.
 
 ## 9. Open questions
