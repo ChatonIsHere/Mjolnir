@@ -280,6 +280,9 @@ Each tier changes how a weapon looks, so you can tell at a glance what you're ho
 
 - **Ranks:** each rank burns in one more ring of runes round the weapon's main metal part. At rank III the runes
   glow faintly all the time, and sparks drift off it in a storm.
+- **As built (phase 4):** Hofund's blade has a faint rainbow shimmer. A rank III legendary sparks while the storm is
+  past the legendary rite's threshold. Both are Runeworks item auras (ItemAuras). Ullr's rime comes with the bow in
+  phase 6.
 
 Material swaps use what binding uses now (a part's PhysicalMaterial set by the server, synced to everyone). Extra
 parts are forged on with the same slot joining the Stormbreaker and Gungnir forges use. The shimmer, the rime and the
@@ -621,7 +624,9 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 **Testing:**
 - Each phase is tested headless with rovers and console commands on mjolnir-test, with test scripts kept on a
   separate tests branch.
-- VR checks go on a list for the user: the ritual's look, per-hand recall, Vault, Brace, aiming.
+- VR checks go on a list for the user: the ritual's look, per-hand recall, Vault, Brace, aiming. From phase 4:
+  practice moves and where the practice weapon appears, the practice pictures, the skill icons in the tree, the
+  leather wrap, whether runes read well, and the strength of Hofund's shimmer and the storm sparks.
 
 ## 9. Open questions
 

@@ -9,7 +9,8 @@ namespace Runeforged;
 
 // Magic items here, from the server's Magic messages: their runes cut into the main metal part (a hammer's or axe's
 // head, a spear head, a sword's blade), lit while the owner can use what each stands for, with a legendary's rank
-// bands at the hand end. Runes flare when what they stand for fires. Drawn as children of the item, so they go with it.
+// bands at the hand end. Runes flare when what they stand for fires. Hofund's blade shimmers with the Bifrost's
+// colours, and a rank III legendary sparks in a storm. Drawn as children of the item, so they go with it.
 internal static class MagicView
 {
     private const float ForgetSeconds = 25f;
@@ -25,9 +26,11 @@ internal static class MagicView
         public int Rank;
         public int[] Runes = new int[0];
         public uint Glow;
+        public bool Storm;
         public float At, Charge;
         public Transform Part;
         public RuneRow Row;
+        public ItemAura Shimmer, Sparks;
         public bool Failed;
     }
 
@@ -44,12 +47,13 @@ internal static class MagicView
             return;
         }
         var f = (text ?? "").Split(';');
-        if (f.Length != 4) return;
+        if (f.Length != 5) return;
         bool seen = Known.TryGetValue(entity, out var s);
         if (!seen) Known[entity] = s = new Seen();
         s.At = Time.time;
         string shape = f[0] + ";" + f[1] + ";" + f[2];
         uint.TryParse(f[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out uint glow);
+        bool storm = f[4] == "1";
         if (shape != s.Shape)
         {
             Undraw(s);
@@ -61,12 +65,14 @@ internal static class MagicView
                 if (int.TryParse(r, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) runes.Add(n);
             s.Runes = runes.ToArray();
             s.Glow = glow;
+            s.Storm = storm;
             Core.Log.Msg($"Magic item {entity} here: {(s.Legend.Length > 0 ? $"{s.Legend} rank {s.Rank}" : "enchanted")}, {s.Runes.Length} rune(s).");
             Draw(s, entity);
             return;
         }
-        if (glow == s.Glow) return;
+        if (glow == s.Glow && storm == s.Storm) return;
         s.Glow = glow;
+        s.Storm = storm;
         Light(s);
     }
 
@@ -128,6 +134,7 @@ internal static class MagicView
             s.Failed = true;
             return;
         }
+        if (s.Legend == "hofund") s.Shimmer = ItemAuras.Shimmer(part.transform, Color.white, rainbow: true);
         Light(s);
     }
 
@@ -163,12 +170,21 @@ internal static class MagicView
             s.Row.Glow(i, Lit, level);
         }
         s.Row.GlowBands(Ember, faint ? 0.35f : 0f);
+        if (s.Storm && s.Sparks == null && s.Part != null) s.Sparks = ItemAuras.Sparks(s.Part, Lit);
+        else if (!s.Storm && s.Sparks != null)
+        {
+            s.Sparks.Remove();
+            s.Sparks = null;
+        }
     }
 
     private static void Undraw(Seen s)
     {
         if (s.Row != null) s.Row.Remove();
+        if (s.Shimmer != null) s.Shimmer.Remove();
+        if (s.Sparks != null) s.Sparks.Remove();
         s.Row = null;
+        s.Shimmer = s.Sparks = null;
         s.Part = null;
     }
 }

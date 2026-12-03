@@ -46,8 +46,8 @@ internal static class RuneMarks
         Gone.Clear();
     }
 
-    // "legend;rank;rune,rune,...;glow": the legend's id ("" if enchanted), its rank, its runes in order, and a bit for
-    // each rune that glows.
+    // "legend;rank;rune,rune,...;glow;storm": the legend's id ("" if enchanted), its rank, its runes in order, a bit for
+    // each rune that glows, and 1 while a rank III legendary is out in a storm (it sparks).
     private static string Describe(Fingerprint p)
     {
         var def = Metals.DefOf(p, Recipes.Match(p.Pickup));
@@ -62,7 +62,8 @@ internal static class RuneMarks
             Text.Append(marks[i].Rune);
             if (owner != null && Skills.CanUse(owner, def) && (marks[i].Skill == null || Skills.Has(owner, marks[i].Skill))) glow |= 1u << i;
         }
-        return Text.Append(';').Append(glow).ToString();
+        bool storm = p.Rank >= 3 && Storm.Strength >= Config.LegendaryStorm;
+        return Text.Append(';').Append(glow).Append(';').Append(storm ? '1' : '0').ToString();
     }
 
     private static Player Online(int id)
