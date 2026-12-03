@@ -99,6 +99,19 @@ internal static class Hofund
         return up.sqrMagnitude > 0.01f && Vector3.Dot(up.normalized, Vector3.up) >= Upright;
     }
 
+    // How Hofund is held now, for the console.
+    public static string Pose(Player player)
+    {
+        var pc = player.PlayerController;
+        CraftingPart blade = null;
+        var hand = pc == null ? null : HandOn(pc, out blade, player.UserInfo.Identifier);
+        if (hand == null) return $"{player.UserInfo.Username} isn't holding Hofund.";
+        var at = hand.transform.position;
+        var tip = Recipes.Grip(blade)?.bounds.center ?? blade.transform.position;
+        return $"Hand {at.y - pc.Head.position.y:F2} m over the head (needs {AboveHead}), blade {Vector3.Dot((tip - at).normalized, Vector3.up):F2} upright"
+            + $" (needs {Upright}), {(Raised(pc, hand, blade) ? "raised" : "not raised")}.";
+    }
+
     // Raised long enough (or from the console): open the Bifrost on them.
     public static string Raise(Player player)
     {

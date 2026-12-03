@@ -201,8 +201,8 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("hofund", "Raise the Hofund the player holds as holding it straight up over their head would: the Bifrost opens on them (needs the Mjolnir skill and the Heimdall mod).")]
-    private static string HofundCommand(Player player) => Hofund.Raise(player);
+    [Command("hofund", "Raise the Hofund the player holds as holding it straight up over their head would: the Bifrost opens on them (needs the Mjolnir skill and the Heimdall mod). check true: only say how it's held.")]
+    private static string HofundCommand(Player player, bool check = false) => check ? Hofund.Pose(player) : Hofund.Raise(player);
 
     [ServerOnly]
     [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve and Craft Piece Side within 3 m, as an anvil strike with a charged hammer would, for tests.")]
