@@ -84,14 +84,14 @@ internal static class Ritual
         {
             var c = Hands.Controller(pc, h);
             var top = Hands.Top(c);
-            var recipe = top == null ? null : Recipes.Match(top);
-            if (recipe == null) continue;
+            if (top == null || Recipes.KindOf(top) == null) continue;
+            var recipe = Recipes.Match(top);
             float up = Vector3.Dot(Pointing(top, recipe), Vector3.up);
             float y = c.transform.position.y - pc.Head.position.y;
-            var bound = Hammers.Of(top);
+            var print = Store.Of(top);
             if (y >= Config.BindAboveHead && up >= Upright)
             {
-                string no = WhyNot(player, site, top, recipe, h, bound);
+                string no = WhyNot(player, site, recipe, h, print);
                 if (no != null)
                 {
                     if (s.Told != no) Core.Log.Msg($"{player.UserInfo.Username} holds a weapon up at the {site.Shrine} shrine, but {no}.");
@@ -102,7 +102,7 @@ internal static class Ritual
                 hand = h;
                 return true;
             }
-            if (y <= -BelowHead && up <= -Upright && bound is { Trial: false } && bound.Owner == id)
+            if (y <= -BelowHead && up <= -Upright && print is { Attuned: true } && print.Owner == id)
             {
                 item = top;
                 hand = h;
@@ -129,34 +129,37 @@ internal static class Ritual
         {
             var c = Hands.Controller(pc, h);
             var top = Hands.Top(c);
-            var recipe = top == null ? null : Recipes.Match(top);
+            string kind = top == null ? null : Recipes.KindOf(top);
             text.Append($" {Hands.Name(h)}: ");
-            if (recipe == null)
+            if (kind == null)
             {
                 text.Append(top == null ? "empty." : $"{top.Entity?.SafeName}, not a weapon.");
                 continue;
             }
+            var recipe = Recipes.Match(top);
             float y = c.transform.position.y - pc.Head.position.y, up = Vector3.Dot(Pointing(top, recipe), Vector3.up);
-            text.Append($"{recipe.Name}, hand {y:F2} m over the head (needs {Config.BindAboveHead}), pointing {up:F2} up (needs {Upright})");
-            text.Append(site == null ? "." : $"; {WhyNot(player, site, top, recipe, h, Hammers.Of(top)) ?? "can attune"}.");
+            text.Append($"{kind}, hand {y:F2} m over the head (needs {Config.BindAboveHead}), pointing {up:F2} up (needs {Upright})");
+            text.Append(site == null ? "." : $"; {WhyNot(player, site, recipe, h, Store.Of(top)) ?? "can attune"}.");
         }
         return text.ToString();
     }
 
     // Why this weapon can't be attuned here now, or null if it can.
-    private static string WhyNot(Player player, Site site, Pickup top, HammerRecipe recipe, Hand hand, Bound bound)
+    private static string WhyNot(Player player, Site site, HammerRecipe recipe, Hand hand, Fingerprint print)
     {
-        var weapon = Metals.DefOf(top, recipe);
+        if (print == null) return "it isn't enchanted (only a magic weapon can be attuned)";
+        var weapon = Metals.DefOf(print, recipe);
         if (weapon.Shrine != site.Shrine) return $"{weapon.Name.ToLowerInvariant()}s are attuned at the {weapon.Shrine} shrine";
-        if (!Skills.CanUse(player, weapon)) return $"they don't have the {weapon.Shrine} Attuned skill";
-        if (bound is { Trial: false } && bound.Owner != player.UserInfo.Identifier) return $"it's attuned to {bound.OwnerName}";
-        if (bound is { Trial: false } && bound.Hand == hand) return $"it's already attuned to their {Hands.Name(hand)} hand";
+        if (!Skills.CanUse(player, weapon)) return $"they don't have the {weapon.Shrine} Attuned skill (or Legendsmith)";
+        if (print.Attuned && print.Owner != player.UserInfo.Identifier) return $"it's attuned to {print.OwnerName}";
+        if (print.Attuned && print.Hand == hand) return $"it's already attuned to their {Hands.Name(hand)} hand";
         return null;
     }
 
-    // Which way the weapon points: from the middle of its handle to the middle of its head.
+    // Which way the weapon points: from the middle of its handle to the middle of its head (a sword: its blade).
     private static Vector3 Pointing(Pickup top, HammerRecipe recipe)
     {
+        if (recipe == null) return HofundSword.AnyBladeOf(top) is { } blade ? HofundSword.Pointing(top, blade) : Vector3.zero;
         if (!Recipes.Parts(top, recipe, out var head, out var handle)) return Vector3.zero;
         var d = Recipes.Middle(head) - Recipes.Middle(handle);
         return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.zero;
@@ -205,15 +208,22 @@ internal static class Ritual
             Runeworks.Fx.Stop(s.Fx);
             Runeworks.Fx.Play("smoke-puff", item.transform.position, new Runeworks.FxOptions { Scale = 0.6f });
             if (Hammers.Of(item) is { } b) Hammers.Unbind(b, "unattuned at a shrine", forget: true);
+            else Store.Unattune(player.UserInfo.Identifier, s.Hand);
             Core.Log.Msg($"{name} unattuned their {Hands.Name(s.Hand)}-hand weapon at the {s.Site.Shrine} shrine.");
         }
         else
         {
-            // The strike that ends the Runeworks attunement comes as it attunes.
-            var b = Hammers.Bind(player.UserInfo.Identifier, name, s.Hand, item, Recipes.Match(item), trial: false);
+            // The strike that ends the Runeworks attunement comes as it attunes. A hammer or spear is bound (thrown,
+            // called); a sword is only attuned.
+            var recipe = Recipes.Match(item);
+            if (recipe != null)
+            {
+                var b = Hammers.Bind(player.UserInfo.Identifier, name, s.Hand, item, recipe, trial: false);
+                Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
+            }
+            else Store.Attune(item, Recipes.KindOf(item), player.UserInfo.Identifier, name, s.Hand);
             Hits.Celebrate(player);
-            Wire.SendToAll(WireKind.Bound, b.Entity.Identifier, true);
-            Core.Log.Msg($"{name} attuned {b.Def.Name} to their {Hands.Name(s.Hand)} hand at the {s.Site.Shrine} shrine.");
+            Core.Log.Msg($"{name} attuned {Metals.DefOf(item, recipe).Name} to their {Hands.Name(s.Hand)} hand at the {s.Site.Shrine} shrine.");
         }
         // Held as it was, it doesn't start again until they lower it and raise it anew.
         s.Item = null;

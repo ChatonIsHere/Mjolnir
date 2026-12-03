@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Forging Gungnir. The game has spear heads but no way to put one on anything (their insert has no type), so it's
-// done with lightning: strike a spear head and a Rod Long lying together on an anvil with your Thor-charged hammer,
-// and the head fuses onto the rod's end. Bound like any hammer after that.
-internal static class Gungnir
+// Lightning-forging a spear: strike a spear head and a Rod Long lying together on an anvil with your charged hammer,
+// and the head fuses onto the rod's end. Spear heads also snap on by hand now (Spears.cs); this is the smith's way.
+// The spear is mundane: enchanting and the legendary rite make it more (Gungnir).
+internal static class SpearForge
 {
     // How far apart the head and the rod may lie.
     private const float Beside = 1f;
@@ -24,7 +24,7 @@ internal static class Gungnir
         else return false;
         if (head == null || rod == null || !Fuse(rod, head)) return false;
         Wire.SendToAll(WireKind.Bound, rod.Entity.Identifier, true);
-        Core.Log.Msg($"{b.OwnerName}'s lightning forged Gungnir: {head.Entity.Prefab.name} on a Rod Long.");
+        Core.Log.Msg($"{b.OwnerName}'s lightning forged a spear: {head.Entity.Prefab.name} on a Rod Long.");
         return true;
     }
 

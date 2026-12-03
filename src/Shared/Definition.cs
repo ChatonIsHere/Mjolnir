@@ -54,12 +54,15 @@ internal sealed class Definition
 internal static class Weapons
 {
     public static readonly Definition Hammer = new("hammer", "Enchanted hammer", WeaponClass.Hammer, Tier.Enchanted, Shrine.Forging);
+    public static readonly Definition Spear = new("spear", "Enchanted spear", WeaponClass.Spear, Tier.Enchanted, Shrine.Melee);
+    public static readonly Definition Sword = new("sword", "Enchanted sword", WeaponClass.Sword, Tier.Enchanted, Shrine.Melee);
+    public static readonly Definition Axe = new("axe", "Enchanted axe", WeaponClass.Axe, Tier.Enchanted, Shrine.Woodcutting);
     public static readonly Definition Mjolnir = new("mjolnir", "Mjolnir", WeaponClass.Hammer, Tier.Legendary, Shrine.Forging);
     public static readonly Definition Gungnir = new("gungnir", "Gungnir", WeaponClass.Spear, Tier.Legendary, Shrine.Melee);
     public static readonly Definition Hofund = new("hofund", "Hofund", WeaponClass.Sword, Tier.Legendary, Shrine.Melee);
     public static readonly Definition Stormbreaker = new("stormbreaker", "Stormbreaker", WeaponClass.Axe, Tier.Legendary, Shrine.Woodcutting);
 
-    public static readonly Definition[] All = { Hammer, Mjolnir, Gungnir, Hofund, Stormbreaker };
+    public static readonly Definition[] All = { Hammer, Spear, Sword, Axe, Mjolnir, Gungnir, Hofund, Stormbreaker };
 
     public static Definition Find(string id)
     {

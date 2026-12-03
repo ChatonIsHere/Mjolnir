@@ -127,17 +127,18 @@ internal sealed class Bound
     public FlightProfile Flight;
     // A Rope Clump tied on (Tassel.cs), and the true Mjolnir's stream: the trigger held in that hand, the next zap.
     public bool Tassel;
-    // An axe blade beside the head (an axe-hammer), its metal, and whether it's Stormbreaker; a charged throw chains once.
+    // An axe blade beside the head (an axe-hammer) and its metal; a charged throw chains once.
     public Alta.Crafting.CraftingPart Axe;
     public string AxeMetal = "";
-    public bool Stormbreaker;
-    // A spear head on a Rod Long.
-    public bool Gungnir => Recipe?.Head.Kind == HeadKind.Spear;
+    // The legendaries, by what the legendary rite made it (its record).
+    public bool Stormbreaker => Def == Weapons.Stormbreaker;
+    public bool Gungnir => Def == Weapons.Gungnir;
+    public bool TrueMjolnir => Def == Weapons.Mjolnir;
+    // A legendary's rank (1-3), 0 for the rest.
+    public int Rank => Print?.Rank ?? 0;
     public bool Chained;
     // The storm (TownRain) answers the true Mjolnir's hits no oftener than this.
     public float NextStormStrike;
-    // Where its head was last physics step, while it might be striking a blade on an anvil (Forge.cs).
-    public Vector3 ForgeHead;
     // Lightning forging: where the head was last step, and when the next strike can count.
     public Vector3 SmithHead;
     public float NextSmith;
@@ -253,9 +254,11 @@ internal sealed class Bound
 
     public bool Flying => Mode != Mode.Idle;
 
-    // What weapon it is, from how it's made: a legendary, or else an enchanted hammer.
-    public Definition Def =>
-        Stormbreaker ? Weapons.Stormbreaker : Gungnir ? Weapons.Gungnir : Runeforged.Tassel.IsTrueMjolnir(this) ? Weapons.Mjolnir : Weapons.Hammer;
+    // Its magic item record (tier, legendary, rank); null for a trial throw.
+    public Fingerprint Print => Store.Of(Pickup);
+
+    // What weapon it is: the legendary its record says, or else its class's enchanted weapon.
+    public Definition Def => Metals.DefOf(Print, Recipe);
 
     // Never hurts its owner, nor whoever threw or called it.
     public bool Spares(int player) => player == Owner || (Thrower?.UserInfo != null && Thrower.UserInfo.Identifier == player);
@@ -322,7 +325,11 @@ internal static class Hammers
             b.Collided = (collision, _, _) => Flight.Collided(b, collision);
             tool.OnCollided += b.Collided;
         }
-        if (!trial) Store.Track(b);
+        if (!trial)
+        {
+            Store.Attune(pickup, recipe.Name, owner, ownerName, hand);
+            Store.Track(b);
+        }
         if (Config.Debug) Core.Log.Msg($"Bound {b.Entity.SafeName} to {ownerName}'s {Hands.Name(hand)} hand ({owner}){(trial ? " for a trial throw" : "")}.");
         return b;
     }
@@ -352,7 +359,7 @@ internal static class Hammers
         ThorFlight.End(b, "it was unbound");
         if (!b.Trial)
         {
-            if (forget) Store.Forget(b.Owner, b.Hand);
+            if (forget) Store.Unattune(b.Owner, b.Hand);
             Store.Changed();
         }
         if (Config.Debug) Core.Log.Msg($"Unbound {b.Entity?.SafeName ?? "a hammer"} from {b.OwnerName}: {why}.");
@@ -361,11 +368,8 @@ internal static class Hammers
     private static void Destroyed(NetworkEntity entity, bool isUnload) => Core.Guard("hammer destroyed", () =>
     {
         if (entity == null || !ByEntity.TryGetValue(entity.Identifier, out var b)) return;
-        if (isUnload && !b.Trial)
-        {
-            Store.Park(b);
-            Unbind(b, "its chunk unloaded (parked, still bound: found again when it loads)", forget: false);
-        }
+        // Unloaded, its record stays attuned (Store parks it) and it's bound again when it loads.
+        if (isUnload && !b.Trial) Unbind(b, "its chunk unloaded (parked, still attuned: found again when it loads)", forget: false);
         else Unbind(b, "it was destroyed", forget: true);
     });
 

@@ -28,6 +28,7 @@ internal static class Hits
             if (tool == null || !tool.HasPickup || tool.Pickup == null) return true;
             if (Cooldowns(__instance).TryGetValue(tool, out float until) && Time.realtimeSinceStartup < until) return true;
             if (Lightforge.Count > 0) Lightforge.Boost(__instance, impactWithTool);
+            Rites.Hit(__instance, impactWithTool);
             if (Hammers.Count == 0) return true;
             var pickup = tool.Pickup;
             // Any player's tool hitting another player starts a fight between them (homing on players needs one).
@@ -35,6 +36,8 @@ internal static class Hits
                 Foes.Mark(pickup.LastInteractorPlayerId, hurt.Identifier);
             var b = Hammers.Of(pickup);
             if (b == null) return true;
+            // A legendary's rank: harder hits, in the hand or thrown.
+            if (!b.Trial && b.Rank > 0) impactWithTool.Multipliers *= Legends.Damage(b.Rank);
             if (!b.Flying || pickup.IsInteractedWith)
             {
                 Swung(b, __instance, impactWithTool);

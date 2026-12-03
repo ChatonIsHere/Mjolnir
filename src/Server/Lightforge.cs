@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Runeforged;
 
 // Lightning forging: a strike with your own Thor-charged hammer on something lying on an anvil. A hot part still being
-// forged is finished in that one blow; a spear head and a Rod Long lying together become Gungnir (Gungnir.cs); a
+// forged is finished in that one blow; a spear head and a Rod Long lying together become a spear (SpearForge.cs); a
 // finished weapon is charged instead, crackling and hitting harder for a while.
 // Either spends part of the hammer's charge.
 internal static class Lightforge
@@ -38,8 +38,6 @@ internal static class Lightforge
         float speed = b.SmithHead == Vector3.zero ? 0f : (at - b.SmithHead).magnitude / Mathf.Max(dt, 0.001f);
         b.SmithHead = at;
         if (speed < StrikeSpeed) return;
-        // Stormbreaker's own forging takes its blade.
-        if (Forge.Candidate(b) && Forge.BladeNear(at, StrikeMeters, needAnvil: true) != null) return;
         var target = OnAnvilNear(b, at);
         if (target != null) Strike(b, target);
     }
@@ -48,7 +46,7 @@ internal static class Lightforge
     public static bool Strike(Bound b, Pickup target)
     {
         float now = Time.time;
-        bool done = Finish(b, target) || Gungnir.Forge(b, target) || Charge(b, target, now);
+        bool done = Finish(b, target) || SpearForge.Forge(b, target) || Charge(b, target, now);
         if (!done) return false;
         b.NextSmith = now + Rest;
         b.SmithHead = Vector3.zero;

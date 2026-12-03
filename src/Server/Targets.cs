@@ -160,6 +160,33 @@ internal static class Targets
 
     public static bool Pvp => ServerHandler.Current?.ServerConfig?.Settings?.IsPVPEnabled ?? false;
 
+    // The nearest living creature within a narrow cone ahead and in sight, or null (a mundane spear's aim help).
+    public static NetworkEntity Ahead(Vector3 from, Vector3 direction, float range, float cone)
+    {
+        ScanOnce();
+        NetworkEntity best = null;
+        float bestDistance = float.MaxValue;
+        foreach (var c in Creatures)
+        {
+            if (c.Health == null || c.Entity == null || c.Entity.IsBeingDestroyed || c.Health.Health <= 0f) continue;
+            var aim = c.Collider != null ? c.Collider.bounds.center : c.Entity.transform.position;
+            if (Ahead(from, direction, aim, range, cone, cone, c.Entity, out float d) && d < bestDistance)
+            {
+                bestDistance = d;
+                best = c.Entity;
+            }
+        }
+        return best;
+    }
+
+    // Where to aim at a creature: its body's middle.
+    public static Vector3 AimAt(NetworkEntity entity)
+    {
+        foreach (var c in Creatures)
+            if (c.Entity == entity) return c.Collider != null ? c.Collider.bounds.center : entity.transform.position;
+        return entity.transform.position;
+    }
+
     // In range, within the cone ahead and in sight. The cone is narrow sideways, so it never swerves off to one side,
     // and wider up and down, so a throw with a natural arc still finds what it was aimed at.
     private static bool Ahead(Vector3 from, Vector3 direction, Vector3 aim, float range, float cone, float vertical,

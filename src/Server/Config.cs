@@ -31,7 +31,8 @@ internal static class Config
         _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _perfectSeconds, _perfectCharge, _curveRadius, _lightForgeCharge, _lightForgeSeconds, _lightForgeDamage, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
-    private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets;
+    private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets, _legendSites;
+    private static MelonPreferences_Entry<float> _legendRadius, _legendStorm;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
 
     public static float ThrowSpeed => _throwSpeed.Value;
@@ -123,6 +124,16 @@ internal static class Config
     public static float FlightGravity => _flightGravity.Value;
     public static PlayerTargets PlayerTargets =>
         System.Enum.TryParse(_playerTargets.Value?.Trim(), true, out PlayerTargets t) ? t : PlayerTargets.Fights;
+
+    public static string LegendarySites => _legendSites.Value;
+    public static float LegendarySiteRadius => _legendRadius.Value;
+    public static float LegendaryStorm => _legendStorm.Value;
+
+    public static void SetLegendarySites(string sites)
+    {
+        _legendSites.Value = sites;
+        _cat.SaveToFile(false);
+    }
 
     public static void SetPlayerTargets(PlayerTargets t)
     {
@@ -244,6 +255,10 @@ internal static class Config
             "Which players (PvP on) a hammer homes on, locks onto or chains to: Always (any player), Combat (players in the game's combat state) or Fights (only players in a fight with its owner: a hit either way within CombatSeconds).");
         _fromHolder = _cat.CreateEntry("RecallFromOtherHolder", "Pull", null,
             "When someone else holds a called hammer: Pull drags them along, Rip takes it out of their hand.");
+        _legendSites = _cat.CreateEntry("LegendarySites", "-834,214,377", null,
+            "The legendary rite: where its anvils stand (x,y,z; x,y,z). `runeforged site add <player>` adds where a player stands.");
+        _legendRadius = Entry("LegendarySiteRadius", 8f, "The legendary rite: how far (m) from a site its anvil may be.");
+        _legendStorm = Entry("LegendaryStorm", 0.5f, "The legendary rite: with TownRain, how strong (0-1) the storm must be (snow counts StormSnowShare of rain); without it, none is needed.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");
         Apply();
     }

@@ -34,16 +34,19 @@ internal static class Metals
     {
         b.Solids = null;
         Recipes.Parts(b.Pickup, b.Recipe, out var head, out var handle);
-        var headMetal = head?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial;
-        var handlePart = handle?.GetComponent<PhysicalMaterialPart>();
-        // A mythril Hammer Head on a Handle Medium Straight: binding makes the whole hammer mythril.
-        if (b.Recipe.Head.Prefab == 43146 && b.Recipe.Handle.Prefab == MjolnirHandle && handlePart != null
-            && string.Equals(headMetal?.name, "Mythril", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(handlePart.PhysicalMaterial?.name, "Mythril", StringComparison.OrdinalIgnoreCase))
-            handlePart.SetMaterial(headMetal);
+        var headMetal = Holder(head)?.PhysicalMaterial;
+        var handlePart = Holder(handle);
         b.Weight = b.Pickup.TotalWeight;
         float speed = SpeedFor(b.Weight), turn = Mathf.Pow(speed, 1.4f);
         b.Flight = b.Recipe.Flight.Weighed(speed, turn);
+        // A legendary's rank: faster throws and recalls.
+        int rank = b.Rank;
+        if (rank > 0)
+        {
+            b.Flight.SpeedScale *= Legends.Speed(rank);
+            b.Flight.MinFlightSpeed *= Legends.Speed(rank);
+            b.Flight.ReturnSpeed *= Legends.Recall(rank);
+        }
         // A metal handle (by kind, or a handle made of metal) conducts Thor's charge faster.
         bool metalHandle = b.Recipe.Handle.Kind == HandleKind.Metal || (handlePart?.PhysicalMaterial != null && MetalNames.Contains(handlePart.PhysicalMaterial.name));
         b.ChargeRate = metalHandle ? 1.25f : 1f;
@@ -53,32 +56,52 @@ internal static class Metals
             b.Metal = headMetal.name;
             if (Charge.TryGetValue(headMetal.name, out float c)) b.ChargeRate *= c;
         }
-        b.Axe = Recipes.AxeOf(b.Pickup);
-        b.AxeMetal = b.Axe?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
-        b.Stormbreaker = IsStormbreaker(b);
+        // An axe's blade is its head; an axe-hammer's is beside it.
+        b.Axe = b.Recipe.Head.Kind == HeadKind.Axe ? head : Recipes.AxeOf(b.Pickup);
+        b.AxeMetal = Of(b.Axe);
         if (Config.Debug && b.Axe != null) Core.Log.Msg($"{b.OwnerName}'s hammer has a {b.AxeMetal} {b.Axe.Entity?.name} blade{(b.Stormbreaker ? ": it's Stormbreaker" : "")}.");
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer: {b.Metal} {b.Recipe.Name}, weight {b.Weight:F2}; flies x{speed:F2}, turns x{turn:F2}, "
             + $"knocks back {Knockback.Meters(b):F1} m; Thor charges x{b.ChargeRate:F2}.");
     }
 
-    // Stormbreaker: a mythril Metal Hammer Head on a Rod Long and a mythril Axe Head GreatCurve beside it (forged on, on
-    // a Craft Piece Side: Forge.cs).
-    public static bool IsStormbreaker(Bound b) => IsStormbreaker(b.Recipe, b.Metal, b.Axe, b.AxeMetal);
+    // What a weapon is: the legendary its record says, or else its class's enchanted weapon (a spear head makes a
+    // spear).
+    public static Definition DefOf(Fingerprint print, HammerRecipe recipe) =>
+        print is { Legend.Length: > 0 } && Weapons.Find(print.Legend) is { } legend ? legend
+        : recipe == null && print is { IsSword: true } ? Weapons.Sword
+        : recipe?.Head.Kind == HeadKind.Spear ? Weapons.Spear : recipe?.Head.Kind == HeadKind.Axe ? Weapons.Axe : Weapons.Hammer;
 
-    private static bool IsStormbreaker(HammerRecipe recipe, string metal, Alta.Crafting.CraftingPart axe, string axeMetal) =>
-        axe?.Entity?.Prefab != null && axe.Entity.Prefab.Hash == 10056 && recipe.Handle.Prefab == 44066 && recipe.Head.Prefab == 22876
-        && string.Equals(metal, "Mythril", StringComparison.OrdinalIgnoreCase)
-        && string.Equals(axeMetal, "Mythril", StringComparison.OrdinalIgnoreCase);
+    public static Definition DefOf(Pickup pickup, HammerRecipe recipe) => DefOf(Store.Of(pickup), recipe);
 
-    // What an unattuned weapon is, as far as where it's attuned goes, from how it's made: Gungnir (a spear head),
-    // Stormbreaker, or else a hammer (the true Mjolnir needs its tassel, tied on only once it's attuned).
-    public static Definition DefOf(Pickup pickup, HammerRecipe recipe)
+    // A part's metal (its physical material's name), or "".
+    public static string Of(Alta.Crafting.CraftingPart part) => Holder(part)?.PhysicalMaterial?.name ?? "";
+
+    // The part's own material holder: on the part, or on a child of it that isn't another part (some prefabs keep it
+    // on their model). Null if the part has none (wooden parts).
+    public static PhysicalMaterialPart Holder(Alta.Crafting.CraftingPart part)
     {
-        if (recipe.Head.Kind == HeadKind.Spear) return Weapons.Gungnir;
-        Recipes.Match(pickup, out var head, out var axe);
-        string metal = head?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
-        string axeMetal = axe?.GetComponent<PhysicalMaterialPart>()?.PhysicalMaterial?.name ?? "";
-        return IsStormbreaker(recipe, metal, axe, axeMetal) ? Weapons.Stormbreaker : Weapons.Hammer;
+        if (part == null) return null;
+        var own = part.GetComponent<PhysicalMaterialPart>();
+        if (own != null) return own;
+        foreach (var h in part.GetComponentsInChildren<PhysicalMaterialPart>(true))
+            if (h.GetComponentInParent<Alta.Crafting.CraftingPart>() == part) return h;
+        return null;
+    }
+
+    public static bool Is(Alta.Crafting.CraftingPart part, string metal) => string.Equals(Of(part), metal, StringComparison.OrdinalIgnoreCase);
+
+    // Turns a part to this metal (by the material's name). False if there's no such material.
+    public static bool Set(Alta.Crafting.CraftingPart part, string metal)
+    {
+        var holder = Holder(part);
+        if (holder == null) return false;
+        foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
+            if (m != null && string.Equals(m.name, metal, StringComparison.OrdinalIgnoreCase))
+            {
+                holder.SetMaterial(m);
+                return true;
+            }
+        return false;
     }
 
     // Like a bow's arrow: the standard weight flies at the configured speeds, heavier slower, lighter faster.

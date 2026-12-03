@@ -209,7 +209,7 @@ internal static class Odin
             rows.Add(Row(b.Owner, b.Hand, b.OwnerName, state, Vector3.Distance(head, pos), pos, Weight.Holder(b)?.UserInfo?.Username ?? "", notes.Trim()));
         }
         foreach (var p in Store.AllPrints)
-            if (Hammers.Of(p.Owner, p.Hand) == null)
+            if (p.Attuned && p.Pickup == null)
                 rows.Add(Row(p.Owner, p.Hand, p.OwnerName, "parked", Vector3.Distance(head, p.Position), p.Position, "", p.Chunk));
         Wire.Send(player, WireKind.List, (uint)rows.Count, false);
         foreach (var r in rows) Wire.Send(player, WireKind.Row, 0, false, r);
@@ -291,7 +291,7 @@ internal static class Odin
                 break;
             case "unbind":
                 if (b != null) Hammers.Unbind(b, $"{admin.UserInfo.Username} unbound it", forget: true);
-                else Store.Forget(owner, hand);
+                else Store.Unattune(owner, hand);
                 done = b != null || print != null ? $"Unbound {who}'s hammer." : $"{who} has no bound hammer.";
                 break;
             case "ragnarok start":

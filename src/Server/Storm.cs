@@ -30,6 +30,16 @@ internal static class Storm
 
     // 0 for none, up to 1 at the height of a rain storm (snow counts StormSnowShare of that).
     public static float Strength { get; private set; }
+
+    // TownRain is installed (or its storm can be read at all).
+    public static bool Weather
+    {
+        get
+        {
+            if (!_looked) Look();
+            return _weather != null || _status != null;
+        }
+    }
     public static string What { get; private set; } = "";
 
     // How much stronger Thor's lightning is now: 1 with no storm.

@@ -301,9 +301,11 @@ glow are Runeworks effects on top (section 7a).
 
 A rite takes three things:
 1. items laid on an anvil (within 1.2 m of it, close together);
-2. a deliberate strike from the smith's own attuned hammer: a Power Strike (the game's own Forging skill, which every
-   smith has) or a Stormcaller-charged hit. The charge is only the trigger, so setting items down or tapping them
-   never sets a rite off, and a smith doesn't need the hammer-fighting branch;
+2. a deliberate strike: a Power Strike (the game's own Forging skill, which every smith has) from any hammer the
+   smith holds, or a Stormcaller-charged hit from their own attuned hammer. Any hammer, so the first enchanted weapon
+   on a new server can be made at all. The charge is only the trigger, so setting items down or tapping them never
+   sets a rite off, and a smith doesn't need the hammer-fighting branch. Only a rite's own ingredient on the anvil
+   (the Crystal Gem Blue, a forge core) makes a strike a rite, so Power Strikes on hot metal stay ordinary forging;
 3. conditions that must hold at that moment.
 
 **Only smiths forge.** Enchanting needs Enchanter; forging a legendary and every rank upgrade need Legendsmith. A smith

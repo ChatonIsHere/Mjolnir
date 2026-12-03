@@ -239,7 +239,7 @@ internal static class Recall
         var b = Hammers.Of(id, h);
         if (b == null)
         {
-            if (Store.Of(id, h) == null) return false;
+            if (Store.Of(id, h) is not { IsSword: false }) return false;
             Core.Log.Msg($"{player.UserInfo.Username} called their parked {Hands.Name(h)}-hand weapon: loading where it is.");
             s.Waiting = true;
             Store.LoadChunkOf(id, h);
@@ -297,7 +297,7 @@ internal static class Recall
     {
         if (Odin.IsOn(s.Id)) return true;
         var h = HandOf(pc, c);
-        return Hammers.Of(s.Id, h) is { } b ? Skills.CanUse(pc.NetworkPlayer, b.Def) : Store.Of(s.Id, h) != null;
+        return Hammers.Of(s.Id, h) is { } b ? Skills.CanUse(pc.NetworkPlayer, b.Def) : Store.Of(s.Id, h) is { IsSword: false };
     }
 
     // This hand hasn't held one of their weapons a moment ago (letting go of it isn't a call).

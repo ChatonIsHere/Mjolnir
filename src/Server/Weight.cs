@@ -50,9 +50,11 @@ internal static class Weight
     }
 
     // The first player holding it, for logs and pulls.
-    public static Player Holder(Bound b)
+    public static Player Holder(Bound b) => Holder(b.Pickup);
+
+    public static Player Holder(Pickup pickup)
     {
-        foreach (var interactor in b.Pickup.Interactors)
+        foreach (var interactor in pickup.Interactors)
         {
             var who = interactor?.Controller?.PlayerController?.NetworkPlayer;
             if (who != null) return who;

@@ -145,22 +145,23 @@ internal static class Hofund
             s = new State();
             States[id] = s;
         }
-        blade = BladeIn(pc.RightController, ref s.Right, ref s.RightBlade);
+        blade = BladeIn(pc.RightController, Hand.Right, id, ref s.Right, ref s.RightBlade);
         if (blade != null) return pc.RightController;
-        blade = BladeIn(pc.LeftController, ref s.Left, ref s.LeftBlade);
+        blade = BladeIn(pc.LeftController, Hand.Left, id, ref s.Left, ref s.LeftBlade);
         return blade != null ? pc.LeftController : null;
     }
 
-    // Hofund's blade if this hand holds it (looked for again only when what it holds changes).
-    private static CraftingPart BladeIn(Controller hand, ref Pickup held, ref CraftingPart blade)
+    // Hofund's blade if this hand holds Hofund attuned to it (the blade looked for again only when what it holds
+    // changes).
+    private static CraftingPart BladeIn(Controller hand, Hand which, int id, ref Pickup held, ref CraftingPart blade)
     {
         var top = HofundSword.Held(hand);
         if (top != held)
         {
             held = top;
-            blade = top == null ? null : HofundSword.BladeOf(top);
+            blade = top == null ? null : HofundSword.AnyBladeOf(top);
         }
-        return blade;
+        return blade != null && Store.Of(top) is { } p && p.Legend == Weapons.Hofund.Id && p.Owner == id && p.Hand == which ? blade : null;
     }
 
     // Straight up over the head: the hand above it, the blade pointing up from the hand.

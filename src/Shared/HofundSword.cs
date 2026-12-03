@@ -12,6 +12,20 @@ internal static class HofundSword
     private static readonly uint[] Blades = { 63886, 25802, 56124 };
     private static readonly List<CraftingPart> Parts = new();
 
+    public static bool IsBlade(uint prefab) => Array.IndexOf(Blades, prefab) >= 0;
+
+    // A great sword blade of any metal in this item, or null: what makes it a sword that can be enchanted.
+    public static CraftingPart AnyBladeOf(Pickup top)
+    {
+        Parts.Clear();
+        top.GetComponentsInChildren(Parts);
+        CraftingPart found = null;
+        foreach (var part in Parts)
+            if (part.Entity?.Prefab != null && IsBlade(part.Entity.Prefab.Hash)) found = part;
+        Parts.Clear();
+        return found;
+    }
+
     // Hofund's blade in this item (a handle's children include what's joined on), or null.
     public static CraftingPart BladeOf(Pickup top)
     {

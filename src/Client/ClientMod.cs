@@ -158,6 +158,8 @@ public class ClientMod : MelonMod
             case WireKind.List:
             case WireKind.Row:
             case WireKind.Note:
+                // A note to a player (a rite's outcome, why not) goes in their log too; admin lines are for the tablet.
+                if ((WireKind)m.Kind == WireKind.Note && !_admin && !string.IsNullOrEmpty(m.Text)) Core.Log.Msg(m.Text);
                 if (_tablet) TabletMessage(m);
                 break;
             case WireKind.Explode:
@@ -293,10 +295,11 @@ internal static class FlightView
 
     // Prefix on NetworkRigidbody.LerpAuthorityFromClient: no window of ignoring the server for a flying hammer, nor for
     // any bound one let go of (the server weights its head as it falls, and it may come to rest on a creature, which
-    // dropped things fall through here).
+    // dropped things fall through here), nor for a spear (the server turns it point first and helps its aim).
     public static void Lerp(NetworkRigidbody __instance, ref float initialLerp)
     {
-        if (__instance.Entity is { } e && (Flying.Contains(e.Identifier) || BoundView.IsBound(e.Identifier))) initialLerp = 0.3f;
+        if (__instance.Entity is { } e && (Flying.Contains(e.Identifier) || BoundView.IsBound(e.Identifier)
+            || Recipes.Match(e.CommonPickup) is { Head.Kind: HeadKind.Spear })) initialLerp = 0.3f;
     }
 
     // A hammer that spawns here mid-flight, or whose gravity something else turned back on.

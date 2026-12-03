@@ -109,6 +109,7 @@ public class ServerMod : MelonMod
         Regrab.Left(player);
         Stormcall.Left(player);
         Ritual.Left(player);
+        Rites.Left(player);
         ThorFlight.Left(player);
         Foes.Left(player);
         foreach (var b in Hammers.Snapshot())
@@ -120,8 +121,10 @@ public class ServerMod : MelonMod
 
     public override void OnFixedUpdate()
     {
-        if (!IsServer || (Hammers.Count == 0 && Store.Count == 0)) return;
+        if (!IsServer) return;
         float dt = Time.fixedDeltaTime;
+        if (Javelins.Count > 0) Core.Guard("spears", () => Javelins.Tick(dt));
+        if (Hammers.Count == 0 && Store.Count == 0) return;
         bool check = Time.time >= _nextCheck;
         if (check) _nextCheck = Time.time + 1f;
         foreach (var b in Hammers.Snapshot())
@@ -139,7 +142,6 @@ public class ServerMod : MelonMod
                 Flight.Tick(b, dt);
                 Discharge.Tick(b, dt);
                 ThorFlight.Tick(b);
-                Forge.Tick(b, dt);
                 Lightforge.Tick(b, dt);
                 Clap.Tick(b);
                 Drop.Tick(b);
@@ -227,6 +229,13 @@ internal static class Throws
             var b = Hammers.Of(__instance);
             if (b == null)
             {
+                // A mundane spear (or one nobody's attuned to) flies as a spear, for anyone.
+                if (__instance.Rigidbody != null && __instance.Rigidbody.velocity.magnitude >= Config.ThrowSpeed
+                    && Recipes.Match(__instance) is { Head.Kind: HeadKind.Spear } spear && Skills.Practising(player) == null)
+                {
+                    Javelins.Thrown(__instance, spear, player);
+                    return;
+                }
                 // Practising the orb: any valid hammer flies like a bound one, once.
                 if (Skills.Practising(player) is not { } practising || Skills.Owns(player, practising) || __instance.Rigidbody == null) return;
                 if (__instance.Rigidbody.velocity.magnitude < Config.ThrowSpeed) return;

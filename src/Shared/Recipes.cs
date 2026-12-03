@@ -54,8 +54,10 @@ internal enum HeadKind
     Breaker,
     // WarHammer: slow and heavy, spins end over end and hits everything it passes.
     Maul,
-    // A spear head on a Rod Long: Gungnir. Flies point first, never gives up a lock, and always comes back.
+    // A spear head on a Rod Long: a spear (Gungnir never gives up a lock and always comes back). Flies point first.
     Spear,
+    // An axe head on a handle's end (the Axe Head GreatCurve: Stormbreaker's). Whirls.
+    Axe,
 }
 
 internal sealed class HeadType
@@ -105,10 +107,13 @@ internal static class Recipes
         new HeadType { Prefab = 13816, Name = "Spear Head Standard", Kind = HeadKind.Spear, BonusShare = 1f },
         new HeadType { Prefab = 13554, Name = "Spear Head Pyramid", Kind = HeadKind.Spear, BonusShare = 1f },
         new HeadType { Prefab = 13680, Name = "Spear Head Spiky", Kind = HeadKind.Spear, BonusShare = 1f },
+        new HeadType { Prefab = 10056, Name = "Axe Head GreatCurve", Kind = HeadKind.Axe, BonusShare = 0.8f },
     };
 
-    // Gungnir's shaft: a spear head binds only on a Rod Long.
+    // A spear head's shafts (Spears.cs makes it snap onto their end): Rod Long, Rod Medium, Handle Spear. Lightning forging fuses one
+    // onto a Rod Long.
     public const uint SpearShaft = 44066;
+    public static readonly uint[] SpearShafts = { 44066, 44204, 20640 };
 
     public static bool IsSpearHead(uint prefab)
     {
@@ -128,6 +133,7 @@ internal static class Recipes
         new HandleType { Prefab = 61856, Name = "Handle Medium Cool", Length = HandleLength.Medium, Kind = HandleKind.Metal },
         new HandleType { Prefab = 25290, Name = "Handle Large Cool", Length = HandleLength.Long, Kind = HandleKind.Metal },
         new HandleType { Prefab = 61098, Name = "Handle Large Branch", Length = HandleLength.Long, Kind = HandleKind.Rough },
+        new HandleType { Prefab = 20640, Name = "Handle Spear", Length = HandleLength.Long, Kind = HandleKind.Wood },
         new HandleType { Prefab = 24220, Name = "Hebios Handle Naginata", Length = HandleLength.Long, Kind = HandleKind.Hebios },
     };
 
@@ -140,7 +146,7 @@ internal static class Recipes
         var all = new List<HammerRecipe>();
         foreach (var head in Heads)
             foreach (var handle in Handles)
-                if (head.Kind != HeadKind.Spear || handle.Prefab == SpearShaft)
+                if (head.Kind != HeadKind.Spear || System.Array.IndexOf(SpearShafts, handle.Prefab) >= 0)
                     all.Add(new HammerRecipe
                 {
                     Name = $"{head.Name} on {handle.Name}", HandlePrefab = handle.Prefab, HeadPrefab = head.Prefab, Head = head, Handle = handle,
@@ -187,12 +193,13 @@ internal static class Recipes
             }
             return null;
         }
-        // Two parts on the handle: a head, and an axe blade (or a craft piece carrying only one).
+        // Two parts on the handle: a head, and an axe blade (or a craft piece carrying only one), or a legendary's
+        // part forged on beside it (Side).
         foreach (var (h, other) in new[] { (first, second), (second, first) })
         {
             if (h.Entity?.Prefab == null || HasParts(h)) continue;
             var blade = Blade(other);
-            if (blade == null) continue;
+            if (blade == null && !Side(h.Entity.Prefab.Hash, other)) continue;
             foreach (var recipe in All)
                 if (recipe.HandlePrefab == t && recipe.HeadPrefab == h.Entity.Prefab.Hash)
                 {
@@ -202,6 +209,54 @@ internal static class Recipes
                 }
         }
         return null;
+    }
+
+    // A part the legendary rite forges on beside a head, which leaves it the same weapon: Stormbreaker's hammer head
+    // (on a Craft Piece Side, beside an axe head), Gungnir's guard (beside a spear head).
+    private static bool Side(uint head, CraftingPart other)
+    {
+        var kind = HeadOf(head)?.Kind;
+        if (kind == HeadKind.Spear) return other.Entity?.Prefab != null && other.Entity.Prefab.Hash == Guard && !HasParts(other);
+        if (kind != HeadKind.Axe) return false;
+        var on = other;
+        if (on.Entity?.Prefab != null && System.Array.IndexOf(AxeAdapters, on.Entity.Prefab.Hash) >= 0)
+        {
+            on = null;
+            foreach (var slot in other.Slots)
+            {
+                if (slot.ConnectedPart == null) continue;
+                if (on != null) return false;
+                on = slot.ConnectedPart;
+            }
+        }
+        return on?.Entity?.Prefab != null && HeadOf(on.Entity.Prefab.Hash)?.Kind is HeadKind.Smith or HeadKind.Nimble or HeadKind.Breaker or HeadKind.Maul
+            && !HasParts(on);
+    }
+
+    public static HeadType HeadOf(uint prefab)
+    {
+        foreach (var h in Heads)
+            if (h.Prefab == prefab) return h;
+        return null;
+    }
+
+    // Gungnir's guard, the Guard Pointy Ends (found by name: 0 until the prefabs are loaded).
+    private static uint _guard;
+
+    public static uint Guard => _guard != 0 ? _guard : _guard = PrefabNamed("Guard Pointy Ends");
+
+    // A prefab's name (as the game lists it, not a spawned copy's), or its hash if it has none.
+    public static string PrefabName(uint hash) =>
+        Alta.Networking.PrefabManager.GetPrefab(hash)?.Entity is { } e ? e.name : hash.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // A prefab's hash by its name (spaces and case don't matter), or 0.
+    public static uint PrefabNamed(string name)
+    {
+        string want = name.Replace(" ", "");
+        foreach (var p in Alta.Networking.PrefabManager.AllPrefabs)
+            if (p?.Entity != null && string.Equals(p.Entity.name.Replace(" ", ""), want, System.StringComparison.OrdinalIgnoreCase))
+                return p.Hash;
+        return 0;
     }
 
     // The axe blade this part is, or carries as a craft piece's only part.
@@ -318,6 +373,16 @@ internal static class Recipes
 
     // The Training Hammer from the practice area: thrown while practising, it flies like a bound one.
     public static bool IsPracticeHammer(Pickup pickup) => pickup?.Entity?.Prefab != null && pickup.Entity.Prefab.Hash == Skills.TrainingHammer;
+
+    // A magic item's kind, as its record keeps it: a recipe's name, or a sword's (SwordKind and its blade).
+    public const string SwordKind = "Sword: ";
+
+    public static string KindOf(Pickup pickup)
+    {
+        if (Match(pickup) is { } recipe) return recipe.Name;
+        var top = pickup?.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+        return top != null && HofundSword.AnyBladeOf(top) is { } blade ? SwordKind + PrefabName(blade.Entity.Prefab.Hash) : null;
+    }
 
     // Prefabs that can be the top part of some recipe, for a quick check before Match.
     public static bool CouldBeTop(uint prefab)

@@ -17,7 +17,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Runeforged {Core.Version}. Skills {(Skills.Added > 0 ? $"added ({string.Join(", ", System.Linq.Enumerable.Select(Skills.All, x => $"{x.Name} in {x.Tree}"))})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Stormcall.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Rites.Count} smiths resting, {Javelins.Count} spears flying, {Stormcall.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
@@ -56,6 +56,24 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("enchant", "Make the weapon the player holds (in that hand: left or right; either if not given) an enchanted item, as the enchanting rite would; off takes its magic away.")]
+    private static string Enchant(Player player, string hand = "either", bool on = true)
+    {
+        var only = Hands.Parse(hand);
+        if (only == null && hand != "either") return "left, right or either";
+        var pickup = Held(player, only);
+        if (pickup == null) return $"{player.UserInfo.Username} isn't holding a weapon{(only == null ? "" : $" in the {hand} hand")}.";
+        if (!on)
+        {
+            if (Hammers.Of(pickup) is { Trial: false } b) Hammers.Unbind(b, "its magic was taken away", forget: true);
+            Store.Forget(Store.Of(pickup));
+            return $"{pickup.Entity.SafeName} is mundane now.";
+        }
+        var p = Store.Enchant(pickup, Recipes.KindOf(pickup), Tier.Enchanted);
+        return $"{pickup.Entity.SafeName} is {p.What} now.";
+    }
+
+    [ServerOnly]
     [Alias("unattune")]
     [Command("unbind", "Unbind the player's weapons, both hands' or one (left or right); a tassel comes off as a Rope Clump.")]
     private static string Unbind(Player player, string hand = "both")
@@ -68,7 +86,7 @@ public static class Commands
             if (only != null && h != only) continue;
             var b = Hammers.Of(id, h);
             if (b != null) Hammers.Unbind(b, "a command", forget: true);
-            else Store.Forget(id, h);
+            else Store.Unattune(id, h);
         }
         return $"{player.UserInfo.Username} has no bound weapon in {(only == null ? "either hand" : $"the {hand} hand")} now.";
     }
@@ -99,7 +117,7 @@ public static class Commands
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
         // A spear head only goes on as Gungnir's forging puts it.
         bool joined = Join(handlePart, headPart) || Join(headPart, handlePart)
-            || (Recipes.IsSpearHead(headHash) && Gungnir.Fuse(handlePart, headPart))
+            || (Recipes.IsSpearHead(headHash) && SpearForge.Fuse(handlePart, headPart))
             || JoinAnywhere(handlePart, headPart);
         if (!joined)
             return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
@@ -223,20 +241,6 @@ public static class Commands
     private static string HofundTo(Player player, string destination) => Hofund.SendFrom(player, destination.Trim().ToLowerInvariant());
 
     [ServerOnly]
-    [Command("forge", "Forge the player's bound hammer with the nearest loose mythril Axe Head GreatCurve and Craft Piece Side within 3 m, as an anvil strike with a charged hammer would, for tests.")]
-    private static string ForgeCommand(Player player)
-    {
-        var b = Hammers.Mine(player.UserInfo.Identifier);
-        if (b == null) return $"{player.UserInfo.Username} has no bound hammer.";
-        if (!Forge.Candidate(b)) return "It isn't a mythril Metal Hammer Head on a Rod Long without a blade.";
-        var blade = Forge.BladeNear(b.Body.position, 3f, needAnvil: false);
-        if (blade == null) return "No loose mythril Axe Head GreatCurve within 3 m.";
-        var piece = Forge.PieceNear(b.Body.position, 3f);
-        if (piece == null) return "No loose Craft Piece Side 2Way or 4Way within 3 m.";
-        return Forge.Fuse(b, blade, piece) ? $"Forged: {(b.Stormbreaker ? "Stormbreaker" : "an axe-hammer")}." : "The blade wouldn't go on.";
-    }
-
-    [ServerOnly]
     [Command("build", "Build a hammer standing on the ground at a point, for looking at: a handle and a head (names or prefab numbers), the head's metal, and optionally an axe blade, its metal, a craft piece to put it on (- for none), a handle slot to force the head into (any type, as forging does; -1 for the usual fit), the handle's material (- to leave it), a handle slot to force the blade (or its craft piece) into (-1 for the usual fit), and the craft piece's slot for the blade (-1: the first that takes it).")]
     private static string Build(float x, float y, float z, string handle, string head, string headMetal = "-", string axe = "-", string axeMetal = "-", string adapter = "-", int headSlot = -1, string handleMetal = "-", int axeSlot = -1, int pieceSlot = -1)
     {
@@ -352,7 +356,9 @@ public static class Commands
         foreach (var m in Resources.FindObjectsOfTypeAll<PhysicalMaterial>())
             if (m != null && string.Equals(m.name, name, System.StringComparison.OrdinalIgnoreCase))
             {
-                part.GetComponent<PhysicalMaterialPart>()?.SetMaterial(m);
+                var holder = Metals.Holder(part.GetComponentInChildren<Alta.Crafting.CraftingPart>()) ?? part.GetComponentInChildren<PhysicalMaterialPart>();
+                if (holder == null) return false;
+                holder.SetMaterial(m);
                 return true;
             }
         return false;
@@ -376,11 +382,14 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, null, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound. hofund: a gold Great Sword Blade in a gold Large Guard TShape on a Handle Large Standard (a sword, never bound).")]
-    private static string Unique(Player player, string which)
+    [Command("unique", "Make a finished legendary of this rank (1-3) in the player's empty hand, attuned to it, as the legendary rite would: mjolnir (a mythril Hammer Head on a Handle Medium Straight, tasselled), stormbreaker (a mythril Axe Head GreatCurve on a Handle Medium Straight, a mythril Metal Hammer Head forged on its side), gungnir (a mythril Spear Head Standard on a Rod Long, a Guard Pointy Ends forged on) or hofund (a gold great sword). sword: a plain gold great sword, not magic, for testing the rites.")]
+    private static string Unique(Player player, string which, int rank = 1)
     {
         string kind = which.Trim().ToLowerInvariant();
-        if (kind == "hofund")
+        rank = Mathf.Clamp(rank, 1, 3);
+        int id = player.UserInfo.Identifier;
+        string name = player.UserInfo.Username;
+        if (kind is "hofund" or "sword")
         {
             // A sword is built from its handle (which is what hits: the game's ImpactTool is on it): the guard on the
             // handle, the blade in the guard.
@@ -397,34 +406,58 @@ public static class Commands
                     if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
             if (guard == null || bladePart == null || !Metal(blade, "Gold") || !Join(guard, bladePart))
                 return $"Couldn't put the blade on. Guard: {(guard == null ? "none" : Describe(guard))}.";
-            return $"{player.UserInfo.Username} holds Hofund: hold it straight up over your head to open the Bifrost.";
+            if (kind == "sword") return $"{name} holds a gold great sword ({hilt.Entity.SafeName}).";
+            string swordKind = Recipes.KindOf(hilt);
+            Store.Enchant(hilt, swordKind, Tier.Legendary, Weapons.Hofund.Id, rank);
+            Legends.Remake(Weapons.Hofund, hilt, null, null, out _);
+            Store.Attune(hilt, swordKind, id, name, Hands.Holding(player.PlayerController, hilt) ?? Hand.Right);
+            Hits.Celebrate(player);
+            return $"{name} holds Hofund (rank {rank}), attuned to them: hold it straight up over your head to open the Bifrost.";
         }
-        bool storm = kind == "stormbreaker", spear = kind == "gungnir";
-        if (!storm && !spear && kind is not ("mjolnir" or "true mjolnir")) return "mjolnir, stormbreaker, gungnir or hofund";
-        string given = storm ? Give(player, "44066", "22876", "Mythril") : spear ? Give(player, "44066", "13816", "Mythril") : Give(player, "19180", "43146", "Mythril");
-        // The hammer just made (in a hand, or in front of them if both are full), not whatever else they hold.
+        var legend = kind switch
+        {
+            "mjolnir" or "true mjolnir" => Weapons.Mjolnir,
+            "stormbreaker" => Weapons.Stormbreaker,
+            "gungnir" => Weapons.Gungnir,
+            _ => null,
+        };
+        if (legend == null) return "mjolnir, stormbreaker, gungnir, hofund or sword";
+        string given = legend == Weapons.Stormbreaker ? Give(player, "19180", "10056", "Mythril")
+            : legend == Weapons.Gungnir ? Give(player, "44066", "13816", "Mythril") : Give(player, "19180", "43146", "Mythril");
+        // The weapon just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;
         if (pickup == null) return given;
-        var b = Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, Hands.Holding(player.PlayerController, pickup) ?? Hand.Right, pickup, Recipes.Match(pickup), trial: false);
-        if (storm)
+        var recipe = Recipes.Match(pickup);
+        // The parts the rite forges on.
+        var extras = new List<Pickup>();
+        var above = pickup.transform.position + Vector3.up * 0.4f;
+        if (legend == Weapons.Stormbreaker)
         {
-            var blade = SpawnHelper.Spawn(10056u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.3f, Quaternion.identity);
-            var bladePart = blade?.CommonPickup?.CraftingPart;
-            var piece = SpawnHelper.Spawn(24046u, SpawnData.Default, (Alta.Chunks.Chunk)null, pickup.transform.position + Vector3.up * 0.5f, Quaternion.identity);
-            var piecePart = piece?.CommonPickup?.CraftingPart;
-            if (bladePart == null || piecePart == null || !Metal(blade, "Mythril") || !Metal(piece, "Mythril") || !Forge.Fuse(b, bladePart, piecePart))
-                return "Couldn't put the blade on.";
+            extras.Add(SpawnPart(22876u, "Mythril", above));
+            extras.Add(SpawnPart(24046u, "-", above + Vector3.up * 0.2f));
         }
-        else if (!spear)
+        else if (legend == Weapons.Gungnir) extras.Add(SpawnPart(Recipes.Guard, "-", above));
+        if (extras.Contains(null)) return "Couldn't make the parts it forges on.";
+        if (!Legends.Remake(legend, pickup, recipe, extras, out string why)) return $"Couldn't remake it: {why}.";
+        Store.Enchant(pickup, recipe.Name, Tier.Legendary, legend.Id, rank);
+        var b = Hammers.Bind(id, name, Hands.Holding(player.PlayerController, pickup) ?? Hand.Right, pickup, Recipes.Match(pickup), trial: false);
+        if (legend == Weapons.Mjolnir)
         {
             b.Tassel = true;
             Tassel.Send(b);
         }
         Store.Track(b);
-        Store.Changed();
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
-        return $"{player.UserInfo.Username} holds {(storm ? "Stormbreaker" : spear ? "Gungnir" : "the true Mjolnir")}, bound to them.";
+        return $"{name} holds {legend.Name} (rank {rank}), attuned to them.";
+    }
+
+    // A loose part spawned at a point, in a metal ("-": as it comes).
+    private static Pickup SpawnPart(uint prefab, string metal, Vector3 at)
+    {
+        if (prefab == 0) return null;
+        var e = SpawnHelper.Spawn(prefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
+        return e != null && Metal(e, metal) ? e.CommonPickup : null;
     }
 
     // A part by prefab number or name ("Rod Long", "warhammer"; spaces and case don't matter); "-" or nothing: the fallback.
@@ -534,6 +567,21 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("prefabs", "List the game's prefabs whose name contains this (up to 40), with their hashes.")]
+    private static string Prefabs(string name)
+    {
+        var s = new StringBuilder();
+        int n = 0;
+        foreach (var p in PrefabManager.AllPrefabs)
+        {
+            if (p?.Entity == null || p.Entity.name.IndexOf(name, System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (n++ >= 40) break;
+            s.Append($"{p.Entity.name} ({p.Hash}); ");
+        }
+        return n == 0 ? $"No prefab named like {name}." : s.ToString().TrimEnd(' ', ';');
+    }
+
+    [ServerOnly]
     [Command("find", "List loaded entities whose name contains this (up to 25), with where they are.")]
     private static string Find(string name)
     {
@@ -615,10 +663,56 @@ public static class Commands
         return Lightforge.Strike(b, target) ? $"Struck {target.name}: charge now {b.Overcharge:P0}." : $"Nothing to do to {target.name} (not hot and unfinished, nor a weapon).";
     }
 
-    [Command("spawnat", "Spawn a prefab (name or hash) at a point, optionally in a metal, for setting up tests.")]
+    [Command("rite", "Strike the item (its entity id) lying on an anvil with the hammer the player holds, as a charged strike would: a forging rite if its ingredients are there (the player needs the smith's skill).")]
+    private static string Rite(Player player, int entity)
+    {
+        var hammer = Held(player);
+        if (hammer == null) return $"{player.UserInfo.Username} isn't holding a hammer.";
+        var target = NetworkSceneManager.Current?.GetEntity((uint)entity)?.CommonPickup;
+        if (target == null) return "No such item.";
+        if (!Forge.OnAnvil(target.transform.position)) return $"{target.name} isn't on an anvil.";
+        if (!Skills.Has(player, Skills.Enchanter)) return $"{player.UserInfo.Username} doesn't have Enchanter.";
+        return Rites.Strike(player, hammer, target.transform.position, out string done) ? done : "No rite's ingredients lie there: nothing happens.";
+    }
+
+    [ServerOnly]
+    [Command("site", "Legendary sites: list them, add where the player stands (with an anvil if none stands within 3 m), or remove one (its number in the list).")]
+    private static string Site(string what, Player player = null, int number = 0)
+    {
+        var sites = new System.Collections.Generic.List<Vector3>(Legends.Sites);
+        switch (what.Trim().ToLowerInvariant())
+        {
+            case "list":
+                break;
+            case "add":
+                if (player?.PlayerController == null) return "Whose position? site add <player>.";
+                var feet = player.PlayerController.PlayerFeetPosition;
+                sites.Add(feet);
+                Legends.SetSites(sites);
+                if (!Forge.OnAnvil(feet))
+                {
+                    var ahead = feet + Vector3.ProjectOnPlane(player.PlayerController.Head.forward, Vector3.up).normalized * 1.5f + Vector3.up * 0.2f;
+                    SpawnHelper.Spawn(23182u, SpawnData.Default, (Alta.Chunks.Chunk)null, ahead, Quaternion.identity);
+                }
+                break;
+            case "remove":
+                if (number < 1 || number > sites.Count) return $"There are {sites.Count} site(s); remove takes a number from the list.";
+                sites.RemoveAt(number - 1);
+                Legends.SetSites(sites);
+                break;
+            default:
+                return "list, add <player> or remove <number>.";
+        }
+        var s = new StringBuilder($"{sites.Count} legendary site(s), within {Config.LegendarySiteRadius:F0} m:");
+        for (int i = 0; i < sites.Count; i++) s.Append($" {i + 1}. {sites[i]:F1}{(Forge.OnAnvil(sites[i]) ? " (an anvil there)" : "")};");
+        return s.ToString().TrimEnd(';');
+    }
+
+    [ServerOnly]
+    [Command("spawnat", "Spawn a prefab (name, spaces left out, or hash) at a point, optionally in a metal, for setting up tests.")]
     private static string SpawnAt(string prefab, float x, float y, float z, int count = 1, string metal = "-")
     {
-        var p = uint.TryParse(prefab, out var hash) ? PrefabManager.GetPrefab(hash) : PrefabManager.GetPrefab(prefab);
+        var p = PrefabManager.GetPrefab(uint.TryParse(prefab, out var hash) ? hash : Part(prefab, 0));
         if (p == null) return $"No prefab {prefab}.";
         var s = new StringBuilder();
         for (int i = 0; i < Mathf.Clamp(count, 1, 20); i++)
@@ -757,6 +851,18 @@ public static class Commands
         return s.ToString();
     }
 
+    [Command("skills", "Each Runeforged skill: whether the player has it, and what the game says of its slot.")]
+    private static string SkillsOf(Player player)
+    {
+        var pm = player.ProgressionManager;
+        if (pm == null) return "No progression for them.";
+        var s = new StringBuilder();
+        foreach (var d in Skills.All)
+            s.Append($"{d.Name} ({d.Tree}): {(Skills.Has(player, d) ? "has" : "hasn't")}, {(d.Slot == null ? "no slot" : pm.IsSlotAvailable(d.Slot).ToString())}; ");
+        return s.ToString().TrimEnd(' ', ';');
+    }
+
+    [ServerOnly]
     [Command("learn", "Unlock every Runeforged skill the player is allowed, in order, without spending points.")]
     private static string Learn(Player player)
     {
@@ -781,7 +887,8 @@ public static class Commands
                     continue;
                 }
                 tried.Add(s);
-                pm.UnlockSlot(s.Slot, isConsumingPoints: false);
+                // As the game's own loading does: no points, and not having enough (CantBuy) doesn't stop it.
+                pm.UnlockSlot(s.Slot, isConsumingPoints: false, isFromLoad: true);
                 got.Add($"{s.Name} ({s.Tree})");
                 more = true;
             }
@@ -850,6 +957,83 @@ public static class Commands
     }
 
     [ServerOnly]
+    [Command("hurl", "Throw what the player holds from their head the way they look, at this speed, as letting go mid-swing would: a mundane spear flies as one (for tests).")]
+    private static string Hurl(Player player, float speed = 15f)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        var top = Hands.Top(pc.RightController) ?? Hands.Top(pc.LeftController);
+        if (top == null || top.Rigidbody == null) return $"{player.UserInfo.Username} holds nothing to throw.";
+        top.ForceDrop(isForcingClient: true);
+        var at = pc.Head.position + pc.Head.forward * 0.8f;
+        top.transform.position = at;
+        top.Rigidbody.position = at;
+        top.Rigidbody.velocity = pc.Head.forward * speed;
+        top.Entity.ForcePositionSync();
+        bool spear = Recipes.Match(top) is { Head.Kind: HeadKind.Spear } r && Hammers.Of(top) == null;
+        if (spear) Javelins.Thrown(top, Recipes.Match(top), player);
+        return $"Threw {top.Entity.SafeName} at {speed:F1} m/s{(spear ? " as a spear" : "")}.";
+    }
+
+    [ServerOnly]
+    [Command("put", "Lay a loose item (its entity id) flat at a point, resting on it and still, for setting up tests (laying things on an anvil).")]
+    private static string Put(int entity, float x, float y, float z)
+    {
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        var pickup = e?.CommonPickup;
+        if (pickup == null) return "No such item.";
+        if (pickup.IsInteractedWith || pickup.IsDocked) return $"{e.SafeName} is held or put away.";
+        var top = pickup.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+        // Lying down, its lowest point on the given height: stood on end it would be pushed out of what it's put on.
+        top.transform.position = new Vector3(x, y, z);
+        if (Bounds(top) is { } upright && upright.size.y > Mathf.Max(upright.size.x, upright.size.z))
+            top.transform.RotateAround(upright.center, Vector3.right, 90f);
+        if (Bounds(top) is { } laid) top.transform.position += new Vector3(x - laid.center.x, y + 0.02f - laid.min.y, z - laid.center.z);
+        Physics.SyncTransforms();
+        var body = top.GetComponent<Rigidbody>();
+        if (body != null)
+        {
+            body.velocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+        }
+        top.Entity.ForcePositionSync();
+        return $"Put {top.Entity.SafeName} at {x:F1}, {y:F1}, {z:F1}.";
+    }
+
+    [ServerOnly]
+    [Command("clear", "Destroy every loose item within a radius of a point (not anvils, held, put away or bound ones), for a clean test setup.")]
+    private static string Clear(float x, float y, float z, float radius = 2f)
+    {
+        var gone = new HashSet<Pickup>();
+        foreach (var c in Physics.OverlapSphere(new Vector3(x, y, z), radius, ~0, QueryTriggerInteraction.Ignore))
+        {
+            var pickup = c.attachedRigidbody?.GetComponentInParent<Pickup>();
+            var top = pickup == null ? null : pickup.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+            if (top?.Entity?.Prefab == null || top.Entity.IsBeingDestroyed || top.IsInteractedWith || top.IsDocked
+                || top.Entity.name.IndexOf("Anvil", System.StringComparison.OrdinalIgnoreCase) >= 0 || Hammers.Of(top) != null || !gone.Add(top)) continue;
+        }
+        foreach (var top in gone) top.Entity.SceneDestroy();
+        return $"Cleared {gone.Count} item(s).";
+    }
+
+    private static Bounds? Bounds(Component item)
+    {
+        Physics.SyncTransforms();
+        Bounds? all = null;
+        foreach (var c in item.GetComponentsInChildren<Collider>())
+        {
+            if (c.isTrigger) continue;
+            if (all is { } b)
+            {
+                b.Encapsulate(c.bounds);
+                all = b;
+            }
+            else all = c.bounds;
+        }
+        return all;
+    }
+
+    [ServerOnly]
     [Command("tp", "Teleport a player to a point (feet), for setting up tests.")]
     private static string Tp(Player player, float x, float y, float z)
     {
@@ -895,8 +1079,10 @@ public static class Commands
                 + $"chunk {p.Entity.Chunk?.ChunkIdentifier}{(b != null ? $", bound to {b.OwnerName}" : "")}\n");
         }
         foreach (var p in Store.AllPrints)
-            s.Append($"Saved: {p.OwnerName} ({p.Owner}) {p.Recipe} at {p.Position:F1}, integrity {p.Integrity:F3}, chunk {p.Chunk}\n");
-        return s.Length == 0 ? "No valid hammers loaded and none saved." : s.ToString().TrimEnd();
+            s.Append($"Magic: {p.What}"
+                + $"{(p.Attuned ? $", attuned to {p.OwnerName} ({p.Owner}, {Hands.Name(p.Hand)} hand)" : "")}{(p.Pickup != null ? ", loaded" : ", parked")}"
+                + $" at {p.Position:F1}, integrity {p.Integrity:F3}, chunk {p.Chunk}\n");
+        return s.Length == 0 ? "No valid weapons loaded and no magic items saved." : s.ToString().TrimEnd();
     }
 
     [ServerOnly]
@@ -963,7 +1149,7 @@ public static class Commands
         var pc = player.PlayerController;
         if (pc == null) return null;
         foreach (var h in new[] { Hand.Right, Hand.Left })
-            if ((hand == null || hand == h) && Hands.Top(Hands.Controller(pc, h)) is { } top && Recipes.Match(top) != null)
+            if ((hand == null || hand == h) && Hands.Top(Hands.Controller(pc, h)) is { } top && Recipes.KindOf(top) != null)
                 return top;
         return null;
     }

@@ -61,6 +61,20 @@ internal static class Skills
         Position = new Vector3(0f, 0.50f, 0.46f), After = Stormcaller,
     };
 
+    // The smithing branch, beside the hammer branch: forge enchanted weapons (the enchanting rite).
+    public static readonly SkillDef Enchanter = new()
+    {
+        Name = "Enchanter", Tree = ProgressionPath.Forging, SkillHash = 48209, SlotHash = 48229, Cost = 2,
+        Position = new Vector3(0f, -0.18f, 0.55f), After = AttunedForging,
+    };
+
+    // Forge legendary weapons (the legendary rite); also lets a smith attune to and use every class's basic magic.
+    public static readonly SkillDef Legendsmith = new()
+    {
+        Name = "Legendsmith", Tree = ProgressionPath.Forging, SkillHash = 48210, SlotHash = 48230, Cost = 3,
+        Position = new Vector3(0f, -0.36f, 0.62f), After = Enchanter,
+    };
+
     // Melee: enchanted spears and swords.
     public static readonly SkillDef AttunedMelee = Attuned(ProgressionPath.Melee, 48204, 48224, new Vector3(0f, 0.05f, 0.45f));
 
@@ -83,7 +97,7 @@ internal static class Skills
     // In order: each after the ones it needs.
     public static readonly SkillDef[] All =
     {
-        AttunedForging, Stormcaller, Stormrider, AttunedMelee, AttunedWoodcutting, StormEdge, AttunedRanged, AttunedMining,
+        AttunedForging, Stormcaller, Stormrider, Enchanter, Legendsmith, AttunedMelee, AttunedWoodcutting, StormEdge, AttunedRanged, AttunedMining,
     };
 
     // A shrine's Attuned: a root, needing nothing first.
@@ -99,8 +113,8 @@ internal static class Skills
         _ => AttunedForging,
     };
 
-    // May attune to this weapon and use its magic: its shrine's Attuned.
-    public static bool CanUse(Player player, Definition weapon) => Has(player, Attuned(weapon.Shrine));
+    // May attune to this weapon and use its magic: its shrine's Attuned, or Legendsmith.
+    public static bool CanUse(Player player, Definition weapon) => Has(player, Attuned(weapon.Shrine)) || Has(player, Legendsmith);
 
     // The skill that charges this weapon with lightning: Storm Edge for axes, Stormcaller for the rest.
     public static SkillDef Charger(Definition weapon) => weapon.Class == WeaponClass.Axe ? StormEdge : Stormcaller;
@@ -123,6 +137,8 @@ internal static class Skills
 
     private static void Add() => Core.Guard("skill setup", () =>
     {
+        // The prefabs are in by now: spear heads made to snap on.
+        Core.Guard("spears", Spears.Apply);
         foreach (var s in All)
         {
             var tree = ProfessionSkillTree.GetProfessionTree(s.Tree);

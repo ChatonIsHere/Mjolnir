@@ -20,9 +20,7 @@ internal static class Tassel
 
     public static bool Fits(Bound b) => b.Recipe.Handle.Length != HandleLength.Long;
 
-    public static bool IsTrueMjolnir(Bound b) =>
-        b.Tassel && b.Recipe.Head.Prefab == 43146 && b.Recipe.Handle.Prefab == Metals.MjolnirHandle
-        && string.Equals(b.Metal, "Mythril", StringComparison.OrdinalIgnoreCase);
+    public static bool IsTrueMjolnir(Bound b) => b.TrueMjolnir;
 
     public static HammerFlags Of(Bound b) =>
         (b.Tassel ? HammerFlags.Tassel : HammerFlags.None) | (IsTrueMjolnir(b) ? HammerFlags.TrueMjolnir : HammerFlags.None)
