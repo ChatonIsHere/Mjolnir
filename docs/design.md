@@ -42,7 +42,7 @@ Anything marked **Open** still needs a decision.
 
 The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it, l3 two levels above.
 
-| Shrine | l1 (after the tree's root vanilla skill) | l2 | l3 |
+| Shrine | l1 (a root: no skill needed first) | l2 | l3 |
 | --- | --- | --- | --- |
 | Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin) | Stormcaller (hammer lightning); Enchanter (smithing) | Stormrider (flight, needs Stormcaller); Legendsmith (smithing, needs Enchanter) |
 | Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace | Vault, Harpoon |
@@ -50,12 +50,10 @@ The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it,
 | Ranged | Attuned: enchanted bows (guided arrows, recall) | Seeker, Pinning Shot | Arrow Rain, Phase Shot |
 | Mining | Attuned: enchanted picks (thrown mining, recall) | Vein Splitter, Grapple | Tremor, Lodestone |
 
-**Where Attuned hangs:** after each tree's root vanilla skill, read from the game's trees:
-- Forging Power Strike (39740);
-- Melee Power Strike (7141);
-- Woodcutting Power Strike (47156);
-- Mining Power Strike (7065);
-- Bow Quickdraw (41888) for Ranged, which has no Power Strike.
+**Attuned is a root:** it needs no other skill, so it can be a player's very first point at that shrine. The game's
+trees already have several roots each (Power Strike, and the Gatherers; Ranged has Quickdraw, Slowdraw and Feather
+Gatherer), and CustomSkillsAPI takes an empty list of what a slot needs. It's placed on the shrine beside the
+tree's other roots.
 
 **Not doubling vanilla skills:** the game already has these, so Runeforged's skills avoid them:
 - Ranged: Two-Shot and Three-Shot (more arrows), Arrow Gatherer;
@@ -80,7 +78,7 @@ needs that shrine's own tree.
 
 | Was | Becomes |
 | --- | --- |
-| Worthy sat after Heartcall in the Forging tree | Attuned sits after Forging Power Strike, as the other trees' Attuned sit after theirs |
+| Worthy sat after Heartcall in the Forging tree | Attuned is a root in every tree, needing nothing first |
 | Binding: Heartcall, then raise within 3 s | Attuning: the shrine ritual |
 | Thor: Heartcall, then raise to charge | Stormcaller: raise and hold for a second |
 | Heartcall on your own hammer empowered it for 10 s | Empowering comes with Stormcaller's charge; an uncharged hammer isn't empowered |
