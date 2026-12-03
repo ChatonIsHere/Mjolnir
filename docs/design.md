@@ -251,11 +251,18 @@ Bow, so its blades carry the runes and the rime.
 - **With Heimdall:** the full bridge high over the spawn, with its destinations, keeper and stranding rule (as built).
 - **Without Heimdall, the mini Bifrost:**
   - Held up, Hofund opens a circle on the ground round the holder, the size of Stormbreaker's Bifrost circles.
-  - Everyone standing in it is Hofund's company. The holder points at a destination and pulls the trigger: the
-    Bifrost column comes down on the circle and carries them all there.
-  - Pointing straight up and pulling sends them back: the column centres on where the circle was, and sets them
-    down round it.
+    Everyone standing in it is Hofund's company.
+  - Pointing straight up and sending takes them back: the column centres on where the circle was and sets them down
+    round it.
   - The circle closes after 60 s, or when the holder lets go of Hofund.
+- **Choosing where to go, in both modes: hold, point, release.**
+  - Hold the trigger: every destination shows as a beacon (a light pillar and its name), visible through walls and
+    terrain, for the holder alone. A beam runs along the blade.
+  - Point at one: it lights up.
+  - Let go of the trigger: everyone goes there. Letting go while pointing at nothing (or after lowering the sword)
+    cancels.
+  - On the ground, through-wall beacons matter: the destinations are usually behind hills and buildings. On the
+    bridge they help too, so both modes work the same way.
 
 ### 4a. How a weapon looks
 
@@ -539,6 +546,7 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 | A trail left by a creature, seen by one player | Ullr's hunt |
 | See-through outlines of creatures and players, for one player | Heimdall's sight |
 | A Bifrost circle on the ground that holds while open | Hofund's mini Bifrost |
+| Destination beacons (a light pillar and a name) seen through walls by one player, with a lit state | Hofund's aiming |
 | An earth shockwave that cracks the ground | Tremor |
 | A pulling line from a weapon to what it drags | Harpoon, Woodsman's Call |
 
