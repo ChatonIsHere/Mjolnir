@@ -16,7 +16,9 @@ Anything marked **Open** still needs a decision.
 - **Magic is a skill.** Each of the five skill shrines (Forging, Melee, Woodcutting, Ranged, Mining) has an
   **Attuned** skill. Attuned at a shrine lets you attune to that shrine's weapons and use their basic magic: throw and
   recall for the throwing weapons, and the basic enchantment for the rest.
-- **More skills branch off Attuned,** two levels deep, in each tree.
+- **More skills branch off Attuned,** two levels deep, in each tree. Each tree is complete on its own: attune at one
+  shrine and you can work up to every skill in its tree without touching another. The only skills outside that are
+  the smithing ones (Enchanter, Legendsmith), which belong to Forging.
 - **Weapons come in three tiers:**
 
   | Tier | What it is |
@@ -42,30 +44,34 @@ The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it,
 
 | Shrine | l1 (needs one vanilla skill first) | l2 | l3 |
 | --- | --- | --- | --- |
-| Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin, Heartcall empowering) | Enchanter: forge enchanted weapons | Legendsmith: forge legendary weapons, and counts as Attuned at every shrine for basic magic |
-| Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace (spears); Thor (lightning, for hammers and axes) | Vault, Harpoon (spears); Stormrider (flight, needs Thor) |
-| Woodcutting | Attuned: enchanted axes (whirling throw, recall) | Feller, Splitter | Timber, Woodsman's Call, Boomerang |
+| Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin, Heartcall empowering) | Stormcaller (hammer lightning); Enchanter (smithing) | Stormrider (flight, needs Stormcaller); Legendsmith (smithing, needs Enchanter) |
+| Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace | Vault, Harpoon |
+| Woodcutting | Attuned: enchanted axes (whirling throw, recall) | Feller, Splitter, Storm Edge (axe lightning) | Timber, Woodsman's Call, Boomerang |
 | Ranged | Attuned: enchanted bows (guided arrows, arrow recall) | Split Shot, Pinning Shot | Arrow Rain, Phase Shot |
 | Mining | Attuned: enchanted picks (thrown mining, recall) | Prospector's Sense, Shatter | Tremor, Deep Echo |
 
 **Costs:** Attuned 1 point, l2 skills 1 point, l3 skills 2 points. Enchanter costs 2 and Legendsmith 3: they're the
 gate to the whole economy.
 
-**Cross-tree links (deliberate):**
-- Thor is a Melee skill but charges hammers and axes, so Mjolnir's lightning needs Forging Attuned and Melee Thor.
-- Stormbreaker's charged chain needs Woodcutting Attuned and Melee Thor.
+**No cross-tree links.** Hammers and axes each have their own lightning: Stormcaller in Forging, Storm Edge in
+Woodcutting. They share code (one charge trait with a profile per class) but never a skill, so Mjolnir and
+Stormbreaker work separately.
+
+Forging holds two branches side by side: the hammer branch (Stormcaller, Stormrider) for fighters, and the smithing
+branch (Enchanter, Legendsmith) for smiths. A hammer fighter never needs the smithing branch.
 
 **Legendsmith:** it gives basic magic for every class, so a smith can test what they forge. Every skill past l1 still
 needs that shrine's own tree.
 
 **What each skill does:**
 - **Forging**
+  - **Stormcaller:** after Heartcall, raise an attuned hammer to the sky and lightning charges it, more the longer you
+    hold it up. Charged hits explode, chain, Thunderclap, share charge, and do lightning forging. (Today's Thor,
+    renamed.)
+  - **Stormrider:** spin a tasselled hammer to full, then thrust: flight, as now.
   - **Enchanter:** forge enchanted weapons (the enchanting rite, section 5).
   - **Legendsmith:** forge legendary weapons (the legendary rite).
 - **Melee**
-  - **Thor:** raise an attuned hammer or axe after Heartcall and lightning charges it. Charged hits explode, chain,
-    Thunderclap, and do lightning forging. This is Mjolnir's current Thor, moved.
-  - **Stormrider:** spin a tasselled hammer or strapped axe to full, then thrust: Thor flight, as now.
   - **Skewer:** a thrown spear pins a small creature where it lands (the stunnable ones, as hammer pinning) until you
     pull the spear out.
   - **Brace:** plant the spear butt-down and hold it pointing forward. A creature that runs onto it takes heavy
@@ -75,6 +81,8 @@ needs that shrine's own tree.
   - **Harpoon:** call the spear back while it's stuck in a creature. The creature is dragged toward you, or you
     toward it if it's too heavy.
 - **Woodcutting**
+  - **Storm Edge:** raise an attuned axe to the sky and lightning charges it, as Stormcaller does a hammer. A charged
+    hit chains lightning through nearby creatures, and a charged throw crackles through every tree it fells.
   - **Feller:** a hard throw through a standing tree fells it the way the axe was going and flies on, up to three
     trees a throw (what Stormbreaker does today).
   - **Splitter:** a thrown hit on a log splits it, as a felling strike would.
@@ -212,7 +220,6 @@ Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendar
   - a wooden Handle Medium Straight, shorter than the Rod Long it uses now;
   - the handle stays wood, nothing turns it mythril;
   - the blade goes on the other side slot, so the hammer head faces the right way (confirm in game);
-  - it can take a tassel (a strap) for Stormrider.
 - **Gungnir:** made from a mundane spear with a mythril head, no longer from a loose spear head and a rod. Only
   Gungnir can be attuned among spears made that way; other spears need the enchanting rite first.
 - **Hofund:** it's never thrown, so it doesn't need throw or recall magic. Like every magical weapon, its owner
@@ -223,7 +230,7 @@ Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendar
 
 A rite takes three things:
 1. items laid on an anvil (within 1.2 m of it, close together);
-2. a strike from an attuned hammer that is charged: empowered by Heartcall, or charged by Thor;
+2. a strike from an attuned hammer that is charged: empowered by Heartcall, or charged by Stormcaller;
 3. conditions that must hold at that moment.
 
 When they all hold, lightning forges the items into the result. When one fails, the strike fizzles: a spark and a
@@ -234,7 +241,7 @@ dull clang, and the server log and the smith's game say what's missing.
 | Enchanting | A mundane weapon, plus a Crystal Shard Blue (**Open:** the right cost) | Enchanter | Any anvil, under open sky |
 | Legendary | The legendary's base parts or weapon, plus a forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
 | Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
-| Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Thor | Any anvil |
+| Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
 **Forge cores:** the combat trials' rewards. The game's trial rewards appear to be **Smelter Gem 1, 2 and 3**, one per
 trial tier, used to upgrade the smelter. **Open:** confirm these are the cores you mean. If they are, spending one on
@@ -265,7 +272,7 @@ So a weapon shows what it can do, and what you can do with it.
 | Rune | Meaning | Property |
 | --- | --- | --- |
 | ᚱ Raidho | journey | Throw and recall |
-| ᚦ Thurisaz | Thor | Lightning (Thor charge, chain, Stream) |
+| ᚦ Thurisaz | thunder | Lightning (Stormcaller, Storm Edge, chain, Stream) |
 | ᛖ Ehwaz | horse | Stormrider flight, Vault |
 | ᛏ Tiwaz | Tyr, true aim | Homing, Never misses |
 | ᛉ Algiz | protection | Brace |
@@ -397,8 +404,8 @@ biggest refactor; it touches nearly every server file.
    - today's weapons rebuilt as definitions.
 
    Tests: the existing rover recipes, ported.
-2. **Skills and attunement:** the five Attuned skills and the tree layout above; the shrine ritual; Thor and
-   Stormrider moved to Melee.
+2. **Skills and attunement:** the five Attuned skills and the tree layout above; the shrine ritual; Thor renamed Stormcaller, and
+   Storm Edge split off for axes.
 3. **Rites and tiers:**
    - mundane spears;
    - the enchanting rite;
