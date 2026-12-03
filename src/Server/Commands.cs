@@ -86,7 +86,8 @@ public static class Commands
         if (handlePart == null || headPart?.Insert == null) return "Couldn't spawn the parts.";
         // A spear head only goes on as Gungnir's forging puts it.
         bool joined = Join(handlePart, headPart) || Join(headPart, handlePart)
-            || (Recipes.IsSpearHead(headHash) && Gungnir.Fuse(handlePart, headPart));
+            || (Recipes.IsSpearHead(headHash) && Gungnir.Fuse(handlePart, headPart))
+            || JoinAnywhere(handlePart, headPart);
         if (!joined)
             return $"Spawned the parts, but couldn't join them. Head: {Describe(headPart)}. Handle: {Describe(handlePart)}.";
         var top = handlePart.GetTopLevel().Pickup;
@@ -349,14 +350,28 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, "goto");
 
     [ServerOnly]
-    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound. hofund: a gold Great Sword Blade on a Large Guard TShape (a sword, never bound).")]
+    [Command("unique", "Put a finished legendary hammer in the player's empty hand, bound to them: mjolnir (mythril Hammer Head on a mythril Handle Medium Straight, tasselled) or stormbreaker (mythril Metal Hammer Head on a Rod Long, with a mythril Axe Head GreatCurve on a Craft Piece Side 2Way) or gungnir (a mythril Spear Head Standard on a Rod Long). It replaces any hammer they had bound. hofund: a gold Great Sword Blade in a gold Large Guard TShape on a Handle Large Standard (a sword, never bound).")]
     private static string Unique(Player player, string which)
     {
         string kind = which.Trim().ToLowerInvariant();
         if (kind == "hofund")
         {
-            string sword = Give(player, "23552", "63886", "Gold");
-            return _lastGiven == null ? sword : $"{player.UserInfo.Username} holds Hofund: hold it straight up over your head to open the Bifrost.";
+            // A sword is built from its handle (which is what hits: the game's ImpactTool is on it): the guard on the
+            // handle, the blade in the guard.
+            string sword = Give(player, "43252", "23552", "Gold");
+            var hilt = _lastGiven;
+            if (hilt == null) return sword;
+            Alta.Crafting.CraftingPart guard = null;
+            foreach (var slot in hilt.CraftingPart.Slots)
+                if (slot.ConnectedPart != null) guard = slot.ConnectedPart;
+            var blade = SpawnHelper.Spawn(63886u, SpawnData.Default, (Alta.Chunks.Chunk)null, hilt.transform.position + Vector3.up * 0.4f, Quaternion.identity);
+            var bladePart = blade?.CommonPickup?.CraftingPart;
+            if (blade != null)
+                foreach (var forged in blade.GetComponentsInChildren<Alta.Blacksmithing.ForgedModel>())
+                    if (!forged.IsDone) forged.ForceComplete(isPlayingEffects: false);
+            if (guard == null || bladePart == null || !Metal(blade, "Gold") || !Join(guard, bladePart))
+                return $"Couldn't put the blade on. Guard: {(guard == null ? "none" : Describe(guard))}.";
+            return $"{player.UserInfo.Username} holds Hofund: hold it straight up over your head to open the Bifrost.";
         }
         bool storm = kind == "stormbreaker", spear = kind == "gungnir";
         if (!storm && !spear && kind is not ("mjolnir" or "true mjolnir")) return "mjolnir, stormbreaker, gungnir or hofund";
@@ -879,6 +894,15 @@ public static class Commands
         if (part.Insert == null) return false;
         foreach (var slot in into.Slots)
             if (!slot.IsUsed && slot.Supports(part.Insert.Type) && slot.TryConnect(part, true)) return true;
+        return false;
+    }
+
+    // Any free slot that takes it, by the game's own connect: a sword handle's guard slot names no type to match.
+    private static bool JoinAnywhere(Alta.Crafting.CraftingPart into, Alta.Crafting.CraftingPart part)
+    {
+        if (part.Insert == null) return false;
+        foreach (var slot in into.Slots)
+            if (!slot.IsUsed && slot.TryConnect(part, true)) return true;
         return false;
     }
 
