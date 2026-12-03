@@ -5,7 +5,7 @@ using Alta.Networking;
 using Alta.Pathfinding;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Heavy hammers knock what they hit back, by weight (metals included), less for big creatures. Creatures slide on
 // the server with their walker held, stopping at walls and ledges; players (PvP) are moved by their own game.

@@ -44,15 +44,15 @@ jobs:
           n=$(git ls-remote --tags origin "refs/tags/v$p*" | sed "s|.*/v$p||" | sort -n | tail -1)
           echo "VERSION=$p$(( ${n:-0} + 1 ))" >> "$GITHUB_ENV"
       - shell: bash
-        run: dotnet build Mjolnir.slnx -c Release "-p:GameDir=$GITHUB_WORKSPACE/att-stubs" ${VERSION:+"-p:Version=$VERSION"}
+        run: dotnet build Runeforged.slnx -c Release "-p:GameDir=$GITHUB_WORKSPACE/att-stubs" ${VERSION:+"-p:Version=$VERSION"}
       - uses: actions/upload-artifact@v4
         with:
-          name: Mjolnir
+          name: Runeforged
           path: |
-            bin/Release/Mjolnir.Client.dll
-            bin/Release/Mjolnir.Server.dll
+            bin/Release/Runeforged.Client.dll
+            bin/Release/Runeforged.Server.dll
       - if: env.VERSION != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v$VERSION" bin/Release/Mjolnir.Client.dll bin/Release/Mjolnir.Server.dll --target "$GITHUB_SHA" --title "Mjolnir $VERSION" --generate-notes
+        run: gh release create "v$VERSION" bin/Release/Runeforged.Client.dll bin/Release/Runeforged.Server.dll --target "$GITHUB_SHA" --title "Runeforged $VERSION" --generate-notes

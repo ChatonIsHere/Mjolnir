@@ -1,7 +1,7 @@
 using HarmonyLib;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Carrying our own body (the Bifrost lift, Thor flight). A forced-locomotion move doesn't stick: walking's character
 // controller ignores it and puts the body back each frame. So while carried, a walking modifier turns off walking's

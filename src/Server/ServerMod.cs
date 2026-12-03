@@ -9,11 +9,11 @@ using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(Mjolnir.ServerMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
+[assembly: MelonInfo(typeof(Runeforged.ServerMod), "Runeforged", Runeforged.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Runeforged")]
 [assembly: MelonGame("Alta", "A Township Tale")]
 [assembly: MelonAdditionalDependencies("CustomSkillsAPI", "Runeworks.Server")]
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The server build. It does nothing in a client process: install Mjolnir.Client there.
 public class ServerMod : MelonMod
@@ -50,7 +50,7 @@ public class ServerMod : MelonMod
         Core.Init(LoggerInstance, HarmonyInstance);
         if (!IsServer)
         {
-            LoggerInstance.Warning("This is Mjolnir's server build, in a client: it does nothing here. Install Mjolnir.Client.");
+            LoggerInstance.Warning("This is Runeforged's server build, in a client: it does nothing here. Install Runeforged.Client.");
             return;
         }
         Config.Init();
@@ -79,7 +79,7 @@ public class ServerMod : MelonMod
         Core.Patch(AccessTools.Method(typeof(Pickup), nameof(Pickup.DockInto)), "Docks",
             typeof(ServerMod), prefix: nameof(Docking));
         Alta.Console.CommandService.CommandCollection.Collect(Assembly.GetExecutingAssembly());
-        LoggerInstance.Msg($"Mjolnir {Core.Version} (server).");
+        LoggerInstance.Msg($"Runeforged {Core.Version} (server).");
     }
 
     private static void AgentSpawned(Agent __instance) => Targets.Spawned(__instance);

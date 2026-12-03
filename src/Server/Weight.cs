@@ -1,4 +1,4 @@
-namespace Mjolnir;
+namespace Runeforged;
 
 // Anyone can take hold of a bound hammer, but only its owner can move it: while only other players hold it, the server
 // keeps it kinematic. The game syncs that to every client, so their hands can't shift it either.

@@ -1,6 +1,6 @@
 using MelonLoader;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Which players (PvP on) a hammer will home on, lock onto or chain to.
 internal enum PlayerTargets
@@ -136,7 +136,7 @@ internal static class Config
 
     public static void Init()
     {
-        _cat = MelonPreferences.CreateCategory("Mjolnir");
+        _cat = MelonPreferences.CreateCategory("Runeforged");
         _throwSpeed = Entry("ThrowSpeed", 4.5f, "Release speed (m/s) that counts as a throw. Slower is a normal drop or toss.");
         _maxThrowSpeed = Entry("MaxThrowSpeed", 25f, "The client reports release speed, so it's capped at this (m/s).");
         _freeFlight = Entry("FreeFlightSeconds", 10f, "How long (s) a throw flies without gravity when it finds no target.");
@@ -169,7 +169,7 @@ internal static class Config
         _unseenDegrees = Entry("UnseenDegrees", 60f, "Further than this (degrees) from where the caller looks, a called hammer is out of their sight.");
         _recallJump = Entry("RecallJumpMeters", 250f, "Called from further than this, it jumps to near the caller at once: it couldn't fly there in time.");
         _odinCone = Entry("OdinConeDegrees", 15f, "Odin mode: a call goes to the bound hammer the arm (head to hand) points at, within this many degrees.");
-        _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Mjolnir's admin tablet app and Odin mode.");
+        _adminRoles = _cat.CreateEntry("AdminRoles", "owner, admin", description: "Roles in TavernLib's users.json that get Runeforged's admin tablet app and Odin mode.");
         _bindStrike = Entry("BindStrikeSeconds", 0.95f, "Binding: how far into the bind sound the bolt (and the binding) comes.");
         _chargeStrike = Entry("ChargeStrikeSeconds", 0.6f, "Thor: how far into the charge sound the first bolt comes.");
         _catchLead = Entry("CatchLeadSeconds", 1.7f, "A call: how far into the catch sound the catch is; it starts that long before the hammer's due.");

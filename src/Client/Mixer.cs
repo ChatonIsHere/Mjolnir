@@ -4,9 +4,9 @@ using System.Threading;
 using MelonLoader;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
-// Mjolnir's own sounds, played through Windows (the game's Unity audio is off and Wwise needs its own banks). Each
+// Runeforged's own sounds, played through Windows (the game's Unity audio is off and Wwise needs its own banks). Each
 // follows its hammer with distance fade and pan; a background thread mixes ahead so hitches don't cut it up.
 internal static class Mixer
 {
@@ -44,8 +44,8 @@ internal static class Mixer
 
     public static void Init()
     {
-        var c = MelonPreferences.CreateCategory("MjolnirClient", "Mjolnir (client)");
-        _volume = c.CreateEntry("SoundVolume", 0.8f, description: "Mjolnir's own sounds: 0 (off) to 1.");
+        var c = MelonPreferences.CreateCategory("RuneforgedClient", "Runeforged (client)");
+        _volume = c.CreateEntry("SoundVolume", 0.8f, description: "Runeforged's own sounds: 0 (off) to 1.");
         _device = c.CreateEntry("SoundDevice", "", description: "Play them on this device (part of its name); empty: the Windows default.");
     }
 
@@ -76,7 +76,7 @@ internal static class Mixer
     {
         if (_thread != null) return;
         _running = true;
-        _thread = new Thread(Run) { IsBackground = true, Name = "Mjolnir sound" };
+        _thread = new Thread(Run) { IsBackground = true, Name = "Runeforged sound" };
         _thread.Start();
     }
 
@@ -138,7 +138,7 @@ internal static class Mixer
     private static short[] Clip(SoundId id)
     {
         if (Clips.TryGetValue(id, out var samples)) return samples;
-        using var stream = typeof(Mixer).Assembly.GetManifestResourceStream($"Mjolnir.Sounds.{id.ToString().ToLowerInvariant()}.pcm");
+        using var stream = typeof(Mixer).Assembly.GetManifestResourceStream($"Runeforged.Sounds.{id.ToString().ToLowerInvariant()}.pcm");
         if (stream == null)
         {
             Core.Log.Warning($"No {id} sound built in.");
@@ -160,7 +160,7 @@ internal static class Mixer
         try
         {
             output = WaveOut.Open(Rate, 2, _device.Value);
-            Core.Log.Msg($"Mjolnir's sounds play on {output.Name}.");
+            Core.Log.Msg($"Runeforged's sounds play on {output.Name}.");
             while (_running)
             {
                 output.Reap();
@@ -178,7 +178,7 @@ internal static class Mixer
         catch (Exception e)
         {
             _off = true;
-            Core.Log.Warning($"Mjolnir's sounds are off: {e.Message}");
+            Core.Log.Warning($"Runeforged's sounds are off: {e.Message}");
         }
         finally
         {

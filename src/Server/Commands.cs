@@ -4,9 +4,9 @@ using Alta.Console;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
-[Module("mjolnir", "Mjolnir: bound, thrown and recalled hammers")]
+[Module("runeforged", "Runeforged: enchanted and legendary weapons")]
 public static class Commands
 {
     [ServerOnly]
@@ -14,7 +14,7 @@ public static class Commands
     private static string Status()
     {
         var s = new StringBuilder();
-        s.Append($"Mjolnir {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
+        s.Append($"Runeforged {Core.Version}. Skill {(Skill.Instance != null ? $"in the Forging tree ({Skill.SlotHash})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
             .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Binding.Count} bindings being made, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
@@ -35,7 +35,7 @@ public static class Commands
     private static string Debug(bool on)
     {
         Config.Debug = on;
-        return $"Mjolnir debug {(on ? "on" : "off")}.";
+        return $"Runeforged debug {(on ? "on" : "off")}.";
     }
 
     [ServerOnly]

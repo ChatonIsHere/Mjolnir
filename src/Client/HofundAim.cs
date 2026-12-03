@@ -1,7 +1,7 @@
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Holding Hofund on the Bifrost bridge (the server says when): a beam runs along the blade, and the destination it points
 // at lights up, for us alone. Pull the trigger to send everyone on the bridge there; point the sword straight up (a gold
@@ -116,7 +116,7 @@ internal static class HofundAim
     {
         if (_beam == null)
         {
-            var go = new GameObject("Mjolnir Hofund beam");
+            var go = new GameObject("Runeforged Hofund beam");
             Object.DontDestroyOnLoad(go);
             _beam = go.AddComponent<LineRenderer>();
             _beam.material = new Material(Shader.Find("Sprites/Default"));

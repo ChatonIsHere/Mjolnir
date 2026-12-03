@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Alta.Chunks;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // A flying hammer goes where no player is, and the game saves anything that moves into an unloaded chunk away into
 // it. So while it flies, and for LeashSeconds after it lands, the chunk it's in and the one it's moving into are kept

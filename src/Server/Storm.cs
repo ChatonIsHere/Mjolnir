@@ -7,7 +7,7 @@ using Alta.Networking;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The weather, from calebv2's TownRain if the server has it (optional): Thor's lightning is stronger in a storm.
 // TownRain keeps its storm in private fields, so they're read by name; if a version renames them, its public

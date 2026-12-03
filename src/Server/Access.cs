@@ -3,7 +3,7 @@ using System.Collections;
 using System.Reflection;
 using HarmonyLib;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Who is an admin: a player with one of Config.AdminRoles in TavernLib's users.json, read by reflection so Mjolnir
 // doesn't need TavernLib. Without TavernLib nobody is.
@@ -20,7 +20,7 @@ internal static class Access
         {
             _looked = true;
             _getRoles = AccessTools.TypeByName("TavernLib.ModdingApi.Roles")?.GetMethod("GetRoles", new[] { typeof(string) });
-            if (_getRoles == null) Core.Log.Warning("TavernLib's Roles not found: nobody is a Mjolnir admin.");
+            if (_getRoles == null) Core.Log.Warning("TavernLib's Roles not found: nobody is a Runeforged admin.");
         }
         if (_getRoles == null) return false;
         try

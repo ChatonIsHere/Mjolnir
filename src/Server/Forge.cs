@@ -2,7 +2,7 @@ using System;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Forging Stormbreaker: under open sky, a charged mythril Metal Hammer Head on a Rod Long strikes a mythril Axe Head
 // GreatCurve lying on an anvil with a Craft Piece Side 2Way or 4Way beside it, and lightning fuses them on: the piece onto the

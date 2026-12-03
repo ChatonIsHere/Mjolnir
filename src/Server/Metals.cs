@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // A bound hammer's weight (item weight times material weight, as arrows use) sets its speed and knockback; the
 // game's own metal damage still applies. The head's metal also sets how fast Thor's charge builds.

@@ -4,7 +4,7 @@ using HarmonyLib;
 using Alta.Networking.Scripts.Player;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The Mjolnir skill itself does nothing on unlock: the server checks who owns it when they bind, throw or recall.
 public class MjolnirSkill : ProfessionSkill
@@ -99,7 +99,7 @@ internal static class Skill
     });
 
     // The orb's glyph, embedded in the mod. Null (the game's fallback) if it won't load.
-    private static Texture2D Glyph() => Picture("Mjolnir.Glyph.png", "Glyph_Mjolnir");
+    private static Texture2D Glyph() => Picture("Runeforged.Glyph.png", "Glyph_Runeforged");
 
     // The practice area's pictures, in order. Any that won't load are left out.
     private static Sprite[] PracticePictures()
@@ -107,7 +107,7 @@ internal static class Skill
         var sprites = new List<Sprite>();
         for (int i = 1; i <= 2; i++)
         {
-            var texture = Picture($"Mjolnir.Practice{i}.png", $"Mjolnir_Practice{i}");
+            var texture = Picture($"Runeforged.Practice{i}.png", $"Runeforged_Practice{i}");
             if (texture == null) continue;
             var sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), texture.width);
             sprite.name = texture.name;

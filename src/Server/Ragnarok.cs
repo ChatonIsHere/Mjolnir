@@ -3,7 +3,7 @@ using System.Text;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Ragnarok: an event an admin starts and stops from the tablet. A storm sets in (Thor's lightning stronger, charging
 // faster), the legendary hammers glow with a charge that doesn't fade, and waves of creatures come down on bolts of
@@ -192,7 +192,7 @@ internal static class Ragnarok
         {
             if (_noHeimdall) return;
             _noHeimdall = true;
-            Core.Log.Msg($"Ragnarok: Heimdall didn't say it ({why}); the Mjolnir app shows it.");
+            Core.Log.Msg($"Ragnarok: Heimdall didn't say it ({why}); the Runeforged app shows it.");
         });
     }
 

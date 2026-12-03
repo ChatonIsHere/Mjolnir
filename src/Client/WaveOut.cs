@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Playback through Windows' own wave API (winmm), as Heimdall plays its voice. The game plays its sound through Wwise
 // with Unity's audio switched off, so a Unity AudioSource never plays. Each Write queues one buffer with the driver;

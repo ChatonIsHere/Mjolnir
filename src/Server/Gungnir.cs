@@ -2,7 +2,7 @@ using Alta.Blacksmithing;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Forging Gungnir. The game has spear heads but no way to put one on anything (their insert has no type), so it's
 // done with lightning: strike a spear head and a Rod Long lying together on an anvil with your Thor-charged hammer,

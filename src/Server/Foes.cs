@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Who is fighting whom, so a hammer only homes on a player once there's a fight: its owner (or thrower) has hit them,
 // or they've hit its owner, within CombatSeconds. Every tool hit between players reaches the server (the victim's own

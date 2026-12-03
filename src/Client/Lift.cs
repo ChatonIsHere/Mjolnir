@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Stormbreaker's Bifrost carries you: up the column before the swap, and lowered from as high at the other end (the
 // same as Heimdall's teleports). Carry moves our body so that it sticks and nothing counts as a fall.

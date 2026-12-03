@@ -1,7 +1,7 @@
 using MelonLoader;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The player's own settings, in the client's MjolnirClient preferences and on the Mjolnir tablet app. They only change
 // this player's own experience: how calling works for them (the server is told) and what they feel in their hands.
@@ -15,7 +15,7 @@ internal static class Settings
 
     public static void Init()
     {
-        _cat = MelonPreferences.GetCategory("MjolnirClient") ?? MelonPreferences.CreateCategory("MjolnirClient", "Mjolnir (client)");
+        _cat = MelonPreferences.GetCategory("RuneforgedClient") ?? MelonPreferences.CreateCategory("RuneforgedClient", "Runeforged (client)");
         _doubleGrip = _cat.CreateEntry("DoubleGripCall", true, description: "Call your hammer from anywhere with a quick grip and let go, then grip and hold (if the server allows it).");
         _callRumble = _cat.CreateEntry("CallRumble", true, description: "Feel your hammer coming in the calling hand: two pulses, then a rumble that grows until the catch.");
         _spinRumble = _cat.CreateEntry("SpinRumble", true, description: "Feel the pulses as a strapped hammer spins up.");

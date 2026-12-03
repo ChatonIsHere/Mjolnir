@@ -1,7 +1,7 @@
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 internal static class Heads
 {

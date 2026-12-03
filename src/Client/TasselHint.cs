@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Tying a tassel on looks like crafting: holding your untasselled bound hammer in one hand and a Rope Clump in the
 // other, the game's own snap line runs from the rope to the end of the handle as it comes near, with the game's joint
@@ -64,7 +64,7 @@ internal static class TasselHint
         var colour = active ? settings.ActiveLineColor : settings.NormalLineColor;
         if (_end == null)
         {
-            _end = new GameObject("Mjolnir tassel point").transform;
+            _end = new GameObject("Runeforged tassel point").transform;
             _glow = Glow(hammer);
             if (_glow != null) _glow.transform.SetParent(_end, false);
         }

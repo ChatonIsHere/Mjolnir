@@ -2,26 +2,26 @@
 
   <!-- The client build: shows the skill and the server's flight. It decides nothing. -->
   <PropertyGroup>
-    <AssemblyName>Mjolnir.Client</AssemblyName>
+    <AssemblyName>Runeforged.Client</AssemblyName>
     <DefineConstants>$(DefineConstants);CLIENT</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Include="src\Client\**\*.cs" />
-    <!-- Mjolnir's own sounds: raw 16-bit mono PCM at 44.1 kHz, made from assets/sounds/source with ffmpeg
+    <!-- Runeforged's own sounds: raw 16-bit mono PCM at 44.1 kHz, made from assets/sounds/source with ffmpeg
          (ffmpeg -i bind.mp3 -ac 1 -ar 44100 -f s16le bind.pcm). -->
-    <EmbeddedResource Include="assets\sounds\*.pcm" LogicalName="Mjolnir.Sounds.%(Filename).pcm" />
+    <EmbeddedResource Include="assets\sounds\*.pcm" LogicalName="Runeforged.Sounds.%(Filename).pcm" />
     <!-- The admin app's icon on the tablet wheel. -->
-    <EmbeddedResource Include="assets\icon-128.png" LogicalName="Mjolnir.Tablet.png" />
+    <EmbeddedResource Include="assets\icon-128.png" LogicalName="Runeforged.Tablet.png" />
     <!-- The Dox Box bubble's golden swirl, shared by all Dox Box mods (DoxBox.cs). -->
-    <EmbeddedResource Include="assets\doxbox-128.png" LogicalName="Mjolnir.DoxBox.png" />
+    <EmbeddedResource Include="assets\doxbox-128.png" LogicalName="Runeforged.DoxBox.png" />
     <!-- Optional at run time (the admin app). Put TabletUILib-PC.dll (1.2.0 or later) from its releases in lib/ as
          TabletUILib.dll. -->
     <!-- The game's audio (AudioManager is a SingletonBehaviour). -->
     <Reference Include="Alta.Singletons" HintPath="$(Managed)Alta.Singletons.dll" Private="false" />
     <!-- The game's crafting settings (GlobalSettings<PickupTypeSettings>): the snap line shown for tying a tassel. -->
     <Reference Include="Alta.Global.Runtime" HintPath="$(Managed)Alta.Global.Runtime.dll" Private="false" />
-    <!-- Runeworks, the shared effects library (required): Mjolnir's lightning and the open-sky check. -->
+    <!-- Runeworks, the shared effects library (required): Runeforged's lightning and the open-sky check. -->
     <Reference Include="Runeworks.Client" HintPath="lib\Runeworks.Client.dll" Private="false" />
     <Reference Include="TabletUILib" HintPath="lib\TabletUILib.dll" Private="false" />
   </ItemGroup>

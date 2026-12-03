@@ -1,7 +1,7 @@
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Conduction: Thor's lightning carries through water and metal. Whatever stands in water, is out under open sky in
 // falling rain or snow (TownRain), or is a player holding metal conducts: a chain leaps further on from it, and it

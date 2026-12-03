@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // What spinning looks like: while a hand circles a strapped hammer, the hammer is drawn whirling round the hand on
 // its strap, faster the more it's spun up. The real one stays in the hand, hidden; a copy of its meshes does the
@@ -131,7 +131,7 @@ internal static class SpinView
         w.Head = t.InverseTransformDirection(toHead).normalized;
         w.Side = Vector3.Cross(w.Head, Mathf.Abs(w.Head.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
         w.End = t.InverseTransformPoint(end);
-        w.Copy = new GameObject("Mjolnir spin");
+        w.Copy = new GameObject("Runeforged spin");
         foreach (var part in PartsOf(top.CraftingPart))
             foreach (var r in part.GetComponentsInChildren<Renderer>())
             {

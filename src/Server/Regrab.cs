@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Grippy (a client-only sliding-grip mod) re-reports a slid grip as a drop and a grab of the same item by the same
 // hand. Its client marks the drop first (Wire Regrab), and that release isn't a throw, a trial throw or the end of an

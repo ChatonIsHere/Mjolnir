@@ -7,7 +7,7 @@ using Alta.Networking;
 using Runeworks;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Stormbreaker's Bifrost: two circles, round its owner and round itself, swap their players, creatures and loose
 // items under a rainbow column. Players are carried up and lowered; the hammer then flies to its owner's hand.

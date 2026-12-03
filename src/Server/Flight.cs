@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The bound hammer's flight, all on the server. Every physics step a flying hammer's velocity is steered toward
 // its goal with a capped acceleration, so it curves smoothly from wherever it's heading, slows when it overshoots and
@@ -571,7 +571,7 @@ internal static class Flight
     {
         var caller = b.Caller;
         var pc = caller?.PlayerController;
-        if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(caller) || b.CallerHand == null)
+        if (pc == null || !pc.IsAlive || !Runeforged.Recall.Playing(caller) || b.CallerHand == null)
         {
             Stop(b);
             return;
@@ -875,7 +875,7 @@ internal static class Flight
     {
         var thrower = b.Thrower;
         var pc = thrower?.PlayerController;
-        if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(thrower)) return false;
+        if (pc == null || !pc.IsAlive || !Runeforged.Recall.Playing(thrower)) return false;
         Controller hand = !pc.RightController.Interactor.IsInteracting ? pc.RightController
             : !pc.LeftController.Interactor.IsInteracting ? pc.LeftController : null;
         if (hand == null) return false;

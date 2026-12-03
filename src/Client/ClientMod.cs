@@ -6,12 +6,12 @@ using HarmonyLib;
 using MelonLoader;
 using UnityEngine;
 
-[assembly: MelonInfo(typeof(Mjolnir.ClientMod), "Mjolnir", Mjolnir.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Mjolnir")]
+[assembly: MelonInfo(typeof(Runeforged.ClientMod), "Runeforged", Runeforged.Core.Version, "ChatonIsHere", "https://github.com/ChatonIsHere/Runeforged")]
 [assembly: MelonGame("Alta", "A Township Tale")]
 [assembly: MelonAdditionalDependencies("CustomSkillsAPI", "Runeworks.Client")]
 [assembly: MelonOptionalDependencies("TabletUILib", "Grippy")]
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The client build. It shows the skill in the tree and the server's flight as the server flies it, and the admin app
 // when the server says so. It decides nothing; it tells the server only which hands hold something, and an admin's
@@ -26,7 +26,7 @@ public class ClientMod : MelonMod
         Core.Init(LoggerInstance, HarmonyInstance);
         if (IsServer)
         {
-            LoggerInstance.Warning("This is Mjolnir's client build, on a server: it does nothing here. Install Mjolnir.Server.");
+            LoggerInstance.Warning("This is Runeforged's client build, on a server: it does nothing here. Install Runeforged.Server.");
             return;
         }
         Skill.Register();
@@ -39,7 +39,7 @@ public class ClientMod : MelonMod
         Core.Patch(AccessTools.Method(typeof(NetworkRigidbody), nameof(NetworkRigidbody.LerpAuthorityFromClient)), "Flight",
             typeof(FlightView), prefix: nameof(FlightView.Lerp));
         Carry.Patch();
-        LoggerInstance.Msg($"Mjolnir {Core.Version} (client).");
+        LoggerInstance.Msg($"Runeforged {Core.Version} (client).");
     }
 
     // Every mod has loaded by now, so Grippy can be found if it's there.
@@ -150,8 +150,8 @@ public class ClientMod : MelonMod
             case WireKind.Admin:
                 if (m.On == _admin) break;
                 _admin = m.On;
-                Core.Log.Msg(m.On ? (_tablet ? "You're a Mjolnir admin here: the admin pages are in the Mjolnir app on your tablet (Dox Box bubble)." : "You're a Mjolnir admin here; install TabletUILib for the admin app.")
-                    : "You're not a Mjolnir admin here.");
+                Core.Log.Msg(m.On ? (_tablet ? "You're a Runeforged admin here: the admin pages are in the Runeforged app on your tablet (Dox Box bubble)." : "You're a Runeforged admin here; install TabletUILib for the admin app.")
+                    : "You're not a Runeforged admin here.");
                 if (_tablet) TabletAdmin(m.On);
                 break;
             case WireKind.Odin:
@@ -203,28 +203,28 @@ public class ClientMod : MelonMod
 
     // Apart, so AdminTablet (and TabletUILib) only load when TabletUILib is installed.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void TabletAdmin(bool on) => MjolnirTablet.Admin(on);
+    private static void TabletAdmin(bool on) => Tablet.Admin(on);
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void TabletRegister() => MjolnirTablet.Register();
+    private static void TabletRegister() => Tablet.Register();
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void TabletMessage(WireMessage m)
     {
         switch ((WireKind)m.Kind)
         {
-            case WireKind.Odin: MjolnirTablet.Odin(m.On); break;
-            case WireKind.List: MjolnirTablet.List((int)m.Entity); break;
-            case WireKind.Row: MjolnirTablet.Add(m.Text); break;
+            case WireKind.Odin: Tablet.Odin(m.On); break;
+            case WireKind.List: Tablet.List((int)m.Entity); break;
+            case WireKind.Row: Tablet.Add(m.Text); break;
             case WireKind.Note:
-                if (m.On) MjolnirTablet.Event(m.Text);
-                else MjolnirTablet.Note(m.Text);
+                if (m.On) Tablet.Event(m.Text);
+                else Tablet.Note(m.Text);
                 break;
         }
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void TabletClear() => MjolnirTablet.Clear();
+    private static void TabletClear() => Tablet.Clear();
 
     public override void OnSceneWasLoaded(int buildIndex, string sceneName)
     {

@@ -4,7 +4,7 @@ using Alta.Networking;
 using Alta.Networking.Scripts.Player;
 using Alta.Serialization;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 internal enum WireKind : uint
 {
@@ -39,7 +39,7 @@ internal enum WireKind : uint
     Act = 12,
     // Server to client: a line for the admin tablet (what happened, or why not); On: news for everyone (Ragnarok).
     Note = 13,
-    // Server to client: one of Mjolnir's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
+    // Server to client: one of Runeforged's own sounds (Level: which SoundId) on this hammer, from Millis into it (On),
     // or stop it (not On).
     Sound = 14,
     // Client to server: Grippy (a client-only sliding-grip mod) is about to re-report this hand's grip on the item
@@ -109,7 +109,7 @@ internal enum HammerFlags : uint
     Rider = 32,
 }
 
-// Mjolnir's own sounds. Each is timed against what it goes with, which the server holds back to match.
+// Runeforged's own sounds. Each is timed against what it goes with, which the server holds back to match.
 internal enum SoundId : uint
 {
     // From the raise to the sky; the bolt and the binding come BindStrikeSeconds in.
@@ -178,7 +178,7 @@ internal static class Wire
         Core.Guard("wire send", () => sync.SendToPlayer(to, new WireMessage { Kind = (uint)kind, Entity = entity, On = on, Text = text, Level = level, Millis = millis }));
     }
 
-    // Server: start (from millis in) or stop one of Mjolnir's sounds on a hammer, for everyone.
+    // Server: start (from millis in) or stop one of Runeforged's sounds on a hammer, for everyone.
     public static void Sound(SoundId id, uint entity, bool on, float fromSeconds = 0f)
     {
         uint millis = (uint)Math.Min(4095, Math.Max(0, (int)(fromSeconds * 1000f)));

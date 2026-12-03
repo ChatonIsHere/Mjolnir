@@ -3,7 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using MelonLoader;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // What both builds share: the log, and patching that warns instead of failing.
 internal static class Core

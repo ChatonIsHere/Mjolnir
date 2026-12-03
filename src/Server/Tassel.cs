@@ -2,7 +2,7 @@ using System;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The tassel: a Rope Clump held to the end of a held bound hammer's handle, away from the head, and let go of there ties
 // on (short and medium handles), as the game's own attachments do. The owner's game shows the game's own snap line while

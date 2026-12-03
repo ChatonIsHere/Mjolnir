@@ -1,7 +1,7 @@
 using Alta.Woodcutting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Clear-cutting: a thrown Stormbreaker fells the standing trees in its path. Its trunk is chopped through on the far
 // side, so it falls the way the axe was going, and the axe flies on, a little slower, up to Most trees a throw.

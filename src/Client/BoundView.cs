@@ -4,7 +4,7 @@ using Alta.Crafting;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Bound hammers here, from the server's State messages: each gets the scorched knot on its head, glowing with
 // Thor's charge, and a tassel if it has one. All drawn as children of the hammer, so they go with it.
@@ -209,7 +209,7 @@ internal static class BoundView
         var probe = end - toHand * 0.03f + side * 0.2f;
         var touch = grip.ClosestPoint(probe);
         float radius = ((touch - probe).sqrMagnitude < 0.0001f ? 0.018f : Mathf.Clamp(0.2f - Vector3.Distance(probe, touch), 0.008f, 0.04f)) + 0.003f;
-        var go = new GameObject("Mjolnir tassel");
+        var go = new GameObject("Runeforged tassel");
         go.transform.SetParent(handle, false);
         go.transform.position = end - toHand * 0.03f;
         go.transform.rotation = Quaternion.LookRotation(toHand);

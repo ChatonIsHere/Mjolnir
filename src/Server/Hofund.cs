@@ -3,7 +3,7 @@ using System.Globalization;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Hofund, Heimdall's sword (HofundSword). A worthy player (the Mjolnir skill) who holds it straight up over their head
 // for a moment opens the Bifrost: the Heimdall mod's, which takes everyone and everything near them up to its bridge.

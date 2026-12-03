@@ -2,7 +2,7 @@ using System.Globalization;
 using Alta.Networking.Scripts.Player;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Spinning your strapped hammer: the hand holding it circling steadily builds momentum (0-1), felt in the hand and
 // told to the server. Let go mid-spin and the server throws it hard; stop and thrust upward soon after a full spin and

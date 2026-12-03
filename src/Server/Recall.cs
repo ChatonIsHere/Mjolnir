@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Calling the hammer back, read on the server from each player's synced hands: an empty hand held out, gripping,
 // for half a second. "Held out" is measured against the player's own arm: the furthest they've reached, so short arms

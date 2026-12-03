@@ -1,7 +1,7 @@
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // A bound hammer is heavy, and heaviest at the head. Let go, its weight sits toward the head, it leans head down as it
 // falls and falls faster, and lands with a thud, then lies wherever physics leaves it. Let go of from a hand and coming

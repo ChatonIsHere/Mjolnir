@@ -1,7 +1,7 @@
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Steering round obstacles: a sphere cast along the wanted way, else the nearest clear direction in a cone, else up
 // and over. Detours are held briefly, and a gentle push keeps it off the ground and walls.

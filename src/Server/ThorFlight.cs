@@ -1,7 +1,7 @@
 using System.Globalization;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Spinning a strapped hammer, and Thor flight. The owner's client measures how its hand circles while holding the
 // hammer by a strapped handle (momentum 0-1) and asks to launch when a hard thrust upward follows. The server checks

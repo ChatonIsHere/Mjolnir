@@ -6,7 +6,7 @@ using Alta.Networking;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Knocking creatures down with the game's own stun (a few kinds have one; nothing in the game calls it). The stun is an
 // action that ends on a timer of its own (2 s for a Turabada, 4-8 s for a Babu), and starting it again replays the fall.

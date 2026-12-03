@@ -2,7 +2,7 @@
 
   <!-- The server build: everything that decides what happens. -->
   <PropertyGroup>
-    <AssemblyName>Mjolnir.Server</AssemblyName>
+    <AssemblyName>Runeforged.Server</AssemblyName>
     <DefineConstants>$(DefineConstants);SERVER</DefineConstants>
   </PropertyGroup>
 

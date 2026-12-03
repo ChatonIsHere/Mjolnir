@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Charge sharing: two bound hammers touched head to head, one charged more than the other, arc across and even out,
 // so a friend can top you up mid-fight.

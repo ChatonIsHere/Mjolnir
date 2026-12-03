@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Alta.Impact;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // An overcharged hammer's impact: an Explosive blast, wider and harder with more charge, through each target's own
 // DetectImpact (armour, PvP rules), never hurting the owner. Also the WarHammer's sweep.

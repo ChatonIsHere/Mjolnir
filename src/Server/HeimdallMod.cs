@@ -1,6 +1,6 @@
 using System;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The Heimdall mod (optional, server): reached through its console commands, so there's no reference to it.
 internal static class HeimdallMod

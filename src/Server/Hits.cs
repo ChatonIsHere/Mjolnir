@@ -4,7 +4,7 @@ using Alta.Impact;
 using HarmonyLib;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // What the server does with hits: a flying bound hammer hits harder, once per creature per throw.
 internal static class Hits

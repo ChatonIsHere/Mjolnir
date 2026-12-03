@@ -3,7 +3,7 @@ using Alta.Impact;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 internal enum Mode
 {
@@ -33,7 +33,7 @@ internal sealed class Target
         get
         {
             if (Entity == null || Entity.IsBeingDestroyed) return false;
-            if (Player != null) return Player.PlayerController != null && Player.PlayerController.IsAlive && Mjolnir.Recall.Playing(Player);
+            if (Player != null) return Player.PlayerController != null && Player.PlayerController.IsAlive && Runeforged.Recall.Playing(Player);
             return Health != null && Health.Health > 0f;
         }
     }
@@ -271,7 +271,7 @@ internal static class Hammers
         };
         Metals.Apply(b);
         b.Grip = Flight.FindGrip(b);
-        Mjolnir.Tassel.Send(b);
+        Runeforged.Tassel.Send(b);
         ByEntity[b.Entity.Identifier] = b;
         if (!trial) ByOwner[owner] = b;
         b.Entity.DestroyedByScene += Destroyed;
@@ -290,8 +290,8 @@ internal static class Hammers
     {
         Flight.Stop(b, endTrial: false);
         Discharge.Stop(b);
-        Mjolnir.Tassel.Unsent(b);
-        if (forget) Mjolnir.Tassel.Untie(b);
+        Runeforged.Tassel.Unsent(b);
+        if (forget) Runeforged.Tassel.Untie(b);
         Drop.Unstand(b);
         Weight.Release(b);
         Binding.Disempower(b);

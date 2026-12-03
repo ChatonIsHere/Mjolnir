@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Heartcall on a valid hammer, then raising it overhead, binds it (with Worthy). On your own hammer, Heartcall
 // empowers it, and with Thor the same raise calls lightning down onto it, building while held up.

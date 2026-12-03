@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Runeforged.Client.csproj" />
+  <Project Path="Runeforged.Server.csproj" />
+</Solution>

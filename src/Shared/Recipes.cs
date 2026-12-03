@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // How a bound hammer of one build flies and hits. Each recipe can have its own.
 internal sealed class FlightProfile

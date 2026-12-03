@@ -4,7 +4,7 @@ using Alta.Impact;
 using Runeworks;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Thunderclap: a charged hammer slammed down into the ground in its owner's hand, or a Thor flight landing with a
 // charge, lets it all out as a shockwave along the ground. Everything alive in the ring is hit, thrown outward and

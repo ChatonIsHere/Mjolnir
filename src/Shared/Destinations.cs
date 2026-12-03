@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Where Hofund can send everyone on the Bifrost bridge. Each has a sphere to aim at (the place and a margin round it) and
 // a spot to land on, with everyone spread round it. Shared: the client lights up what's aimed at, the server sends.

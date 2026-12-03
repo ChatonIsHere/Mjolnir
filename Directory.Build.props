@@ -6,7 +6,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
-    <RootNamespace>Mjolnir</RootNamespace>
+    <RootNamespace>Runeforged</RootNamespace>
     <!-- CI passes -p:Version=YY.M.N (CalVer) for each release; local builds are dev builds. -->
     <Version>0.0.0-dev</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -21,9 +21,9 @@
   <ItemGroup>
     <Compile Include="src\Shared\**\*.cs" />
     <!-- The skill orb's glyph, drawn by assets/draw-glyph.py in the style of the game's own. -->
-    <EmbeddedResource Include="assets\Glyph_Mjolnir.png" LogicalName="Mjolnir.Glyph.png" />
-    <EmbeddedResource Include="assets\Practice_Throw.png" LogicalName="Mjolnir.Practice1.png" />
-    <EmbeddedResource Include="assets\Practice_Hit.png" LogicalName="Mjolnir.Practice2.png" />
+    <EmbeddedResource Include="assets\Glyph_Runeforged.png" LogicalName="Runeforged.Glyph.png" />
+    <EmbeddedResource Include="assets\Practice_Throw.png" LogicalName="Runeforged.Practice1.png" />
+    <EmbeddedResource Include="assets\Practice_Hit.png" LogicalName="Runeforged.Practice2.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -38,7 +38,7 @@
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(Managed)UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="MelonLoader" HintPath="$(MelonLoaderDir)MelonLoader.dll" Private="false" />
     <Reference Include="0Harmony" HintPath="$(MelonLoaderDir)0Harmony.dll" Private="false" />
-    <!-- CG-Nik's CustomSkillsAPI v5 (MIT, lib/CustomSkillsAPI.LICENSE.txt), installed beside Mjolnir as its own mod. -->
+    <!-- CG-Nik's CustomSkillsAPI v5 (MIT, lib/CustomSkillsAPI.LICENSE.txt), installed beside Runeforged as its own mod. -->
     <Reference Include="CustomSkillsAPI" HintPath="lib\CustomSkillsAPI.dll" Private="false" />
   </ItemGroup>
 
@@ -50,7 +50,7 @@
   <!-- MelonInfo needs the version as a constant. -->
   <Target Name="WriteVersion" BeforeTargets="BeforeCompile">
     <WriteLinesToFile File="$(IntermediateOutputPath)Version.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
-                      Lines="namespace Mjolnir%3B internal static class Build { public const string Version = &quot;$(Version)&quot;%3B }" />
+                      Lines="namespace Runeforged%3B internal static class Build { public const string Version = &quot;$(Version)&quot;%3B }" />
     <ItemGroup>
       <Compile Include="$(IntermediateOutputPath)Version.g.cs" />
     </ItemGroup>

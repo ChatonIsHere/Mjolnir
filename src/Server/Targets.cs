@@ -4,7 +4,7 @@ using Alta.Networking;
 using Alta.Networking.Servers;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Things a hammer can lock onto, kept as they appear on the server: creatures, and the training dummies (no AI, but
 // worth practising on). Gone ones are dropped as the list is scanned, and every PruneSeconds anyway, so a server where
@@ -141,7 +141,7 @@ internal static class Targets
                 if (p is not Player player || player.UserInfo == null || b.Spares(player.UserInfo.Identifier) || !Foes.Targetable(b, player)) continue;
                 var pc = player.PlayerController;
                 // Up and about only: not downed, dead or a spirit (a downed player can't be hurt, so it would circle them).
-                if (pc == null || !pc.IsAlive || !Mjolnir.Recall.Playing(player) || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
+                if (pc == null || !pc.IsAlive || !Runeforged.Recall.Playing(player) || pc.Entity == null || b.Targeted.Contains(pc.Entity.Identifier)) continue;
                 var aim = pc.Head.position - Vector3.up * 0.4f;
                 if (Ahead(from, direction, aim, range, cone, vertical, pc.Entity, out float d) && d < bestDistance)
                 {

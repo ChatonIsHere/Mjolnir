@@ -3,7 +3,7 @@ using Alta.Impact;
 using Alta.Networking;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Stormbreaker's charged throw: where it first strikes something alive, the lightning leaps on to the nearest creature
 // within JumpMeters, and on from there, up to Jumps times, each a little weaker. Half the charge goes on it, so a

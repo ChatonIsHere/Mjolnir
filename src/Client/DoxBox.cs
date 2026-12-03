@@ -2,7 +2,7 @@ using System.Collections;
 using System.Reflection;
 using TabletUILib;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The Dox Box bubble on the tablet wheel (the golden swirl), shared by all of Dox Box's mods: the first to ask makes
 // it, the rest find it by name and add their apps inside. TabletUILib keeps a bubble's entries to itself, so they're

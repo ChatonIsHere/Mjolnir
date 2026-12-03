@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using TabletUILib;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The Mjolnir app, in the Dox Box bubble with the Mjolnir badge (TabletUILib, optional: this class only loads when
 // it's there). Everyone gets their own settings; admins also get the admin pages, which only show what the server sends
 // and ask it to act.
-internal static class MjolnirTablet
+internal static class Tablet
 {
     private sealed class Row
     {
@@ -25,7 +25,7 @@ internal static class MjolnirTablet
     {
         if (_added) return;
         _added = true;
-        DoxBox.Bubble().App("Mjolnir", "ODIN", Home).Image("Mjolnir.Tablet.png", "Mjolnir");
+        DoxBox.Bubble().App("Runeforged", "RUNE", Home).Image("Runeforged.Tablet.png", "Runeforged");
     }
 
     public static void Admin(bool on)

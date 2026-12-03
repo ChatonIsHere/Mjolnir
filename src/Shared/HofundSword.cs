@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Alta.Crafting;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Hofund itself: a gold great sword blade (Great Sword Blade, Thick Great Sword Blade or Large Longsword Blade) anywhere in
 // the held item, whatever guard and handle it's on. Shared: the server checks it, the client aims it from the bridge.

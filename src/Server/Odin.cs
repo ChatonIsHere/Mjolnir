@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Admins get a tablet app listing every bound hammer, and Odin mode: hold, throw and call any hammer (a call goes to
 // the one the arm points at). A hammer an Odin admin holds sparks instead of going to its owner.
@@ -154,7 +154,7 @@ internal static class Odin
         if (kind is not (WireKind.Odin or WireKind.List or WireKind.Act) || player.UserInfo == null) return;
         if (!States.TryGetValue(player.UserInfo.Identifier, out var s) || !s.Admin)
         {
-            Core.Log.Msg($"{player.UserInfo.Username} asked for Mjolnir's admin {kind} without an admin role.");
+            Core.Log.Msg($"{player.UserInfo.Username} asked for Runeforged's admin {kind} without an admin role.");
             Note(player, "Only admins can do that here.");
             return;
         }

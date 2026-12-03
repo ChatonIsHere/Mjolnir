@@ -2,7 +2,7 @@ using System.Globalization;
 using Alta.Impact;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // The true Mjolnir's stream: charged and held, the trigger sends lightning at the nearest creature where the hand
 // points, draining as fast as it charged. The client only reports the trigger; the server decides the rest.

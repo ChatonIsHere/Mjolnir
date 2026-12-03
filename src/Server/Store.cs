@@ -8,7 +8,7 @@ using Alta.Crafting;
 using MelonLoader.Utils;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Where a bound hammer was last seen. The game gives items new ids each time they load, so a hammer is recognised
 // again by owner, recipe, place and wear.
@@ -24,7 +24,7 @@ internal sealed class Fingerprint
     public uint Wrap;
 }
 
-// Bindings that survive restarts and unloaded chunks, in UserData/Mjolnir/bindings.tsv.
+// Bindings that survive restarts and unloaded chunks, in UserData/Runeforged/bindings.tsv.
 internal static class Store
 {
     // How far a loaded hammer may be from where it was last seen and still be the same one.
@@ -57,7 +57,7 @@ internal static class Store
 
     public static void Load()
     {
-        _file = Path.Combine(MelonEnvironment.UserDataDirectory, "Mjolnir", "bindings.tsv");
+        _file = Path.Combine(MelonEnvironment.UserDataDirectory, "Runeforged", "bindings.tsv");
         if (!File.Exists(_file)) return;
         foreach (var line in File.ReadAllLines(_file))
         {

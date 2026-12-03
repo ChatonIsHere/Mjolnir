@@ -3,7 +3,7 @@ using Alta.Blacksmithing;
 using Alta.Impact;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Lightning forging: a strike with your own Thor-charged hammer on something lying on an anvil. A hot part still being
 // forged is finished in that one blow; a spear head and a Rod Long lying together become Gungnir (Gungnir.cs); a

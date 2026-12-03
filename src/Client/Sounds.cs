@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using Alta.Utilities;
 using UnityEngine;
 
-namespace Mjolnir;
+namespace Runeforged;
 
 // Sounds, through the game's own audio (Wwise: the game ships with Unity's audio switched off, so nothing else is
-// heard). For now the game's own sound effects stand in; Mjolnir's own sounds would come in a Wwise bank of their own
+// heard). For now the game's own sound effects stand in; Runeforged's own sounds would come in a Wwise bank of their own
 // (Wwise 2019.2, the game's bank version 135), played the same way.
 internal static class Sounds
 {
