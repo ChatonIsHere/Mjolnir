@@ -42,13 +42,26 @@ Anything marked **Open** still needs a decision.
 
 The `lN` labels give a skill's depth: l1 is Attuned, l2 sits one level above it, l3 two levels above.
 
-| Shrine | l1 (needs one vanilla skill first) | l2 | l3 |
+| Shrine | l1 (after the tree's root vanilla skill) | l2 | l3 |
 | --- | --- | --- | --- |
 | Forging | Attuned: enchanted hammers (throw, recall, flick, catch, pin) | Stormcaller (hammer lightning); Enchanter (smithing) | Stormrider (flight, needs Stormcaller); Legendsmith (smithing, needs Enchanter) |
 | Melee | Attuned: enchanted spears (throw, recall) and swords (recall, rune edge) | Skewer, Brace | Vault, Harpoon |
 | Woodcutting | Attuned: enchanted axes (whirling throw, recall) | Feller, Splitter, Storm Edge (axe lightning) | Timber, Woodsman's Call, Boomerang |
-| Ranged | Attuned: enchanted bows (guided arrows, arrow recall) | Split Shot, Pinning Shot | Arrow Rain, Phase Shot |
-| Mining | Attuned: enchanted picks (thrown mining, recall) | Prospector's Sense, Shatter | Tremor, Deep Echo |
+| Ranged | Attuned: enchanted bows (guided arrows, recall) | Seeker, Pinning Shot | Arrow Rain, Phase Shot |
+| Mining | Attuned: enchanted picks (thrown mining, recall) | Vein Splitter, Grapple | Tremor, Lodestone |
+
+**Where Attuned hangs:** after each tree's root vanilla skill, read from the game's trees:
+- Forging Power Strike (39740);
+- Melee Power Strike (7141);
+- Woodcutting Power Strike (47156);
+- Mining Power Strike (7065);
+- Bow Quickdraw (41888) for Ranged, which has no Power Strike.
+
+**Not doubling vanilla skills:** the game already has these, so Runeforged's skills avoid them:
+- Ranged: Two-Shot and Three-Shot (more arrows), Arrow Gatherer;
+- Mining: Echo (finding ore), Boulder Destroy, Dynamite Strike, Ore Gatherer;
+- Woodcutting: Branch Shatter;
+- Melee: Power Hit, Shockwave, CrossSlash.
 
 **Costs:** Attuned 1 point, l2 skills 1 point, l3 skills 2 points. Enchanter costs 2 and Legendsmith 3: they're the
 gate to the whole economy.
@@ -67,7 +80,7 @@ needs that shrine's own tree.
 
 | Was | Becomes |
 | --- | --- |
-| Worthy sat after Heartcall in the Forging tree | Attuned needs the tree's first vanilla skill, like the other four trees (which one, per tree, is checked when building) |
+| Worthy sat after Heartcall in the Forging tree | Attuned sits after Forging Power Strike, as the other trees' Attuned sit after theirs |
 | Binding: Heartcall, then raise within 3 s | Attuning: the shrine ritual |
 | Thor: Heartcall, then raise to charge | Stormcaller: raise and hold for a second |
 | Heartcall on your own hammer empowered it for 10 s | Empowering comes with Stormcaller's charge; an uncharged hammer isn't empowered |
@@ -104,16 +117,18 @@ Heartcall itself keeps working as the game made it; Runeforged just stops hookin
   - **Woodsman's Call:** calling the axe back drags a felled log within 3 m of where it was along with it.
   - **Boomerang:** thrown sidearm, spinning flat, it curves round and comes home (today's Stormbreaker sidearm throw).
 - **Ranged**
-  - **Split Shot:** a fully drawn arrow splits into three, a few degrees apart.
+  - **Seeker:** a fully drawn arrow curves round cover to a creature you looked at as you loosed it (a stronger, slower
+    homing than the basic guidance).
   - **Pinning Shot:** an arrow pins a small creature, as Skewer does.
   - **Arrow Rain:** an arrow loosed straight up comes down as a shower on the spot you looked at.
   - **Phase Shot:** an arrow passes through the first creature and carries on.
 - **Mining**
-  - **Prospector's Sense:** ore veins within 15 m glow faintly through rock while you hold an attuned pick.
-  - **Shatter:** a charged hit on a boulder or vein breaks it into bigger chunks at once.
+  - **Vein Splitter:** a thrown pick that hits an ore vein bores on through it, mining every chunk along its line.
+  - **Grapple:** throw the pick into rock and call it while gripping: you're pulled to it instead. Climbing and cave
+    crossing.
   - **Tremor:** slam the pick into the ground. A shockwave stuns creatures nearby and loosens ore round you (the
-    Thunderclap code, earth-flavoured).
-  - **Deep Echo:** strike rock and a ring sweeps out; ore within 40 m pings once where it lies.
+    Thunderclap code, earth-flavoured). It's a fight skill: Dynamite Strike breaks rock, Tremor stops creatures.
+  - **Lodestone:** while you hold an attuned pick, loose ore and gems within 8 m drift to your feet.
 
 ## 3. Attunement
 
@@ -198,7 +213,7 @@ and gains its class's basic magic for whoever is attuned to it:
 | Spear | Throw (point first, light homing, distance bonus), recall |
 | Sword | Recall to the attuned hand; rune edge: hits on creatures add a small spark of damage |
 | Axe | Whirling throw that cleaves up to two creatures, recall |
-| Bow | Guided arrows (light homing on a full draw); grip-call brings your arrows within 30 m back to your quiver |
+| Bow | Guided arrows (light homing on a full draw), recall to the attuned hand |
 | Pick | Thrown pick mines where it hits, as a strike; recall |
 
 ### Legendary weapons
@@ -220,12 +235,27 @@ One per shrine, at least:
 | --- | --- | --- | --- | --- | --- |
 | **Mjolnir** | Forging | An enchanted mythril Hammer Head on a Handle Medium Straight, tasselled | **Stream:** charged, point and hold the trigger to stream lightning at creatures | Improve: the stream forks to a second creature and drains slower | Add: **Storm call:** in a storm, its hits call lightning from the sky onto the target and up to three others |
 | **Gungnir** | Melee | An enchanted spear with a mythril head | **Never misses:** its lock never breaks and it always comes back | Improve: it pierces through its target to the next one in line | Add: **Odin's mark:** point it at a creature to mark it; a throw anywhere near finds it |
-| **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost bridge; from it, point and pull the trigger to send everyone to a destination | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** from the bridge, point at a player anywhere in sight and send everyone to them |
+| **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost; point and pull the trigger to send everyone on it to a destination (full bridge with Heimdall, a mini Bifrost without: see below) | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** from the bridge, point at a player anywhere in sight and send everyone to them |
 | **Stormbreaker** | Woodcutting | An enchanted mythril Axe Head GreatCurve on a Handle Medium Straight | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | Improve: bigger circles, from twice as far | Add: **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
-| **Ullr's Bow** | Ranged | **Open:** the game's bow pieces need checking (Bow, Metal Bow with Bow Blades, Handle Bow) | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | Improve: a wider circle, and small creatures freeze solid for a moment | Add: **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
+| **Ullr's Bow** | Ranged | An enchanted Metal Bow with two mythril Bow Blades on it | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | Improve: a wider circle, and small creatures freeze solid for a moment | Add: **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
 | **Brokkr's Pick** | Mining | An enchanted mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | Improve: 10 m, through rock | Add: **Brokkr's touch:** ore it breaks falls as ingots |
 
 Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendary is a nod to its maker.
+
+**Bows in the game:** a Bow (wood) and a Metal Bow are whole items with their own string and arrow dock; a Metal Bow
+takes Bow Blades (forged metal blades on its limbs) through Craft Piece Sides. Either can be enchanted. A wooden Bow
+has no metal, so its runes are burnt into the wood instead (Runeworks' scorch style). Ullr's Bow needs the Metal
+Bow, so its blades carry the runes and the rime.
+
+**Hofund's Bifrost, with or without Heimdall:**
+- **With Heimdall:** the full bridge high over the spawn, with its destinations, keeper and stranding rule (as built).
+- **Without Heimdall, the mini Bifrost:**
+  - Held up, Hofund opens a circle on the ground round the holder, the size of Stormbreaker's Bifrost circles.
+  - Everyone standing in it is Hofund's company. The holder points at a destination and pulls the trigger: the
+    Bifrost column comes down on the circle and carries them all there.
+  - Pointing straight up and pulling sends them back: the column centres on where the circle was, and sets them
+    down round it.
+  - The circle closes after 60 s, or when the holder lets go of Hofund.
 
 ### 4a. How a weapon looks
 
@@ -240,7 +270,7 @@ Each tier changes how a weapon looks, so you can tell at a glance what you're ho
   | Stormbreaker | The Metal Hammer Head is forged onto the side of the axe (on a Craft Piece Side), facing out. |
   | Gungnir | The wooden shaft turns white gold, and a small guard (Guard Pointy Ends) is forged on below the head: a winged spear. |
   | Hofund | The guard and handle turn gold to match the blade. A faint Bifrost shimmer runs along the blade's edge. |
-  | Ullr's Bow | The limbs turn white gold, with frost rime on the metal that never melts. |
+  | Ullr's Bow | The Bow Blades turn white gold, with frost rime on them that never melts. |
   | Brokkr's Pick | The Crystal Gem Blue is set into the head, and the head turns red iron: the colour of a dwarven forge. |
 
 - **Ranks:** each rank burns in one more ring of runes round the weapon's main metal part. At rank III the runes
@@ -279,18 +309,16 @@ dull clang, and the server log and the smith's game say what's missing.
 
 | Rite | Laid on the anvil | Who | Where and when |
 | --- | --- | --- | --- |
-| Enchanting | A mundane weapon, plus a Crystal Shard Blue (**Open:** the right cost) | Enchanter | Any anvil, under open sky |
+| Enchanting | A mundane weapon, plus a Crystal Gem Blue (the game files it as a Magical Resource) | Enchanter | Any anvil, under open sky |
 | Legendary (forge, or upgrade a rank) | The legendary's base weapon (or the legendary, to upgrade), plus the next forge core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
 | Stormbreaker fuse | The bound hammer strikes the axe blade and Craft Piece Side (a step in its legendary rite) | Legendsmith | As legendary |
 | Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
 **Forge cores:** the combat trials' rewards.
-- The game has three trial tiers, going by its trial spawners: T-1, T-2 and T-3 (Turabada), W-1, W-2 and W-3
-  (Wyrms), and variants (T-3-Myth, W-2-Crys, and MD-T1 to T3, MD-W1 and W2).
-- Its rewards appear to be **Smelter Gem 1, 2 and 3**, one per tier, used to upgrade the smelter.
-- So: Gem 1 forges a legendary at rank I, Gem 2 takes it to II, Gem 3 to III.
-- **Open:** confirm these are the cores you mean, and count the trials in the world. Spending a gem on a legendary
-  means not spending it on the smelter: a real cost.
+- There are three: **Smelter Gem 1, 2 and 3**, one from each combat trial.
+- Gem 1 forges a legendary at rank I, Gem 2 takes it to II, Gem 3 to III.
+- In the game they unlock smelting: Gem 1 silver and red iron, Gem 2 mythril, carsi and white gold, Gem 3 Evinon
+  steel and orchi. Spending one on a legendary means not putting it in the smelter: a real choice.
 
 **Legendary sites:**
 - An anvil at a position on high ground, from a configurable list.
@@ -303,7 +331,8 @@ dull clang, and the server log and the smith's game say what's missing.
 - With TownRain, the rite needs a storm past half strength. Its strike calls a real bolt down onto the anvil.
 - Without TownRain, the site and the core are enough.
 - An admin's made-up storm counts, for tests.
-- **Open:** whether snowstorms count.
+- Snow counts as it does for the storm boost now: a snowstorm is weaker than a rain storm at the same height (it
+  counts the `StormSnowShare` part of one), so only heavy snow reaches the threshold.
 
 ## 6. Runes
 
@@ -325,8 +354,9 @@ So a weapon shows what it can do, and what you can do with it.
 | ᚷ Gebo | gift | Charge sharing |
 | ᛃ Jera | harvest | Feller, Splitter, Timber |
 | ᛁ Isa | ice | Winter's arrows |
-| ᛇ Eihwaz | yew, the bow | Split Shot, Arrow Rain, Phase Shot |
-| ᚠ Fehu | wealth | Prospector's Sense, Heart of the mountain |
+| ᛇ Eihwaz | yew, the bow | Seeker, Arrow Rain, Phase Shot |
+| ᚠ Fehu | wealth | Vein Splitter, Lodestone, Heart of the mountain |
+| ᛚ Laguz | flowing, pull | Grapple, Harpoon, Woodsman's Call |
 | ᚺ Hagalaz | hail, storm | Storm call, Thunder cleave |
 | ᛞ Dagaz | breakthrough | Bifrost, short Bifrost |
 | ᚨ Ansuz | Odin | Odin's mark |
@@ -342,7 +372,7 @@ So a weapon shows what it can do, and what you can do with it.
 | Spear heads | Down the centre ridge |
 | Pick heads | Along the top |
 | Guards | One rune each side |
-| Bow metal | Along the limbs |
+| Bow Blades | Along each blade; on a wooden Bow, burnt into the limbs |
 
 Mjolnir alone wears the triquetra knot on its head's two faces, with its runes round the head's sides.
 
@@ -353,8 +383,9 @@ face, with per-rune glow (section 7a).
 
 Leather and rope are the only parts a player can colour. Metal and wood keep their material's look.
 
-- **Wraps:** tie a Rope Clump or a strip of cloth or leather to a magical weapon's handle, as a tassel is tied now,
-  and it wraps the grip. The wrap takes the colour of what it was tied from.
+- **Wraps:** tie a Rope Clump or Soft Fabric Medium Strips (the game's leather strips, Dais Leather) to a magical
+  weapon's handle, as a tassel is tied now, and it wraps the grip. The wrap takes the colour of what it was tied
+  from.
 - **Tassels** (Mjolnir) work as now.
 - **Handles with a leather grip of their own:** the grip's leather is tinted to the wrap's colour. Only its leather
   sub-material is touched; which handles have one is checked when building.
@@ -484,7 +515,7 @@ biggest refactor; it touches nearly every server file.
 | CustomSkillsAPI | Required | Skills |
 | Runeworks | Required | Every effect (section 7a) |
 | TownRain | Optional | Storms |
-| Heimdall | Optional | Hofund's Bifrost. **Open:** what Hofund does without it |
+| Heimdall | Optional | Hofund's full Bifrost bridge (without it, the mini Bifrost) |
 | DyeingAPI | Optional | Colour for wraps and tassels (leather and rope only) |
 
 ## 7a. Effects live in Runeworks
@@ -507,7 +538,7 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 | A frost circle that lingers, and frozen-solid creatures | Winter's arrows |
 | A trail left by a creature, seen by one player | Ullr's hunt |
 | See-through outlines of creatures and players, for one player | Heimdall's sight |
-| An ore ping where ore lies, for one player; ore veins glowing through rock | Deep Echo, Prospector's Sense |
+| A Bifrost circle on the ground that holds while open | Hofund's mini Bifrost |
 | An earth shockwave that cracks the ground | Tremor |
 | A pulling line from a weapon to what it drags | Harpoon, Woodsman's Call |
 
@@ -544,10 +575,17 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 
 ## 9. Open questions
 
-1. Are the forge cores the Smelter Gems (1-3) the combat trials give?
-2. What does the enchanting rite cost: a Crystal Shard Blue, something else, or nothing but the skill?
-3. Where's the real legendary site (the hill)?
-4. Do snowstorms count as storms?
-5. How is a bow put together in the game, and what makes Ullr's Bow?
-6. What does Hofund do without the Heimdall mod?
-7. Should legendaries be liftable only by their owner (the Mjolnir rule)?
+1. Where's the real legendary site (the hill)? Until then, the Ranged Shrine.
+
+Checked when building rather than decided:
+- which handles have a leather grip of their own;
+- how the game's practice fires its trigger;
+- which side slot puts Stormbreaker's hammer head facing out.
+
+Settled:
+- forge cores are the three Smelter Gems;
+- enchanting costs a Crystal Gem Blue;
+- heavy snow counts as a storm;
+- Ullr's Bow is a Metal Bow with mythril Bow Blades;
+- Hofund without Heimdall opens the mini Bifrost;
+- only their owner can lift legendaries.
