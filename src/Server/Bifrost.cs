@@ -46,6 +46,12 @@ internal static class Bifrost
             Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker isn't hovering.");
             return false;
         }
+        float range = Range(b);
+        if ((b.Body.position - pc.PlayerFeetPosition).sqrMagnitude > range * range)
+        {
+            Core.Log.Msg($"{b.OwnerName}'s Bifrost: Stormbreaker is more than {range:F0} m away.");
+            return false;
+        }
         if (!Ground(b.Body.position, b.Pickup.transform, out _))
         {
             Core.Log.Msg($"{b.OwnerName}'s Bifrost: no ground under Stormbreaker.");
@@ -67,11 +73,15 @@ internal static class Bifrost
 
     private const int RiseMs = 1500, LowerMs = 1500;
 
+    // Rank II: bigger circles, from twice as far.
+    private const float RankIIScale = 1.5f;
+    public static float Range(Bound b) => Config.BifrostRange * (b.Rank >= 2 ? 2f : 1f);
+
     private static async void Open(Bound b, Player player, PlayerController pc)
     {
         try
         {
-            float radius = Config.BifrostRadius, lift = Config.BifrostLift;
+            float radius = Config.BifrostRadius * (b.Rank >= 2 ? RankIIScale : 1f), lift = Config.BifrostLift;
             var here = Ground(pc.PlayerFeetPosition, null, out var a) ? a : pc.PlayerFeetPosition;
             var there = Ground(b.Body.position, b.Pickup.transform, out var t) ? t : b.Body.position;
             Stormcall.EndOvercharge(b);

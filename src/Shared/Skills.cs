@@ -34,7 +34,7 @@ internal sealed class SkillDef
     public ProgressionSlot Slot;
 
     // Its icon's name (assets/icons/Skill_<this>.png): an Attuned skill's names its tree.
-    public string IconName => (Name == "Attuned" ? Name + Tree : Name).Replace(" ", "");
+    public string IconName => (Name == "Attuned" ? Name + Tree : Name).Replace(" ", "").Replace("'", "");
 
     public override string ToString() => Name;
 }
@@ -81,6 +81,35 @@ internal static class Skills
     // Melee: enchanted spears and swords.
     public static readonly SkillDef AttunedMelee = Attuned(ProgressionPath.Melee, 48204, 48224, new Vector3(0f, 0.05f, 0.45f));
 
+    // Melee's spear branches. The game's own Melee skills sit at across -0.41 to 0.52, up 0 to 0.23; Attuned at (0, 0.05, 0.45).
+    // A thrown spear pins a small creature where it lands.
+    public static readonly SkillDef Skewer = new()
+    {
+        Name = "Skewer", Tree = ProgressionPath.Melee, SkillHash = 48211, SlotHash = 48231, Cost = 1,
+        Position = new Vector3(0f, 0.25f, 0.62f), After = AttunedMelee,
+    };
+
+    // Plant the spear butt-down and hold it forward: a creature that runs onto it is hurt and stopped.
+    public static readonly SkillDef Brace = new()
+    {
+        Name = "Brace", Tree = ProgressionPath.Melee, SkillHash = 48212, SlotHash = 48232, Cost = 1,
+        Position = new Vector3(0f, -0.15f, 0.62f), After = AttunedMelee,
+    };
+
+    // Plant the spear ahead and push off it: over a small gap or up onto a ledge.
+    public static readonly SkillDef Vault = new()
+    {
+        Name = "Vault", Tree = ProgressionPath.Melee, SkillHash = 48213, SlotHash = 48233, Cost = 2,
+        Position = new Vector3(0f, -0.25f, 0.85f), After = Brace,
+    };
+
+    // Call the spear back while it's stuck in a creature: the creature comes too, or you go to it if it's too heavy.
+    public static readonly SkillDef Harpoon = new()
+    {
+        Name = "Harpoon", Tree = ProgressionPath.Melee, SkillHash = 48214, SlotHash = 48234, Cost = 2,
+        Position = new Vector3(0f, 0.35f, 0.85f), After = Skewer,
+    };
+
     // Woodcutting: enchanted axes.
     public static readonly SkillDef AttunedWoodcutting = Attuned(ProgressionPath.Woodcutting, 48205, 48225, new Vector3(0f, -0.30f, 0.30f));
 
@@ -89,6 +118,42 @@ internal static class Skills
     {
         Name = "Storm Edge", Tree = ProgressionPath.Woodcutting, SkillHash = 48206, SlotHash = 48226, Cost = 1,
         Position = new Vector3(0f, -0.30f, 0.55f), After = AttunedWoodcutting,
+    };
+
+    // Woodcutting's throwing branches. The game's own sit at across -0.33 to 0.58, up 0 to 0.35.
+    // A hard throw fells the standing trees in its way and flies on.
+    public static readonly SkillDef Feller = new()
+    {
+        Name = "Feller", Tree = ProgressionPath.Woodcutting, SkillHash = 48215, SlotHash = 48235, Cost = 1,
+        Position = new Vector3(0f, -0.52f, 0.48f), After = AttunedWoodcutting,
+    };
+
+    // A thrown hit on a felled tree splits it.
+    public static readonly SkillDef Splitter = new()
+    {
+        Name = "Splitter", Tree = ProgressionPath.Woodcutting, SkillHash = 48216, SlotHash = 48236, Cost = 1,
+        Position = new Vector3(0f, -0.10f, 0.62f), After = AttunedWoodcutting,
+    };
+
+    // A tree felled by your throw hurts the creatures it falls on.
+    public static readonly SkillDef Timber = new()
+    {
+        Name = "Timber", Tree = ProgressionPath.Woodcutting, SkillHash = 48217, SlotHash = 48237, Cost = 2,
+        Position = new Vector3(0f, -0.62f, 0.72f), After = Feller,
+    };
+
+    // Calling the axe back drags a felled tree lying by it along too.
+    public static readonly SkillDef WoodsmansCall = new()
+    {
+        Name = "Woodsman's Call", Tree = ProgressionPath.Woodcutting, SkillHash = 48218, SlotHash = 48238, Cost = 2,
+        Position = new Vector3(0f, -0.15f, 0.85f), After = Splitter,
+    };
+
+    // Thrown sidearm, spinning flat, it curves round and comes home.
+    public static readonly SkillDef Boomerang = new()
+    {
+        Name = "Boomerang", Tree = ProgressionPath.Woodcutting, SkillHash = 48219, SlotHash = 48239, Cost = 2,
+        Position = new Vector3(0f, -0.40f, 0.80f), After = Feller,
     };
 
     // Ranged: enchanted bows.
@@ -100,7 +165,10 @@ internal static class Skills
     // In order: each after the ones it needs.
     public static readonly SkillDef[] All =
     {
-        AttunedForging, Stormcaller, Stormrider, Enchanter, Legendsmith, AttunedMelee, AttunedWoodcutting, StormEdge, AttunedRanged, AttunedMining,
+        AttunedForging, Stormcaller, Stormrider, Enchanter, Legendsmith,
+        AttunedMelee, Skewer, Brace, Vault, Harpoon,
+        AttunedWoodcutting, StormEdge, Feller, Splitter, Timber, WoodsmansCall, Boomerang,
+        AttunedRanged, AttunedMining,
     };
 
     // A shrine's Attuned: a root, needing nothing first.

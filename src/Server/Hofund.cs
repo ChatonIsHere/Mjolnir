@@ -18,7 +18,7 @@ internal static class Hofund
     private const float RaiseSeconds = 1.5f, AboveHead = 0.1f, Upright = 0.8f, AgainSeconds = 5f, CheckSeconds = 0.1f;
     // How often Heimdall is asked where the bridge is (only while someone holds Hofund), told it has a keeper, and
     // the least time between one holder's sends.
-    private const float StatusSeconds = 1f, KeepSeconds = 2f, SendAgainSeconds = 3f;
+    private const float StatusSeconds = 1f, KeepSeconds = 2f, SendAgainSeconds = 3f, RallySpread = 3f;
     private static readonly Dictionary<int, State> States = new();
     private static float _nextCheck, _nextStatus, _nextKeep;
     private static bool _missingSaid;
@@ -31,7 +31,8 @@ internal static class Hofund
         // What each hand last held (top level), and its gold great blade if it's Hofund.
         public Pickup Right, Left;
         public CraftingPart RightBlade, LeftBlade;
-        public float RaisedSince = -1f, LastAt = -100f, SentAt = -100f;
+        public float RaisedSince = -1f, LastAt = -100f, SentAt = -100f, NextSight;
+        public int Seen;
         public bool Steering; // their game was told they can send from the bridge
     }
 
@@ -73,6 +74,7 @@ internal static class Hofund
                 continue;
             }
             anyHolder = true;
+            Ranks.Sight(player, hand == pc.RightController ? s.Right : s.Left, ref s.NextSight, ref s.Seen);
             if (steering && keep) HeimdallMod.Run($"heimdall bifrost-keep {HeimdallMod.Quote(player.UserInfo.Username)}", Missing);
             // Up on the bridge, raising it does nothing (it's already open): the trigger does the rest.
             if (onBridge || !Raised(pc, hand, blade))
@@ -98,13 +100,26 @@ internal static class Hofund
         string name = player.UserInfo.Username;
         var pc = player.PlayerController;
         int id = player.UserInfo.Identifier;
-        if (pc == null || HandOn(pc, out _, id) == null || !States.TryGetValue(id, out var s)) return;
+        CraftingPart blade = null;
+        var hand = pc == null ? null : HandOn(pc, out blade, id);
+        if (hand == null || !States.TryGetValue(id, out var s)) return;
         if (!Skills.CanUse(player, Weapons.Hofund) || !OnBridge(pc.PlayerFeetPosition) || Time.time - s.SentAt < SendAgainSeconds) return;
         string command;
         if (what == "back")
         {
             command = "heimdall bifrost-back";
             Core.Log.Msg($"{name} pointed Hofund up: everyone on the Bifrost goes back.");
+        }
+        else if (what == "player")
+        {
+            // Rally (rank III): the player the blade points at, anywhere in sight.
+            var top = HofundSword.Held(hand);
+            if (Store.Of(top) is not { Rank: >= 3 }
+                || Ranks.Rallied(player, HofundSword.Middle(blade), HofundSword.Pointing(top, blade)) is not { PlayerController: { } to } rallied) return;
+            var feet = to.PlayerFeetPosition;
+            var inv = CultureInfo.InvariantCulture;
+            command = $"heimdall bifrost-send {feet.x.ToString("F1", inv)} {feet.y.ToString("F1", inv)} {feet.z.ToString("F1", inv)} {RallySpread.ToString("F1", inv)}";
+            Core.Log.Msg($"{name} pointed Hofund at {rallied.UserInfo?.Username}: everyone on the Bifrost goes to them.");
         }
         else if (Destinations.Find(what) is { } d)
         {
@@ -198,8 +213,8 @@ internal static class Hofund
     // As pulling the trigger aiming at a destination (or "back") would, from the console.
     public static string SendFrom(Player player, string what)
     {
-        if (what != "back" && Destinations.Find(what) == null)
-            return $"Destinations: back, {string.Join(", ", System.Linq.Enumerable.Select(Destinations.All, d => d.Id))}.";
+        if (what != "back" && what != "player" && Destinations.Find(what) == null)
+            return $"Destinations: back, player, {string.Join(", ", System.Linq.Enumerable.Select(Destinations.All, d => d.Id))}.";
         var pc = player.PlayerController;
         if (pc == null || HandOn(pc, out _, player.UserInfo.Identifier) == null) return $"{player.UserInfo.Username} isn't holding Hofund.";
         if (!OnBridge(pc.PlayerFeetPosition)) return $"{player.UserInfo.Username} isn't on the Bifrost (as Heimdall last said: {_bridge}).";

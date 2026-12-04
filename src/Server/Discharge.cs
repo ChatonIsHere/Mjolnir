@@ -68,7 +68,8 @@ internal static class Discharge
             Stop(b);
             return;
         }
-        b.Overcharge -= dt * b.ChargeRate / Mathf.Max(0.1f, Config.OverchargeBuildSeconds);
+        // From rank II it drains slower.
+        b.Overcharge -= dt * b.ChargeRate / Mathf.Max(0.1f, Config.OverchargeBuildSeconds) * (b.Rank >= 2 ? StreamDrainII : 1f);
         b.OverchargedUntil = Time.time + Config.OverchargeSeconds;
         if (b.Overcharge <= 0f)
         {
@@ -93,6 +94,8 @@ internal static class Discharge
                 * Conduction.Damage(t.Entity?.PrefabRoot ?? t.Entity, t.Aim) : 0f;
             if (damage > 0f && t.Health != null)
                 Core.Guard("stream hit", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
+            // From rank II it forks on from there to the nearest other creature within ForkMeters, at ForkShare.
+            if (b.Rank >= 2 && Fork(b, t, damage * ForkShare) is { } fork) to += "|" + fork.Id.ToString(CultureInfo.InvariantCulture);
         }
         else
         {
@@ -103,6 +106,23 @@ internal static class Discharge
             to = string.Format(CultureInfo.InvariantCulture, "{0:F1},{1:F1},{2:F1}", end.x, end.y, end.z);
         }
         Wire.SendToAll(WireKind.Stream, b.Entity.Identifier, true, text: to);
+    }
+
+    // Mjolnir rank II: the stream's fork, from its first creature on to the nearest other one.
+    private const float StreamDrainII = 0.6f, ForkMeters = 8f, ForkShare = 0.6f;
+    private static uint _lastFork;
+
+    private static Target Fork(Bound b, Target first, float damage)
+    {
+        bool added = b.Targeted.Add(first.Id);
+        var t = Targets.Find(b, first.Aim, Vector3.forward, b.Flight, ForkMeters * Storm.Reach, 180f);
+        if (added) b.Targeted.Remove(first.Id);
+        if (t == null || !t.Alive) return null;
+        if (Config.Debug && t.Id != _lastFork) Core.Log.Msg($"{b.OwnerName}'s stream forks from {first.Entity?.SafeName} to {t.Entity?.SafeName}.");
+        _lastFork = t.Id;
+        if (damage > 0f && t.Health != null)
+            Core.Guard("stream fork", () => t.Health.DetectImpact(new ImpactHitWithTool(b.Tool, ImpactType.Explosive, null, default, damage, damage, 1f, 1f)));
+        return t;
     }
 
     // The owner's hand that holds it.

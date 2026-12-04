@@ -5,7 +5,8 @@ namespace Runeforged;
 
 // Holding Hofund on the Bifrost bridge (the server says when): a beam runs along the blade, and the destination it points
 // at lights up, for us alone. Pull the trigger to send everyone on the bridge there; point the sword straight up (a gold
-// beam) and pull it to send everyone back. The server checks everything before anyone goes.
+// beam) and pull it to send everyone back; at a player, with a rank III Hofund, to them (Rally). The server checks
+// everything before anyone goes.
 internal static class HofundAim
 {
     // How far a highlight is drawn at most (past it, a smaller one nearer, the same size in view).
@@ -93,13 +94,11 @@ internal static class HofundAim
         bool pulling = hand.PlayerInput?.RawInput != null && hand.PlayerInput.RawInput.GrabAssist.State;
         if (pulling && !_wasPulling && Time.time - _sentAt > SendAgainSeconds)
         {
-            if (target == null) Core.Log.Msg("Hofund: pulled the trigger aiming at nothing.");
-            else
-            {
-                _sentAt = Time.time;
-                Wire.SendToServer(pc.NetworkPlayer, WireKind.Hofund, 0, true, target);
-                Core.Log.Msg(target == "back" ? "Hofund: everyone on the Bifrost goes back." : $"Hofund: everyone on the Bifrost goes to {Destinations.Find(target)?.Name}.");
-            }
+            // Aiming at no destination: maybe at a player (Rally, rank III); the server looks.
+            _sentAt = Time.time;
+            Wire.SendToServer(pc.NetworkPlayer, WireKind.Hofund, 0, true, target ?? "player");
+            Core.Log.Msg(target == null ? "Hofund: pulled the trigger aiming at no destination (a player, for Rally)."
+                : target == "back" ? "Hofund: everyone on the Bifrost goes back." : $"Hofund: everyone on the Bifrost goes to {Destinations.Find(target)?.Name}.");
         }
         _wasPulling = pulling;
     }

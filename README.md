@@ -169,10 +169,15 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `BlastRadius`, `BlastDamage` | 4, 1.25 | A full Thor charge's blast. |
 | `StreamDamagePerSecond` | 2 | The true Mjolnir's stream. |
 | `BifrostRadius`, `BifrostLift` | 4, 30 | Stormbreaker's Bifrost circles, and how high it carries players. |
+| `BifrostRange` | 60 | How far (m) from its owner Stormbreaker can open the Bifrost (twice as far from rank II). |
 | `SpinThrowSpeed` | 22 | How fast a hammer let go at full spin leaves. |
 | `PerfectCatchSeconds`, `PerfectCatchCharge` | 0.1, 0.1 | How close (s) to the catch sound's own catch a catch by the handle must be to be perfect, and how much Thor charge (0-1) it gives back. |
 | `LightForgeCharge`, `LightForgeSeconds`, `LightForgeDamage` | 0.3, 30, 1.5 | Lightning forging: how much of Thor's charge a strike on the anvil spends, how long a charged weapon lasts (s), and how much harder it hits. |
-| `CurveRadius` | 9 | How tight (m) a sidearm-thrown Stormbreaker curves before it heads home (0: straight). |
+| `CurveRadius` | 9 | How tight (m) an axe thrown sidearm with Boomerang curves before it heads home (0: straight). |
+| `TimberDamage` | 3 | Timber: a felled tree's hit on a creature it falls on (a multiple of the game's damage, more the faster it falls). |
+| `BraceDamage` | 2.5 | Brace: a creature running onto a braced spear (more the faster it ran). |
+| `VaultSpeed`, `VaultHeight` | 3.2, 1.6 | Vault: how fast (m/s) forward and how high (m) a full push-off sends the player. |
+| `HarpoonSpeed`, `HarpoonMostSize` | 6, 3 | Harpoon: how fast (m/s) a speared creature is dragged in, and the biggest it drags (bigger: the player leaps to it). |
 | `FlightBoostCharge` | 0.25 | How much of Thor's charge a thrust in mid-flight spends to launch again (0 free, over 1 off). |
 | `StormBoost`, `StormSnowShare` | 0.5, 0.5 | With TownRain: how much stronger Thor's lightning is at the height of a rain storm, and how much of that snow gives. |
 | `StormStrikeDamage`, `StormStrikeMeters` | 0.6, 8 | With TownRain: in a storm, each hit by the true Mjolnir, thrown or in the hand, brings lightning down on what it hit and on up to three others within this many metres, this hard (a multiple of the head's damage). 0 turns it off. |

@@ -98,6 +98,8 @@ public class ServerMod : MelonMod
         Core.Guard("storm", Storm.Tick);
         Core.Guard("foes", Foes.Tick);
         Core.Guard("stun", Stun.Tick);
+        Core.Guard("timber", Timber.Tick);
+        Core.Guard("ranks", Ranks.Tick);
         Core.Guard("hofund", Hofund.Tick);
         Core.Guard("rune marks", RuneMarks.Tick);
         Core.Guard("practice", Practice.Tick);
@@ -147,6 +149,7 @@ public class ServerMod : MelonMod
                 Lightforge.Tick(b, dt);
                 Clap.Tick(b);
                 Drop.Tick(b);
+                Spearcraft.Tick(b);
                 Leash.Tick(b);
             }
             catch (Exception e)
@@ -171,8 +174,8 @@ public class ServerMod : MelonMod
             Hammers.Unbind(b, "its trial throw is over", forget: true);
             return false;
         }
-        // An axe blade put on or taken off: it's weighed again and everyone told.
-        if (Recipes.AxeOf(b.Pickup) != b.Axe)
+        // An axe blade put on or taken off a hammer: it's weighed again and everyone told. (An axe's own head is its b.Axe.)
+        if (!b.IsAxe && Recipes.AxeOf(b.Pickup) != b.Axe)
         {
             Metals.Apply(b);
             Tassel.Send(b);

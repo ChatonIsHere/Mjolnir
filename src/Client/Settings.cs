@@ -9,7 +9,7 @@ internal static class Settings
 {
     private const float ResendSeconds = 30f;
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _doubleGrip, _callRumble, _spinRumble;
+    private static MelonPreferences_Entry<bool> _doubleGrip, _callRumble, _spinRumble, _sight;
     private static Player _toldServer;
     private static float _nextTell;
 
@@ -19,6 +19,7 @@ internal static class Settings
         _doubleGrip = _cat.CreateEntry("DoubleGripCall", true, description: "Call your hammer from anywhere with a quick grip and let go, then grip and hold (if the server allows it).");
         _callRumble = _cat.CreateEntry("CallRumble", true, description: "Feel your hammer coming in the calling hand: two pulses, then a rumble that grows until the catch.");
         _spinRumble = _cat.CreateEntry("SpinRumble", true, description: "Feel the pulses as a strapped hammer spins up.");
+        _sight = _cat.CreateEntry("HeimdallSight", true, description: "Holding a rank II Hofund, see creatures and players near you through walls.");
     }
 
     public static bool DoubleGrip
@@ -37,6 +38,12 @@ internal static class Settings
     {
         get => _spinRumble?.Value ?? true;
         set => Set(_spinRumble, value);
+    }
+
+    public static bool Sight
+    {
+        get => _sight?.Value ?? true;
+        set => Set(_sight, value);
     }
 
     private static void Set(MelonPreferences_Entry<bool> entry, bool value, bool tell = false)

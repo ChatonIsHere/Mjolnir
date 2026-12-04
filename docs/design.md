@@ -128,6 +128,38 @@ Heartcall itself keeps working as the game made it; Runeforged just stops hookin
     Thunderclap code, earth-flavoured). It's a fight skill: Dynamite Strike breaks rock, Tremor stops creatures.
   - **Lodestone:** while you hold an attuned pick, loose ore and gems within 8 m drift to your feet.
 
+**As built (phase 5):**
+- **Where they sit:** Melee: Skewer and Brace after Attuned; Harpoon after Skewer, Vault after Brace. Woodcutting:
+  Feller and Splitter after Attuned; Timber and Boomerang after Feller, Woodsman's Call after Splitter.
+- **Skewer:** the spear sticks in the creature part nearest its head, stunned and held still, until it's called.
+- **Harpoon:** a creature bigger than `HarpoonMostSize` isn't dragged: the player leaps to it instead (an arc that
+  lands 1.5 m short), and the spear comes back to the hand. Dragging stops 1.8 m away, or after 6 s.
+- **Brace:** the butt within 0.35 m of the ground by the feet, the shaft rising 5° to 60°, held for a quarter second.
+  A creature running onto the point takes `BraceDamage` (×0.75 to ×1.5 by how fast it ran on), with a stun and a
+  push; each creature once every 1.5 s.
+- **Vault:** the low end planted 0.5 m to 2.2 m ahead, then a push down of 12 cm within a quarter second. The arc is
+  `VaultSpeed` forward and `VaultHeight` up, scaled by the push; 1.5 s between vaults.
+- **Feller** fells the whole tree from its stump, the way the axe was going; the axe flies on at 85% speed.
+  **Splitter** splits a felled log at its nearest joint, or breaks the last piece into wood.
+- **Timber:** for 8 s each falling piece hurts the creatures it touches, `TimberDamage` scaled by its speed.
+- **Woodsman's Call** drags a felled log lying within 3 m of the axe home behind it.
+- **Boomerang is axes only:** a hammer thrown spinning flat no longer curves. Axes never blast or Thunderclap: a
+  charged axe chains instead.
+
+**Rank II and III, as built:**
+- **Mjolnir:** II, the stream forks on to the nearest other creature within 8 m (60% of the damage) and drains 40%
+  slower. III, storm call: in a storm, its hits bring lightning down (moved here from rank I).
+- **Gungnir:** II, pierce: a throw passes through a creature in line, up to three. III, Odin's mark: held pointing at
+  a creature (within 3°, out to 80 m) for 0.6 s marks it for 60 s, with a gold marker only its owner sees. A throw
+  within 60° of the way to it, from up to 120 m, locks straight on.
+- **Stormbreaker:** II, circles half as big again and twice the range (`BifrostRange`, 60 m, so 120 m). III, thunder
+  cleave: an overcharged throw leaves a lightning wall along its first 25 m (or to where it stopped) for 4 s,
+  standing from the ground to just over the path; each creature crossing it is hit once.
+- **Hofund:** II, Heimdall's sight: creatures (red) and players (blue) within 40 m show as small diamonds through
+  walls, refreshed twice a second. It's a per-player setting ("Heimdall's sight", on by default). III, Rally: on the
+  bridge, pulling the trigger while pointing at no destination looks for a player within 4° of the blade, in sight;
+  everyone on the bridge goes to them.
+
 ## 3. Attunement
 
 - **Who:** you need the Attuned skill of the weapon's shrine, or Legendsmith.
@@ -626,7 +658,9 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
   separate tests branch.
 - VR checks go on a list for the user: the ritual's look, per-hand recall, Vault, Brace, aiming. From phase 4:
   practice moves and where the practice weapon appears, the practice pictures, the skill icons in the tree, the
-  leather wrap, whether runes read well, and the strength of Hofund's shimmer and the storm sparks.
+  leather wrap, whether runes read well, and the strength of Hofund's shimmer and the storm sparks. From phase 5:
+  how Brace and Vault feel (the plant, the push), Odin's mark (3° is tight in a shaking hand), Heimdall's sight
+  diamonds, Rally's pointing, the lightning wall and the stream's fork.
 
 ## 9. Open questions
 

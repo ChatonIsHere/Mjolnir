@@ -388,7 +388,8 @@ internal static class StreamView
 
     private sealed class Aim
     {
-        public uint Target;
+        // What it streams to, and (Mjolnir rank II) the second creature it forks on to from there.
+        public uint Target, Fork;
         public Vector3 Point;
         public float At;
     }
@@ -407,8 +408,15 @@ internal static class StreamView
         if (!Streams.TryGetValue(hammer, out var a)) Streams[hammer] = a = new Aim();
         a.At = Time.time;
         a.Target = 0;
-        var p = (text ?? "").Split(',');
+        a.Fork = 0;
         var ci = CultureInfo.InvariantCulture;
+        var both = (text ?? "").Split('|');
+        if (both.Length == 2)
+        {
+            text = both[0];
+            uint.TryParse(both[1], NumberStyles.Integer, ci, out a.Fork);
+        }
+        var p = (text ?? "").Split(',');
         if (p.Length == 3 && float.TryParse(p[0], NumberStyles.Float, ci, out float x) && float.TryParse(p[1], NumberStyles.Float, ci, out float y)
             && float.TryParse(p[2], NumberStyles.Float, ci, out float z))
             a.Point = new Vector3(x, y, z);
@@ -430,29 +438,43 @@ internal static class StreamView
                 continue;
             }
             Lightning.Arc(pair.Key, head.position, to);
+            if (pair.Value.Fork != 0 && At(pair.Value.Fork, out var fork)) Lightning.Arc(ForkKey(pair.Key), to, fork);
+            else Lightning.StopArc(ForkKey(pair.Key));
         }
         foreach (var id in Gone)
         {
             Streams.Remove(id);
             Lightning.StopArc(id);
+            Lightning.StopArc(ForkKey(id));
         }
         Gone.Clear();
     }
 
     public static void Clear()
     {
-        foreach (var id in Streams.Keys) Lightning.StopArc(id);
+        foreach (var id in Streams.Keys)
+        {
+            Lightning.StopArc(id);
+            Lightning.StopArc(ForkKey(id));
+        }
         Streams.Clear();
     }
+
+    private static uint ForkKey(uint hammer) => hammer ^ 0x20000000u;
 
     private static bool End(Aim a, out Vector3 to)
     {
         to = a.Point;
-        if (a.Target == 0) return true;
-        var e = NetworkSceneManager.Current?.GetEntity(a.Target);
+        return a.Target == 0 || At(a.Target, out to);
+    }
+
+    private static bool At(uint entity, out Vector3 at)
+    {
+        at = default;
+        var e = NetworkSceneManager.Current?.GetEntity(entity);
         if (e == null) return false;
         var c = e.GetComponentInChildren<Collider>();
-        to = c != null ? c.bounds.center : e.transform.position + Vector3.up * 0.8f;
+        at = c != null ? c.bounds.center : e.transform.position + Vector3.up * 0.8f;
         return true;
     }
 }

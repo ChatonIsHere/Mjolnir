@@ -195,6 +195,53 @@ internal static class Drop
         return true;
     }
 
+    // Skewer: a thrown weapon that just hit this creature sticks in it as it is, sunk a little further along its way, on
+    // the part of the body nearest its head, and keeps it down as a pin does. False if no part of it is near.
+    public static bool Stick(Bound b, NetworkEntity creature)
+    {
+        if (creature == null || creature.GetComponentInChildren<PlayerController>() != null
+            || !Recipes.Parts(b.Pickup, b.Recipe, out var headPart, out _)) return false;
+        var at = headPart.transform.position;
+        Transform part = null;
+        float nearest = PinReach * PinReach * 4f;
+        foreach (var c in creature.GetComponentsInChildren<Collider>())
+        {
+            if (c == null || !Body(c)) continue;
+            float d = (c.bounds.ClosestPoint(at) - at).sqrMagnitude;
+            if (d >= nearest) continue;
+            nearest = d;
+            part = c.transform;
+        }
+        if (part == null) return false;
+        var body = b.Body;
+        var way = b.LastVelocity.sqrMagnitude > 0.01f ? b.LastVelocity.normalized : Vector3.zero;
+        var pos = body.position + way * PinSink;
+        Flight.Stop(b);
+        body.velocity = Vector3.zero;
+        body.angularVelocity = Vector3.zero;
+        HeadHeavy(b, false);
+        body.isKinematic = true;
+        body.position = pos;
+        body.transform.position = pos;
+        b.Entity.ForcePositionSync();
+        b.Resting = true;
+        b.Dropped = false;
+        b.StandOn = creature;
+        b.StandPart = part;
+        b.StandOffset = part.InverseTransformPoint(pos);
+        b.StandTurn = Quaternion.Inverse(part.rotation) * body.rotation;
+        b.StandRoot = pos;
+        var walker = Stun.AgentOf(creature);
+        if (walker != null && walker.HasWalker)
+        {
+            b.StandPower = walker.Walker.Power > 0f ? walker.Walker.Power : 1f;
+            walker.Walker.Power = 0f;
+        }
+        b.NextRestun = 0f;
+        Stun.Hold(creature, PinHold);
+        return true;
+    }
+
     // The nearest stunned creature (never a player) touching a ball round this point, the top of its body there, and the
     // part of it nearest the point.
     private static NetworkEntity StunnedNear(Vector3 at, out float top, out Transform part)

@@ -28,11 +28,12 @@ internal static class Config
     private static MelonPreferences_Entry<float> _throwSpeed, _maxThrowSpeed, _freeFlight, _homingRange, _homingCone, _homingVertical,
         _lockGiveUp, _steer, _minSpeed, _returnSpeed, _catchRadius, _recallHold, _recallGrip, _recallReach, _recallDrop, _recallShare,
         _teleportAfter, _recallHard, _skyRoute, _unseenSpeed, _unseenDegrees, _recallJump, _leash, _odinCone, _attuneSeconds, _chargeStrike, _catchLead, _flickMeters, _flickSeconds, _hoverSeconds, _hoverHeight, _hoverSpin, _dashSpeed, _dashCone, _dashConeSeconds, _teleportRadius, _recallRamp, _l2Cone, _l2Vertical, _l2Range, _l2Damage, _unattuneSeconds, _overchargeStart, _overchargeBuild, _overchargeLasts, _blastRadius, _blastDamage, _blastEdge, _shrineRadius, _raiseSeconds, _damageStart, _damageFull, _damageMax, _effFloor, _shrineHeight, _bindAbove,
-        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostLift,
+        _weightRef, _weightExp, _weightMin, _weightMax, _knockFrom, _knockFull, _knockMeters, _knockSeconds, _blastKnock, _streamCone, _streamRange, _streamDamage, _bifrostRadius, _bifrostRange, _bifrostLift,
         _groundLift, _spinThrow, _flightSpeed, _flightMomentum, _flightSeconds, _flightBoost, _perfectSeconds, _perfectCharge, _curveRadius, _lightForgeCharge, _lightForgeSeconds, _lightForgeDamage, _flightGravity, _cruise, _throwAccel, _dashAccel, _stormBoost, _stormSnow, _stormStrike, _stormStrikeMeters, _combat,
         _dropGravity, _thudSpeed, _stun, _clapSpeed, _clapRadius, _clapDamage, _clapKnock, _clapStun;
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets, _legendSites;
     private static MelonPreferences_Entry<float> _legendRadius, _legendStorm;
+    private static MelonPreferences_Entry<float> _timberDamage, _braceDamage, _vaultSpeed, _vaultHeight, _harpoonSpeed, _harpoonSize;
     private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
 
     public static float ThrowSpeed => _throwSpeed.Value;
@@ -91,6 +92,7 @@ internal static class Config
     public static float StreamRangeMeters => _streamRange.Value;
     public static float StreamDamagePerSecond => _streamDamage.Value;
     public static float BifrostRadius => _bifrostRadius.Value;
+    public static float BifrostRange => System.Math.Max(5f, _bifrostRange.Value);
     public static float BifrostLift => System.Math.Max(0f, _bifrostLift.Value);
     public static float GroundLiftMeters => _groundLift.Value;
     public static float ThrowCruiseSpeed => _cruise.Value;
@@ -101,6 +103,12 @@ internal static class Config
     public static bool HeavyDrop => _heavyDrop.Value;
     public static float DropGravity => UnityEngine.Mathf.Clamp(_dropGravity.Value, 1f, 4f);
     public static float ThudSpeed => System.Math.Max(0.5f, _thudSpeed.Value);
+    public static float TimberDamage => System.Math.Max(0f, _timberDamage.Value);
+    public static float BraceDamage => System.Math.Max(0f, _braceDamage.Value);
+    public static float VaultSpeed => UnityEngine.Mathf.Clamp(_vaultSpeed.Value, 0f, 10f);
+    public static float VaultHeight => UnityEngine.Mathf.Clamp(_vaultHeight.Value, 0f, 4f);
+    public static float HarpoonSpeed => UnityEngine.Mathf.Clamp(_harpoonSpeed.Value, 0.5f, 20f);
+    public static float HarpoonMostSize => System.Math.Max(0.5f, _harpoonSize.Value);
     public static float StunSeconds => System.Math.Max(0f, _stun.Value);
     public static float ClapSpeed => System.Math.Max(1f, _clapSpeed.Value);
     public static float ClapRadius => System.Math.Max(1f, _clapRadius.Value);
@@ -219,6 +227,7 @@ internal static class Config
         _streamRange = Entry("StreamRangeMeters", 30f, "True Mjolnir: how far (m) the lightning reaches.");
         _streamDamage = Entry("StreamDamagePerSecond", 2f, "True Mjolnir: damage each second of the stream, as a multiple of the head's own combat damage.");
         _bifrostRadius = Entry("BifrostRadius", 4f, "Stormbreaker: the radius (m) of the two circles the Bifrost swaps, round its owner and round itself.");
+        _bifrostRange = Entry("BifrostRange", 60f, "Stormbreaker: how far (m) from its owner it can open the Bifrost (twice as far from rank II).");
         _bifrostLift = Entry("BifrostLift", 30f, "Stormbreaker: the Bifrost carries the players it swaps this many metres up, and lowers them from as high at the other end (0: no lift).");
         _groundLift = Entry("GroundLiftMeters", 4f, "A thrown hammer that isn't chasing anything levels out half a metre above the ground instead of diving into it, once it's within this (m); 0: off.");
         _stormStrike = Entry("StormStrikeDamage", 0.6f, "With TownRain: in a storm, each hit by the true Mjolnir (thrown or in the hand) brings lightning down on up to three others nearby (one at a storm's edges), each this hard, as a multiple of the head's own combat damage, before the storm's boost; 0: off.");
@@ -237,7 +246,7 @@ internal static class Config
         _lightForgeCharge = Entry("LightForgeCharge", 0.3f, "How much of Thor's charge (0-1) a lightning-forging strike on the anvil spends (finishing a hot part, or charging a weapon).");
         _lightForgeSeconds = Entry("LightForgeSeconds", 30f, "How long (s) a weapon charged on the anvil crackles and hits harder.");
         _lightForgeDamage = Entry("LightForgeDamage", 1.5f, "How much harder a weapon charged on the anvil hits.");
-        _curveRadius = Entry("CurveRadius", 9f, "How tight (m) a sidearm-thrown Stormbreaker curves round before it heads home (0: it flies straight).");
+        _curveRadius = Entry("CurveRadius", 9f, "Boomerang: how tight (m) a sidearm-thrown axe curves round before it heads home (0: it flies straight).");
         _perfectCharge = Entry("PerfectCatchCharge", 0.1f, "How much Thor charge (0-1) a perfect catch gives back, for players with Thor (0 for none).");
         _flightBoost = Entry("FlightBoostCharge", 0.25f, "Thor flight: how much of Thor's charge (0-1) a thrust in the air spends to launch again the way it thrust (0 for free, more than 1 for never).");
         _flightGravity = Entry("FlightGravity", 4.5f, "Thor flight: how fast (m/s per s) the arc bends back down (the game's own gravity is 9.8).");
@@ -259,6 +268,12 @@ internal static class Config
             "The legendary rite: where its anvils stand (x,y,z; x,y,z). `runeforged site add <player>` adds where a player stands.");
         _legendRadius = Entry("LegendarySiteRadius", 8f, "The legendary rite: how far (m) from a site its anvil may be.");
         _legendStorm = Entry("LegendaryStorm", 0.5f, "The legendary rite: with TownRain, how strong (0-1) the storm must be (snow counts StormSnowShare of rain); without it, none is needed.");
+        _timberDamage = Entry("TimberDamage", 3f, "Timber: the damage a tree felled by a throw does to a creature it comes down on, falling at 8 m/s (less slower, up to half again faster).");
+        _braceDamage = Entry("BraceDamage", 2.5f, "Brace: the damage a creature takes running onto a braced spear at 4 m/s (less slower, up to half again faster), before a legendary's rank.");
+        _vaultSpeed = Entry("VaultSpeed", 3.2f, "Vault: how fast (m/s) a vault carries you forward, for a firm push (a hard one up to a fifth more).");
+        _vaultHeight = Entry("VaultHeight", 1.6f, "Vault: how high (m) a vault lifts you, for a firm push: enough for a ledge at chest height.");
+        _harpoonSpeed = Entry("HarpoonSpeed", 6f, "Harpoon: how fast (m/s) a skewered creature is dragged in.");
+        _harpoonSize = Entry("HarpoonMostSize", 3f, "Harpoon: creatures bigger than this (m, their biggest extent) are too heavy to drag; you leap to them instead.");
         _debug = _cat.CreateEntry("Debug", false, null, "Log every throw, lock, hit and recall.");
         Apply();
     }

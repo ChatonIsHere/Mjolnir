@@ -94,6 +94,7 @@ public class ClientMod : MelonMod
                 break;
             case WireKind.Pull: PullView.Set(m.Entity, m.On); break;
             case WireKind.Hofund: HofundAim.Set(m.On); break;
+            case WireKind.Sight: SightView.Set(m.Text); break;
             case WireKind.Knockback: KnockView.Set(m.Text, m.Millis); break;
             case WireKind.State: BoundView.Set(m.Entity, m.On, m.Level, m.Millis); break;
             case WireKind.Magic: MagicView.Set(m.Entity, m.On, m.Text); break;
@@ -201,6 +202,7 @@ public class ClientMod : MelonMod
         Lift.Tick();
         Hands.Tick();
         HofundAim.Tick();
+        SightView.Tick();
         Prune();
         Mixer.Tick();
     }
@@ -256,6 +258,7 @@ public class ClientMod : MelonMod
         TasselHint.Clear();
         Lift.Clear();
         Overcharged.Clear();
+        SightView.Clear();
     }
 }
 

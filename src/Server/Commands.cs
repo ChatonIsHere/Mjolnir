@@ -17,7 +17,7 @@ public static class Commands
         var s = new StringBuilder();
         s.Append($"Runeforged {Core.Version}. Skills {(Skills.Added > 0 ? $"added ({string.Join(", ", System.Linq.Enumerable.Select(Skills.All, x => $"{x.Name} in {x.Tree}"))})" : "NOT added")}. ")
             .Append($"Bound: {Hammers.Count}, parked (chunk unloaded or not loaded yet): {Store.Parked}, saved: {Store.Count}. ")
-            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Rites.Count} smiths resting, {Javelins.Count} spears flying, {RuneMarks.Count} rune-marked items, {Practice.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, ")
+            .Append($"Tracking {Targets.Count} creatures, {Recall.Count} recall states, {Ritual.Count} players at shrines, {Rites.Count} smiths resting, {Javelins.Count} spears flying, {RuneMarks.Count} rune-marked items, {Practice.Count} practising, {Leash.Count} chunks held for flying hammers, {Knockback.Count} knockbacks sliding, {Odin.Count} admin states, {Regrab.Count} Grippy marks, {Foes.Count} fights, {Stun.Count} stunned, {Drop.Pinning} pinning, {Timber.Count} trees falling, {Ranks.Count} lightning walls, ")
             .Append($"{Wire.Count} players' message channels. PvP {(Targets.Pvp ? "on" : "off")}, players targeted: {Config.PlayerTargets}. Debug {(Config.Debug ? "on" : "off")}.")
             .Append(Storm.Strength > 0f ? $" Storm: {Storm.What}, Thor's lightning x{Storm.Boost:F2}." : "");
         foreach (var b in Hammers.All)
@@ -526,6 +526,16 @@ public static class Commands
         b.DropVy = 0f;
         b.Dropped = dropped;
         return $"{(dropped ? "Dropped" : "Fell")} from {height:F1} m{(entity != 0 ? " over entity " + entity : "")}.";
+    }
+
+    [ServerOnly]
+    [Command("mark", "Mark a creature (its entity id) with the player's rank III Gungnir, as pointing it there would (Odin's mark), for tests.")]
+    private static string MarkCmd(Player player, int entity)
+    {
+        if (Hammers.Mine(player.UserInfo.Identifier) is not { Gungnir: true, Rank: >= 3 } b) return $"{player.UserInfo.Username} has no rank III Gungnir.";
+        if (NetworkSceneManager.Current?.GetEntity((uint)entity) is not { } target) return "No such entity.";
+        Ranks.MarkNow(b, player, target);
+        return $"Marked {target.SafeName}.";
     }
 
     [ServerOnly]
@@ -1150,12 +1160,13 @@ public static class Commands
         string Hand(string name, Controller c)
         {
             var d = c.transform.position - head;
-            return $"{name}: grip {Recall.Grip(c):F2}, out {new Vector2(d.x, d.z).magnitude:F2} m, down {-d.y:F2} m, "
+            return $"{name}: grip {Recall.Grip(c):F2}, out {new Vector2(d.x, d.z).magnitude:F2} m, down {-d.y:F2} m, pointing {c.transform.forward:F2}, "
                 + $"{(c.Interactor.IsInteracting ? "holding " + c.Interactor.InteractingWith.name : "empty")}";
         }
         var aimed = Odin.IsOn(player) ? Odin.Aimed(pc, pc.RightController) : null;
         return Hand("Left", pc.LeftController) + "\n" + Hand("Right", pc.RightController)
             + $"\n{Recall.ReachOf(player.UserInfo.Identifier)}"
+            + $"\nHead at {head:F2}, facing {pc.Head.forward:F2}; feet at {pc.PlayerFeetPosition:F2}"
             + $"\nState {player.StateManager?.CurrentStateType}{(Recall.Playing(player) ? "" : " (no gestures)")}"
             + (Odin.IsOn(player) ? $", Odin mode: the right arm points at {(aimed != null ? aimed.OwnerName + "'s hammer" : "no hammer")}" : "");
     }

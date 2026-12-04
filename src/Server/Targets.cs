@@ -179,6 +179,15 @@ internal static class Targets
         return best;
     }
 
+    // A creature as something to steer at (Gungnir's mark), or null if it isn't a living one known here.
+    public static Target Of(NetworkEntity entity)
+    {
+        foreach (var c in Creatures)
+            if (c.Entity == entity && c.Health != null && c.Health.Health > 0f)
+                return new Target { Id = entity.Identifier, Entity = entity, Health = c.Health, Collider = c.Collider };
+        return null;
+    }
+
     // Where to aim at a creature: its body's middle.
     public static Vector3 AimAt(NetworkEntity entity)
     {

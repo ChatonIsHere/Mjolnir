@@ -114,9 +114,9 @@ internal sealed class Bound
     // Creatures hit this throw (ricochets and pierces get weaker with each), its velocity before the physics step
     // (a pierce carries on with it), and the collider pairs a pass-through switched off until the flight ends.
     public int Hits;
-    // Trees a thrown Stormbreaker has felled this throw, and until when the trunk it just cut doesn't stop it.
+    // Trees a thrown axe has felled or split this throw, and until when the wood it just cut doesn't stop it.
     public int Felled;
-    // How far (radians) a sidearm-thrown Stormbreaker has curved round this throw.
+    // How far (radians) a sidearm-thrown axe has curved round this throw (Boomerang).
     public float Turned;
     public float CutUntil;
     // From the head's metal (Metals.cs): how fast Thor's charge builds. From the whole hammer's weight, metals
@@ -260,6 +260,33 @@ internal sealed class Bound
     // What weapon it is: the legendary its record says, or else its class's enchanted weapon.
     public Definition Def => Metals.DefOf(Print, Recipe);
 
+    // Whoever threw or called it has this skill (or is in Odin mode): what a throw can do is theirs.
+    public bool ThrowerHas(SkillDef s) => Thrower != null && (Skills.Has(Thrower, s) || Odin.IsOn(Thrower));
+
+    // An axe: an enchanted one or Stormbreaker (not a hammer with an axe blade beside its head).
+    public bool IsAxe => Recipe.Head.Kind == HeadKind.Axe;
+
+    // A felled tree it drags home (Woodsman's Call), while it's called back.
+    public Rigidbody Log;
+    // Spearcraft: a skewered creature being dragged in by this caller's call (Harpoon), until then at most; held braced,
+    // with where each creature near the point was last look (w: when it may be hit again) and the next look; an end
+    // planted for a vault, where and since when, the hand's highest point since PushFromAt, and the next vault allowed.
+    public Player HarpoonBy;
+    public Controller HarpoonHand;
+    public float HarpoonUntil;
+    public bool Braced;
+    public readonly Dictionary<uint, Vector4> BraceSeen = new();
+    public float NextBraceLook, BraceSince = -1f;
+    public float PlantedAt = -1f, PushFromAt, NextVault;
+    public Vector3 Plant, PushFrom;
+    // Gungnir rank III (Odin's mark): the creature marked, until when, and its marker; what it's pointed at now and since
+    // when, and the next look. Stormbreaker rank III (Thunder cleave): a charged throw's wall to come, from where.
+    public NetworkEntity Marked, MarkAim;
+    public float MarkedUntil, MarkAimSince, NextMarkLook;
+    public uint MarkFx;
+    public bool Cleaving;
+    public Vector3 CleaveFrom;
+
     // Never hurts its owner, nor whoever threw or called it.
     public bool Spares(int player) => player == Owner || (Thrower?.UserInfo != null && Thrower.UserInfo.Identifier == player);
 }
@@ -342,6 +369,7 @@ internal static class Hammers
         Runeforged.Tassel.Unsent(b);
         if (forget) Runeforged.Tassel.Untie(b);
         Drop.Unstand(b);
+        Ranks.Unmark(b);
         Weight.Release(b);
         Stormcall.EndOvercharge(b);
         Leash.Release(b);

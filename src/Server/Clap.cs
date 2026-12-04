@@ -23,7 +23,7 @@ internal static class Clap
     public static void Tick(Bound b)
     {
         float now = Time.time;
-        if (!b.Overcharged || b.Stormbreaker || now < b.NextClap || !Weight.HeldBy(b, b.Owner)
+        if (!b.Overcharged || b.IsAxe || now < b.NextClap || !Weight.HeldBy(b, b.Owner)
             || !Recipes.Parts(b.Pickup, b.Recipe, out var head, out _))
         {
             b.ClapAt = 0f;

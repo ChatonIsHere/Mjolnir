@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Stormbreaker's charged throw: where it first strikes something alive, the lightning leaps on to the nearest creature
+// A charged axe's hit (Storm Edge): where it first strikes something alive, the lightning leaps on to the nearest creature
 // within JumpMeters, and on from there, up to Jumps times, each a little weaker. Half the charge goes on it, so a
 // Bifrost can still follow. Clients draw the arcs from the list of who was struck (Wire Chain).
 internal static class Chain
@@ -51,6 +51,6 @@ internal static class Chain
         b.Overcharge = charge * 0.5f;
         if (b.Overcharge < 0.05f) Stormcall.EndOvercharge(b);
         else Stormcall.SendCharge(b);
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker chained lightning through {struck} more ({conducting} conducting, {damage:F2} at first, {charge:P0} charged).");
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe chained lightning through {struck} more ({conducting} conducting, {damage:F2} at first, {charge:P0} charged).");
     }
 }

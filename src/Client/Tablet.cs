@@ -105,7 +105,8 @@ internal static class Tablet
             .Toggle("Call with a double grip", () => Settings.DoubleGrip, v => Settings.DoubleGrip = v)
             .Text("Grip once and let go, then grip and hold: your hammer comes from anywhere")
             .Toggle("Rumble as it comes", () => Settings.CallRumble, v => Settings.CallRumble = v)
-            .Toggle("Rumble as it spins", () => Settings.SpinRumble, v => Settings.SpinRumble = v);
+            .Toggle("Rumble as it spins", () => Settings.SpinRumble, v => Settings.SpinRumble = v)
+            .Toggle("Heimdall's sight", () => Settings.Sight, v => Settings.Sight = v);
         return _admin ? page.Button("Admin", "Odin mode, every bound hammer, server logs", () => TabletUI.Go(AdminHome)) : page;
     }
 

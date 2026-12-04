@@ -237,7 +237,7 @@ internal static class FlyView
         _entity = entity;
         _velocity = new Vector3(f[0], f[1], f[2]);
         _gravity = Mathf.Max(0f, f[3]);
-        _until = Time.time + Mathf.Clamp(f[4], 1f, 30f);
+        _until = Time.time + Mathf.Clamp(f[4], 0.5f, 30f);
         var pc = PlayerController.Current;
         if (pc == null) return;
         _feet = pc.PlayerFeetPosition;
@@ -262,15 +262,16 @@ internal static class FlyView
     {
         if (!_on) return;
         var pc = PlayerController.Current;
-        var hand = pc == null ? null : Holding(pc);
-        if (pc == null || pc.LocomotionController == null || hand == null || Time.time > _until)
+        // Entity 0: a leap with nothing held (Harpoon's, to a creature too big to drag).
+        var hand = pc == null || _entity == 0 ? null : Holding(pc);
+        if (pc == null || pc.LocomotionController == null || (hand == null && _entity != 0) || Time.time > _until)
         {
             End(pc, "let go or out of time");
             return;
         }
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         _velocity += Vector3.down * (_gravity * dt);
-        Steer(pc, hand, dt);
+        if (hand != null) Steer(pc, hand, dt);
         // Whirled overhead on the way down: it falls no faster than a glide.
         if (_velocity.y < 0f && Glide.Overhead(pc, out float spin)) _velocity.y = Mathf.Max(_velocity.y, -Glide.FallFor(spin));
         // Where we are on the arc, kept here and set each frame. Moved far off it sideways by the game (a teleport):

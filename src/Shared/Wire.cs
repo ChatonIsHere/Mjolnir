@@ -55,9 +55,9 @@ internal enum WireKind : uint
     // it's the true Mjolnir, charged and held, before anything streams.
     Fire = 18,
     // Server to client: this hammer's lightning streams to an entity (Text: its id) or a point (Text "x,y,z"), or
-    // stops (not On).
+    // stops (not On). Mjolnir from rank II: "id|id", forking on from the first to the second.
     Stream = 19,
-    // Server to client: Stormbreaker's chain lightning from this hammer through these entities in order (Text: ids).
+    // Server to client: a charged axe's chain lightning from it through these entities in order (Text: ids).
     Chain = 20,
     // Server to client: the Bifrost carries you up (On, before it moves you) or lowers you (not On, once you've
     // arrived), over Millis, from Text metres up.
@@ -69,7 +69,8 @@ internal enum WireKind : uint
     // (not On: landed). The server checks the skill, strap, hold and spin before anything happens.
     Launch = 23,
     // Server to client: fly (On) from where you are at this velocity, bending down at this gravity, for at most this
-    // long (Text "vx,vy,vz,gravity,seconds"), holding the hammer; or stop flying (not On).
+    // long (Text "vx,vy,vz,gravity,seconds"), holding the hammer (Entity; 0: nothing held, a Harpoon leap); or stop
+    // flying (not On). Thor flight, and a spear's Vault.
     Fly = 24,
     // Server to client: your call worked, the hammer is coming to this hand (Level: 1 left, 2 right). Felt in the hand.
     Called = 25,
@@ -94,6 +95,9 @@ internal enum WireKind : uint
     // RuneMarks.cs), or no longer (not On). Sent when it changes and again every 10 s.
     // (The kind goes in 6 bits: 63 is the last.)
     Magic = 32,
+    // Server to client: Hofund's Heimdall's sight (rank II): these creatures and players (Text: ids, a player's with a P
+    // in front) are within reach of the Hofund you hold; mark them through walls until the next (every half second).
+    Sight = 33,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -154,7 +158,7 @@ internal static class Wire
             or WireKind.Spin or WireKind.Launch or WireKind.Prefs or WireKind.Hofund;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund or WireKind.Magic;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund or WireKind.Magic or WireKind.Sight;
 
     public static void Start()
     {

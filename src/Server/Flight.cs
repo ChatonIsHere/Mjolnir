@@ -81,7 +81,10 @@ internal static class Flight
         b.ChargedMultiplier = chargedMultiplier;
         b.Thrower = thrower;
         b.ThrownAt = Time.time;
+        Ranks.Thrown(b);
         Begin(b, Mode.Thrown);
+        // Gungnir rank III: thrown anywhere near the way to its mark, it goes for the mark.
+        if (Ranks.Marked(b, body.position, body.velocity) is { } mark) Lock(b, mark, Mode.Homing);
         if (Config.Debug) Core.Log.Msg($"{thrower.UserInfo.Username} threw their hammer at {speed:F1} m/s"
             + (charged != null ? $", with {charged.name} charged (x{chargedMultiplier:F2})." : "."));
     }
@@ -90,6 +93,8 @@ internal static class Flight
     // holds it already, or an admin in Odin mode does (then it sparks).
     public static bool Recall(Bound b, Player caller, Controller hand)
     {
+        // A spear stuck in a creature, called by someone with Harpoon: it drags the creature in (or them to it).
+        if (Spearcraft.Harpoon(b, caller, hand)) return true;
         var pickup = b.Pickup;
         if (pickup.IsInteractedWith)
         {
@@ -135,6 +140,7 @@ internal static class Flight
         b.StuckSince = Time.time;
         PlanSkyRoute(b, caller);
         Begin(b, Mode.Returning);
+        Haul.Start(b);
         if (b.Entity != null)
             Wire.Send(caller, WireKind.Called, b.Entity.Identifier, true, level: hand == caller.PlayerController?.LeftController ? 1u : 2u);
         if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} called {(caller.UserInfo.Identifier == b.Owner ? "their" : b.OwnerName + "'s")} hammer from {Vector3.Distance(Hand(hand), b.Body.position):F0} m.");
@@ -243,6 +249,7 @@ internal static class Flight
         if (b.Mode == Mode.Returning && !b.Catching && b.Caller != null && b.Entity != null)
             Wire.Send(b.Caller, WireKind.Called, b.Entity.Identifier, false);
         b.Mode = Mode.Idle;
+        Ranks.Flying(b);
         if (b.Body != null) b.Body.useGravity = true;
         if (b.Entity != null) Wire.SendToAll(WireKind.Flight, b.Entity.Identifier, false);
         if (b.Pulled != null && b.Entity != null) Wire.Send(b.Pulled, WireKind.Pull, b.Entity.Identifier, false);
@@ -252,6 +259,7 @@ internal static class Flight
         b.Catching = false;
         b.UprightSince = 0f;
         b.Pulled = null;
+        b.Log = null;
         b.Lock = null;
         b.Caller = null;
         b.CallerHand = null;
@@ -298,7 +306,7 @@ internal static class Flight
                 {
                     LiftOffGround(b, body, pos, dt);
                     Cruise(b, body, f, dt);
-                    if (b.Stormbreaker && b.SpinFlat && Curve(b, body, dt)) break;
+                    if (b.IsAxe && b.SpinFlat && b.ThrowerHas(Skills.Boomerang) && Curve(b, body, dt)) break;
                 }
                 if (now >= b.NextScan)
                 {
@@ -316,6 +324,7 @@ internal static class Flight
 
             case Mode.Returning:
                 Return(b, body, pos, f, now, dt);
+                if (b.Log != null && b.Mode == Mode.Returning && b.CallerHand != null) Haul.Drag(b, Hand(b.CallerHand), dt);
                 break;
 
             case Mode.Hover:
@@ -332,6 +341,7 @@ internal static class Flight
                 Steer(body, want, 25f, dt);
                 break;
         }
+        Ranks.Flying(b);
         if (!b.Flying) return;
         // A WarHammer hits everything it passes, out and back (not in the last few metres to the hand).
         if (b.Recipe.Head.Kind == HeadKind.Maul && Spinning(b) && now >= b.NextSweep)
@@ -522,7 +532,7 @@ internal static class Flight
     private static readonly RaycastHit[] Hits = new RaycastHit[16];
 
     // The height of the ground below, skipping the hammer's own colliders.
-    private static bool Ground(Bound b, Vector3 pos, float depth, out float y)
+    internal static bool Ground(Bound b, Vector3 pos, float depth, out float y)
     {
         y = 0f;
         int n = Physics.RaycastNonAlloc(pos + Vector3.up, Vector3.down, Hits, depth + 1f, Avoidance.SolidFor(b), QueryTriggerInteraction.Ignore);
@@ -788,6 +798,13 @@ internal static class Flight
         }
         switch (b.Recipe.Head.Kind)
         {
+            // Gungnir from rank II pierces on through to the next creature in line (up to three); a spear that can't
+            // go on skewers a creature that's down (Skewer).
+            case HeadKind.Spear when b.Gungnir && b.Rank >= 2 && b.Hits <= 3 && InLine(b):
+                PassThrough(b, target);
+                return;
+            case HeadKind.Spear when Spearcraft.Skewer(b, target):
+                return;
             case HeadKind.Nimble when b.Hits <= 2 && Ricochet(b):
                 return;
             case HeadKind.Breaker when b.Hits <= 2:
@@ -800,8 +817,8 @@ internal static class Flight
         if (!Boomerang(b)) Stop(b);
     }
 
-    // A sidearm-thrown (spinning flat) Stormbreaker curves round like a boomerang, the way its spin carries it, and once
-    // it has come round to face back it flies home to the thrower. True once it's on its way home.
+    // Boomerang: a sidearm-thrown (spinning flat) axe curves round, the way its spin carries it, and once it has come
+    // round to face back it flies home to the thrower. True once it's on its way home.
     private static bool Curve(Bound b, Rigidbody body, float dt)
     {
         var v = body.velocity;
@@ -812,7 +829,7 @@ internal static class Flight
         body.velocity = (v + side.normalized * (speed * turn)).normalized * speed;
         b.Turned += turn;
         if (b.Turned < CurveHome) return false;
-        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker curved round {b.Turned * Mathf.Rad2Deg:F0}°.");
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe curved round {b.Turned * Mathf.Rad2Deg:F0}°.");
         return Rebound(b);
     }
 
@@ -828,6 +845,13 @@ internal static class Flight
         if (!b.Gungnir || b.Thrower == null) return false;
         Hover(b, b.Thrower);
         return b.Mode == Mode.Hover;
+    }
+
+    // Another creature ahead in the way it was going, within its homing range.
+    private static bool InLine(Bound b)
+    {
+        var v = b.LastVelocity;
+        return v.sqrMagnitude > 0.01f && Targets.Find(b, b.Body.position, v.normalized, b.Flight) != null;
     }
 
     // Off to the nearest other target within 8 m, any direction.
@@ -887,20 +911,18 @@ internal static class Flight
     // give-up timer and the teleport get it unstuck.
     public static void Collided(Bound b, Collision collision) => Core.Guard("hammer collision", () =>
     {
-        // A thrown Stormbreaker cuts through trees.
+        // A thrown axe fells or splits trees (Feller, Splitter).
         if (Clearcut.Try(b, collision)) return;
         // Locked on, it keeps steering past whatever it grazes; the give-up timer ends a lock that can't get there.
         if (b.Mode != Mode.Thrown || Time.time < b.DashUntil + 0.2f) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
         if (detector != null && detector.HasHealth) return;
-        // Stormbreaker never blasts: its charge is for its chain lightning and the Bifrost.
-        if (b.Overcharged && !b.Stormbreaker)
+        // An axe never blasts: its charge is for its chain lightning (and Stormbreaker's Bifrost).
+        if (b.Overcharged && !b.IsAxe)
         {
             var at = collision.contactCount > 0 ? collision.GetContact(0).point : b.Body.position;
             Blast.Explode(b, at, null);
         }
-        // A Tonfa that hits a wall comes back.
-        if (Boomerang(b)) return;
         if (Config.Debug)
         {
             var c = collision.collider;
@@ -913,6 +935,8 @@ internal static class Flight
                         + string.Join(", ", System.Linq.Enumerable.Select(d.GetComponentsInChildren<Collider>(),
                             x => $"{x.name} ({LayerMask.LayerToName(x.gameObject.layer)}{(x.isTrigger ? ", trigger" : "")})")));
         }
+        // A Tonfa (or an axe) that hits a wall comes back.
+        if (Boomerang(b)) return;
         Stop(b);
     });
 
@@ -979,6 +1003,7 @@ internal static class Flight
     private static void Teleport(Bound b, PlayerController pc, Vector3 hand)
     {
         b.Teleported = true;
+        b.Log = null;
         int first = Mathf.Min(b.Jumps++, TeleportReach.Length - 1);
         int solid = Avoidance.SolidFor(b);
         var head = pc.Head.position;

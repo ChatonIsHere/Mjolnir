@@ -68,7 +68,8 @@ internal static class Storm
     // struck, and onto up to three others nearby (one at the storm's edges), each under open sky and in sight of it.
     public static void Strike(Bound b, Vector3 at, HealthObject struck)
     {
-        if (Strength <= 0f || Config.StormStrikeDamage <= 0f || b.Tool == null || b.Entity == null || !Tassel.IsTrueMjolnir(b)) return;
+        // Storm call: the true Mjolnir's from rank III.
+        if (Strength <= 0f || Config.StormStrikeDamage <= 0f || b.Tool == null || b.Entity == null || !Tassel.IsTrueMjolnir(b) || b.Rank < 3) return;
         float now = Time.time;
         if (now < b.NextStormStrike) return;
         b.NextStormStrike = now + StrikeEvery;

@@ -12,10 +12,10 @@ internal static class Blast
     private static readonly Collider[] Found = new Collider[96];
     private static readonly HashSet<HealthObject> Done = new();
 
-    // A charged hammer striking something alive: Stormbreaker chains its lightning (once a throw), any other blasts.
+    // A charged weapon striking something alive: an axe chains its lightning (once a throw: Storm Edge), any other blasts.
     public static void Charged(Bound b, Vector3 at, HealthObject direct, Alta.Networking.NetworkEntity target)
     {
-        if (!b.Stormbreaker) Explode(b, at, direct);
+        if (!b.IsAxe) Explode(b, at, direct);
         else if (!b.Chained)
         {
             b.Chained = true;

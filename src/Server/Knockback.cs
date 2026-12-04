@@ -101,6 +101,16 @@ internal static class Knockback
         Done.Clear();
     }
 
+    // Harpoon: moved this far along this way (flat) now, its walker held still. False if it can't go any further.
+    public static bool Drag(Transform root, Vector3 way, float meters)
+    {
+        if (root == null || meters <= 0.01f) return false;
+        var to = Clear(root, root.position, way, meters, root.gameObject.layer);
+        if ((to - root.position).sqrMagnitude < 0.0001f) return false;
+        root.position = to;
+        return true;
+    }
+
     // How far it can go that way from here: short of anything solid that isn't moving, and not off a ledge. The point
     // it ends on is on the ground.
     private static Vector3 Clear(Transform self, Vector3 from, Vector3 way, float distance, int layer)
@@ -143,7 +153,7 @@ internal static class Knockback
     }
 
     // Its biggest solid extent.
-    private static float Size(NetworkEntity root)
+    internal static float Size(NetworkEntity root)
     {
         var bounds = new Bounds(root.transform.position, Vector3.zero);
         bool any = false;

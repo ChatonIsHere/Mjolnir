@@ -138,6 +138,45 @@ class Pen:
         head = [(-160, -60), (-90, -105), (0, -125), (90, -105), (160, -60), (90, -85), (0, -95), (-90, -85)]
         self.poly(cx, cy, head, angle, scale, 10)
 
+    def spear(self, cx, cy, angle=0, scale=1.0):
+        """A spear, point up (angle 0): a long shaft, a leaf head, a binding under it."""
+        self.poly(cx, cy, [(-8, -120), (8, -120), (8, 200), (-8, 200)], angle, scale, 8)
+        self.poly(cx, cy, [(0, -205), (22, -150), (0, -118), (-22, -150)], angle, scale, 9)
+        self.poly(cx, cy, [(-12, -108), (12, -100)], angle, scale, 5, closed=False, jitter=1.0)
+
+    def tree(self, cx, cy, angle=0, scale=1.0):
+        """A tree, upright at angle 0 about the foot of its trunk: a trunk and a round crown."""
+        self.poly(cx, cy, [(-16, 0), (-12, -120), (12, -120), (16, 0)], angle, scale, 9, closed=False)
+        crown = [(70 * math.cos(math.radians(t)), -175 + 62 * math.sin(math.radians(t))) for t in range(0, 360, 30)]
+        self.poly(cx, cy, crown, angle, scale, 9)
+
+    def log(self, cx, cy, scale=1.0):
+        """A felled log lying across: a long body and its cut end, with rings."""
+        self.poly(cx, cy, [(-150, -32), (110, -32), (110, 32), (-150, 32)], 0, scale, 9, closed=False)
+        self.circle(cx + 110 * scale, cy, 32 * scale, 9)
+        self.circle(cx + 110 * scale, cy, 14 * scale, 4, jitter=0.8)
+        self.poly(cx, cy, [(-150, -32), (-162, 0), (-150, 32)], 0, scale, 9, closed=False)
+
+    def critter(self, cx, cy, scale=1.0):
+        """A small creature, side on: a round body, a head, two legs."""
+        self.circle(cx, cy, 42 * scale, 9)
+        self.circle(cx + 52 * scale, cy - 30 * scale, 20 * scale, 8)
+        for x in (-20, 20):
+            self.rough([(cx + x * scale, cy + 38 * scale), (cx + x * scale, cy + 70 * scale)], 7, jitter=1.0, steps=2)
+
+    def arrow(self, pts, width=8):
+        """A rough line along pts with an arrowhead at the end."""
+        self.rough(pts, width, jitter=1.2, steps=3)
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        a = math.atan2(y1 - y0, x1 - x0)
+        for d in (2.6, -2.6):
+            self.rough([(x1, y1), (x1 + 34 * math.cos(a + d), y1 + 34 * math.sin(a + d))], width, jitter=1.0, steps=2)
+
+    def ground(self, y):
+        """A ground line across the frame at y, stopping short of the circle."""
+        half = math.sqrt(max(0, 200 ** 2 - (y - 256) ** 2))
+        self.rough([(256 - half, y), (256 + half, y)], 7, jitter=1.6, steps=5)
+
     def anvil(self, cx, cy, scale=1.0):
         """An anvil: a flat top with a horn to the right, a waist and a foot."""
         top = [(-120, -40), (90, -40), (160, -30), (95, 0), (60, 5), (40, 40), (70, 70), (-90, 70), (-60, 40), (-75, 5), (-120, 0)]
@@ -219,6 +258,77 @@ def legendsmith(p):
     p.rune("othala", 236, 355, 36, 0, 5)
 
 
+def arc_pts(cx, cy, rx, ry, a0, a1, step=10):
+    return [(cx + rx * math.cos(math.radians(t)), cy + ry * math.sin(math.radians(t))) for t in range(a0, a1 + 1, step)]
+
+
+def skewer(p):
+    # A creature pinned to the ground by a spear driven down through it.
+    p.ground(390)
+    p.critter(236, 320, 1.2)
+    p.spear(250, 250, 12, 0.9)
+
+
+def brace(p):
+    # A spear planted butt-down, rising forward; a creature charging onto its point.
+    p.ground(390)
+    p.spear(220, 285, 55, 0.85)
+    p.critter(390, 300, 0.9)
+    p.motion([((470, 260), (440, 270)), ((470, 300), (446, 302)), ((470, 340), (440, 334))], 6)
+
+
+def vault(p):
+    # A spear planted ahead, an arc leaping over it.
+    p.ground(400)
+    p.spear(256, 290, 8, 0.55)
+    p.arrow(arc_pts(256, 330, 170, 210, 190, 345, 15), 9)
+
+
+def harpoon(p):
+    # A spear stuck in a creature, a rope trailing back and an arrow pulling it home.
+    p.critter(360, 250, 1.0)
+    p.spear(250, 280, -62, 0.7)
+    p.rough(arc_pts(170, 330, 110, 60, 180, 300, 15), 5, jitter=1.0, steps=2)
+    p.arrow([(320, 400), (120, 400)], 9)
+
+
+def feller(p):
+    # An axe flying through a trunk, the tree tipping away.
+    p.ground(400)
+    p.tree(300, 400, 20, 1.1)
+    p.axe(180, 300, 90, 0.62)
+    p.motion([((70, 250), (110, 250)), ((66, 300), (100, 300))], 6)
+
+
+def splitter(p):
+    # A log split along its length, an axe bitten into the gap.
+    p.log(266, 360, 0.95)
+    p.rough([(130, 360), (370, 360)], 6, jitter=2.2, steps=6)
+    p.axe(240, 210, 0, 0.62)
+
+
+def timber(p):
+    # A tree falling onto a creature, motion arcs along its fall.
+    p.ground(400)
+    p.tree(150, 400, 50, 1.05)
+    p.critter(370, 360, 0.75)
+    p.rough(arc_pts(150, 400, 255, 255, 272, 312, 8), 6, jitter=1.2, steps=2)
+
+
+def woodsmans_call(p):
+    # A log dragged home behind a returning axe, a rope between.
+    p.log(310, 370, 0.85)
+    p.axe(200, 220, -70, 0.5)
+    p.rough([(230, 260), (230, 320), (200, 370)], 5, jitter=1.0, steps=3)
+    p.arrow([(380, 150), (250, 150)], 8)
+
+
+def boomerang(p):
+    # An axe spinning flat round a curve that comes back.
+    p.axe(330, 170, 80, 0.5)
+    p.arrow(arc_pts(256, 290, 170, 130, -60, 215, 15), 9)
+
+
 ICONS = {
     "AttunedForging": attuned("hammer"),
     "AttunedMelee": attuned("sword"),
@@ -230,6 +340,15 @@ ICONS = {
     "StormEdge": storm_edge,
     "Enchanter": enchanter,
     "Legendsmith": legendsmith,
+    "Skewer": skewer,
+    "Brace": brace,
+    "Vault": vault,
+    "Harpoon": harpoon,
+    "Feller": feller,
+    "Splitter": splitter,
+    "Timber": timber,
+    "WoodsmansCall": woodsmans_call,
+    "Boomerang": boomerang,
 }
 
 # The practice area's step pictures (no frame), for the moves Practice.cs checks.
