@@ -19,6 +19,23 @@ internal static class Hits
         AccessTools.MethodDelegate<Action<PlayerProgressionManager, bool>>(
             AccessTools.Method(typeof(PlayerProgressionManager), "OnLeveledUp"));
 
+    private const float EdgeDamage = 1.15f;
+
+    // Rune edge: an enchanted sword in the hand it's attuned to hits creatures harder, with a spark (and a legendary's
+    // rank on top).
+    private static void Edge(ImpactDetector detector, ImpactHitWithTool hit, Pickup pickup)
+    {
+        if (detector.HealthTarget is null or PlayerHealth) return;
+        var top = pickup.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+        if (Store.Of(top) is not { IsSword: true, Attuned: true } sword || !Weight.HeldByAny(top, sword.Owner)) return;
+        var holder = Weight.Holder(top);
+        if (holder == null || !Skills.CanUse(holder, Metals.DefOf(sword, null))) return;
+        hit.Multipliers *= EdgeDamage * Legends.Damage(sword.Rank);
+        Runeworks.Fx.Play("sparks", hit.Point, new Runeworks.FxOptions { Scale = 0.4f, Duration = 0.4f, Color = new Color(0.6f, 0.85f, 1f, 1f) });
+        RuneMarks.Flare(top, Futhark.Sowilo);
+        if (Config.Debug) Core.Log.Msg($"{sword.OwnerName} swings {sword.What}: its rune edge bites.");
+    }
+
     // Prefix on ImpactDetector.OnToolHit, before the cooldown and the damage. False swallows the hit.
     public static bool ToolHit(ImpactDetector __instance, ImpactHitWithTool impactWithTool)
     {
@@ -31,8 +48,9 @@ internal static class Hits
             Rites.Hit(__instance, impactWithTool);
             if (Archery.Count > 0) Archery.Hit(__instance, impactWithTool);
             if (Practice.Count > 0) Practice.Arrow(__instance, impactWithTool);
-            if (Hammers.Count == 0) return true;
             var pickup = tool.Pickup;
+            if (pickup.IsInteractedWith) Edge(__instance, impactWithTool, pickup);
+            if (Hammers.Count == 0) return true;
             // Any player's tool hitting another player starts a fight between them (homing on players needs one).
             if (__instance.HealthTarget is PlayerHealth victim && victim.Player?.NetworkPlayer?.UserInfo is { } hurt)
                 Foes.Mark(pickup.LastInteractorPlayerId, hurt.Identifier);

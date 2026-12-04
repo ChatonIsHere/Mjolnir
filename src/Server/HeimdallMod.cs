@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Runeforged;
 
@@ -21,6 +22,10 @@ internal static class HeimdallMod
             if (error != null) failed(error.Message.Split('\n')[0].Trim());
             else answer(t.Result?.ResultString ?? "");
         }));
+
+    // Whether the Heimdall mod is loaded here (Hofund opens its bridge; without it, a mini Bifrost of its own).
+    public static bool Present => _present ??= MelonLoader.MelonBase.RegisteredMelons.Any(m => m.Info.Name == "Heimdall");
+    private static bool? _present;
 
     // A player's name as one console argument.
     public static string Quote(string text) => $"\"{text.Replace('"', '\'')}\"";

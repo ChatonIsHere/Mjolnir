@@ -21,6 +21,9 @@ internal static class Ritual
         public Site Site;
         public float Since;
         public uint Fx;
+        // The weapon's runes, and how many have lit so far (6-8 s in, one by one).
+        public Futhark.Mark[] Runes;
+        public int Lit;
         // The last reason a held-up weapon didn't start, said once until it changes.
         public string Told;
     }
@@ -69,7 +72,20 @@ internal static class Ritual
                 Stop(s, quiet: false);
                 Begin(player, s, item, hand, undo, site);
             }
+            if (!undo) LightRunes(s, (now - s.Since) / Config.AttuneSeconds);
             if (now - s.Since >= (undo ? Config.UnattuneSeconds : Config.AttuneSeconds)) Finish(player, s);
+        }
+    }
+
+    // From RunesFrom to RunesTo of the way through, the weapon's runes light one by one, each with a click.
+    private const float RunesFrom = 0.6f, RunesTo = 0.8f;
+
+    private static void LightRunes(State s, float t)
+    {
+        while (s.Runes != null && s.Lit < s.Runes.Length && t >= RunesFrom + (RunesTo - RunesFrom) * s.Lit / s.Runes.Length)
+        {
+            RuneMarks.Flare(s.Item, s.Runes[s.Lit++].Rune);
+            Runeworks.Fx.Play("sparks", s.Item.transform.position, new Runeworks.FxOptions { Color = s.Site.Colour, Scale = 0.12f, Duration = 0.15f });
         }
     }
 
@@ -173,6 +189,8 @@ internal static class Ritual
         s.Site = site;
         s.Since = Time.time;
         s.Told = null;
+        s.Runes = RuneMarks.Of(item);
+        s.Lit = 0;
         var ground = new Vector3(site.Centre.x, player.PlayerController.PlayerFeetPosition.y, site.Centre.z);
         if (undo)
             s.Fx = Runeworks.Fx.Play("rune-circle", ground, new Runeworks.FxOptions

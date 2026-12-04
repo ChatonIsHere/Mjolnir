@@ -38,7 +38,7 @@ internal static class Spearcraft
     // Each physics step, for every bound weapon.
     public static void Tick(Bound b)
     {
-        if (!IsSpear(b) || b.Trial) return;
+        if (!IsSpear(b) || (b.Trial && !b.Lent)) return;
         Ranks.TickMark(b);
         if (b.HarpoonBy != null)
         {
@@ -136,6 +136,8 @@ internal static class Spearcraft
             Stun.Hit(creature, Config.StunSeconds);
             Knockback.Push(b, creature, axis, 1f);
             Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+            RuneMarks.Flare(b.Pickup, Futhark.Algiz);
+            Practice.Did(b.Owner, Skills.Brace);
             if (Config.Debug) Core.Log.Msg($"{creature.SafeName} ran onto {b.OwnerName}'s braced spear at {onto:F1} m/s: {damage:F2} before armour.");
         }
         Scratch.Clear();
@@ -194,6 +196,8 @@ internal static class Spearcraft
         var v = ahead.normalized * (Config.VaultSpeed * k) + Vector3.up * Mathf.Sqrt(2f * Gravity * Config.VaultHeight * k);
         Fly(holder, b.Entity.Identifier, v, 3f);
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        RuneMarks.Flare(b.Pickup, Futhark.Ehwaz);
+        Practice.Did(b.Owner, Skills.Vault);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName} vaults off their spear ({push:F2} m push): {v.magnitude:F1} m/s.");
     }
 
@@ -210,6 +214,7 @@ internal static class Spearcraft
     {
         if (!IsSpear(b) || !b.ThrowerHas(Skills.Skewer) || !Stun.Stunned(creature)) return false;
         if (!Drop.Stick(b, creature)) return false;
+        RuneMarks.Flare(b.Pickup, Futhark.Ingwaz);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s spear skewers {creature.SafeName}.");
         return true;
     }
@@ -230,12 +235,15 @@ internal static class Spearcraft
             float seconds = Mathf.Clamp(distance / 12f, 0.5f, 1.5f);
             var v = flat.normalized * (distance / seconds) + Vector3.up * ((to.y - feet.y + 0.5f * Gravity * seconds * seconds) / seconds);
             Fly(caller, 0, v, seconds + 1f);
+            RuneMarks.Flare(b.Pickup, Futhark.Laguz);
             if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} pulls on the spear in {creature.SafeName}: too big to move, so they leap {distance:F1} m to it.");
             return true;
         }
         b.HarpoonBy = caller;
         b.HarpoonHand = hand;
         b.HarpoonUntil = Time.time + HarpoonMostSeconds;
+        b.Tether = Runeforged.Haul.Tether(b, caller.PlayerController?.Entity);
+        RuneMarks.Flare(b.Pickup, Futhark.Laguz);
         if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} harpoons {creature.SafeName} in.");
         return true;
     }
@@ -257,6 +265,7 @@ internal static class Spearcraft
         }
         if (!over) return;
         var hand = b.HarpoonHand;
+        Runeforged.Haul.Untether(b);
         b.HarpoonBy = null;
         b.HarpoonHand = null;
         Drop.Unstand(b);

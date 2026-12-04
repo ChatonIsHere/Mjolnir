@@ -57,6 +57,8 @@ internal static class Share
         Set(a, even, now);
         Set(b, even, now);
         Wire.SendToAll(WireKind.Share, a.Entity.Identifier, true, text: b.Entity.Identifier.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        RuneMarks.Flare(a.Pickup, Futhark.Gebo);
+        RuneMarks.Flare(b.Pickup, Futhark.Gebo);
         Core.Log.Msg($"{a.OwnerName}'s and {b.OwnerName}'s hammers shared their charge ({was:P0} and {wasB:P0}, now {even:P0} each).");
     }
 }

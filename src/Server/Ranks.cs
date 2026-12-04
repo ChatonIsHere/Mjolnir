@@ -48,6 +48,7 @@ internal static class Ranks
         b.MarkedUntil = Time.time + MarkLasts;
         b.MarkFx = Fx.PlayFor(holder, "marker", aimed.transform.position,
             new FxOptions { FollowEntity = aimed.Identifier, Duration = MarkLasts, Color = MarkColour, Scale = 0.8f });
+        RuneMarks.Flare(b.Pickup, Futhark.Ansuz);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName} marks {aimed.SafeName} with Gungnir.");
     }
 
@@ -113,9 +114,31 @@ internal static class Ranks
             From = b.CleaveFrom, To = to, Until = Time.time + CleaveSeconds, Tool = b.Tool, By = b,
             Damage = b.Tool.Damage * Blast.HeadDamage(b) * CleaveDamage * Storm.Boost,
         });
-        Fx.Play("arc", b.CleaveFrom, new FxOptions { Target = to, Duration = CleaveSeconds });
+        DrawWall(b.CleaveFrom, to);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s Stormbreaker leaves a lightning wall {Vector3.Distance(b.CleaveFrom, to):F0} m long, {b.CleaveFrom:F1} to {to:F1}.");
     }
+
+    // The wall's look: bolts along the path at a few heights, from the ground up to just over it, and upright ones
+    // every few metres between them.
+    private static void DrawWall(Vector3 from, Vector3 to)
+    {
+        var o = new FxOptions { Duration = CleaveSeconds };
+        foreach (float up in WallRows)
+        {
+            o.Target = to + Vector3.up * up;
+            Fx.Play("arc", from + Vector3.up * up, o);
+        }
+        int posts = Mathf.Clamp(Mathf.RoundToInt(Vector3.Distance(from, to) / WallPostMeters), 1, WallMostPosts);
+        for (int i = 0; i <= posts; i++)
+        {
+            var at = Vector3.Lerp(from, to, i / (float)posts);
+            Fx.Play("arc", at + Vector3.up * WallRows[0], new FxOptions { Target = at + Vector3.up * WallRows[WallRows.Length - 1], Duration = CleaveSeconds, Silent = true });
+        }
+    }
+
+    private static readonly float[] WallRows = { -1.3f, -0.5f, 0.3f };
+    private const float WallPostMeters = 4f;
+    private const int WallMostPosts = 6;
 
     public static void Tick()
     {

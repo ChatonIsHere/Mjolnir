@@ -72,6 +72,8 @@ internal static class Bifrost
     }
 
     private const int RiseMs = 1500, LowerMs = 1500;
+    // How long a column stands: the ride up and down, and a moment more.
+    private const float RideSeconds = (RiseMs + LowerMs) / 1000f + 1.5f;
 
     // Rank II: bigger circles, from twice as far.
     private const float RankIIScale = 1.5f;
@@ -86,9 +88,9 @@ internal static class Bifrost
             var there = Ground(b.Body.position, b.Pickup.transform, out var t) ? t : b.Body.position;
             Stormcall.EndOvercharge(b);
             Flight.Stop(b);
-            float seconds = (RiseMs + LowerMs) / 1000f + 1.5f;
-            Column(here, radius, seconds);
-            Column(there, radius, seconds);
+            Column(here, radius, RideSeconds);
+            Column(there, radius, RideSeconds);
+            RuneMarks.Flare(b.Pickup, Futhark.Dagaz);
             Core.Log.Msg($"{b.OwnerName} opens the Bifrost between {here:F1} and {there:F1} ({Vector3.Distance(here, there):F0} m).");
             // The players are read now, while they're on the ground, and carried up the column.
             var fromHere = Gather(here, radius, b, players: true);
@@ -102,30 +104,79 @@ internal static class Bifrost
             fromThere.AddRange(Gather(there, radius, b, players: false));
             int moved = Move(fromHere, there) + Move(fromThere, here);
             if (Config.Debug) Core.Log.Msg($"The Bifrost swapped {fromHere.Count} and {fromThere.Count} ({moved} moved).");
-            // Each player lowered from the sky once their game has put them at the other end.
-            var arriving = fromHere.Concat(fromThere).Where(m => m.Player != null).ToList();
-            for (int waited = 0; arriving.Count > 0 && waited < 80; waited++)
-            {
-                await Task.Delay(100);
-                for (int i = arriving.Count - 1; i >= 0; i--)
-                {
-                    var m = arriving[i];
-                    if (m.Player == null)
-                    {
-                        arriving.RemoveAt(i);
-                        continue;
-                    }
-                    var feet = m.Player.PlayerFeetPosition;
-                    if (new Vector2(feet.x - m.To.x, feet.z - m.To.z).sqrMagnitude > 9f) continue;
-                    arriving.RemoveAt(i);
-                    if (lift > 0f && m.Player.NetworkPlayer is { } p) Carry(p, up: false, lift);
-                }
-            }
+            await Lower(fromHere.Concat(fromThere).Where(m => m.Player != null).ToList(), lift);
             if (Hammers.Of(b.Owner, b.Hand) == b && pc != null && Recall.Playing(player))
             {
                 var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
                 if (!hand.Interactor.IsInteracting) Flight.Recall(b, player, hand);
             }
+        }
+        catch (Exception e)
+        {
+            Core.Log.Error($"Bifrost: {e}");
+        }
+    }
+
+    // Each player lowered from the sky once their game has put them at the other end.
+    private static async Task Lower(List<Moving> arriving, float lift)
+    {
+        for (int waited = 0; arriving.Count > 0 && waited < 80; waited++)
+        {
+            await Task.Delay(100);
+            for (int i = arriving.Count - 1; i >= 0; i--)
+            {
+                var m = arriving[i];
+                if (m.Player == null)
+                {
+                    arriving.RemoveAt(i);
+                    continue;
+                }
+                var feet = m.Player.PlayerFeetPosition;
+                if (new Vector2(feet.x - m.To.x, feet.z - m.To.z).sqrMagnitude > 9f) continue;
+                arriving.RemoveAt(i);
+                if (lift > 0f && m.Player.NetworkPlayer is { } p) Carry(p, up: false, lift);
+            }
+        }
+    }
+
+    // Hofund's mini Bifrost (Hofund.cs): the players standing in the circle round `from` go up its column and come down
+    // round `to`, as they stood, within `spread` of it. Those it takes.
+    public static List<PlayerController> Take(Vector3 from, float radius, Vector3 to, float spread)
+    {
+        var going = Gather(from, radius, null, players: true);
+        foreach (var m in going) m.Offset *= spread / radius;
+        Column(from, radius, RideSeconds);
+        Ride(going, to, spread);
+        return going.Select(m => m.Player).ToList();
+    }
+
+    // And back: these players, wherever they are now, set down round `to`, within `spread` of it.
+    public static void Bring(List<PlayerController> players, Vector3 to, float spread)
+    {
+        var going = new List<Moving>();
+        foreach (var pc in players)
+        {
+            if (pc == null || pc.NetworkPlayer is not { } p || !Recall.Playing(p)) continue;
+            var o = UnityEngine.Random.insideUnitCircle * spread;
+            going.Add(new Moving { Player = pc, Offset = new Vector3(o.x, 0f, o.y), Grounded = true });
+            if (going.Count == 1) Column(pc.PlayerFeetPosition, spread, RideSeconds);
+        }
+        Ride(going, to, spread);
+    }
+
+    private static async void Ride(List<Moving> going, Vector3 to, float radius)
+    {
+        try
+        {
+            if (going.Count == 0) return;
+            float lift = Config.BifrostLift;
+            Column(to, radius, RideSeconds);
+            if (lift > 0f)
+                foreach (var m in going)
+                    if (m.Player?.NetworkPlayer is { } p) Carry(p, up: true, lift);
+            await Task.Delay(lift > 0f ? RiseMs + 100 : 500);
+            Move(going, to);
+            await Lower(going.ToList(), lift);
         }
         catch (Exception e)
         {

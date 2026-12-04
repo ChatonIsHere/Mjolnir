@@ -28,6 +28,7 @@ internal static class Archery
     private sealed class Shot
     {
         public Arrow Arrow;
+        public Pickup Bow;
         public Rigidbody Body;
         public Player Archer;
         public Definition Def;
@@ -69,23 +70,31 @@ internal static class Archery
         if (arrow == null || Shots.ContainsKey(arrow)) return;
         var bowString = __instance.GetComponent<BowString>() ?? __instance.GetComponentInParent<BowString>() ?? __instance.GetComponentInChildren<BowString>();
         var bow = bowString?.Bow?.Pickup;
-        var print = Store.Of(bow?.CraftingPart?.GetTopLevel()?.Pickup ?? bow);
+        var top = bow?.CraftingPart?.GetTopLevel()?.Pickup ?? bow;
+        var print = Store.Of(top);
         var archer = pickup.LastPlayerInteractor?.NetworkPlayer;
-        if (print is not { Attuned: true } || archer?.UserInfo == null || archer.UserInfo.Identifier != print.Owner) return;
-        var def = Metals.DefOf(print, null);
+        if (archer?.UserInfo == null) return;
+        // A bow lent for practice counts as an enchanted bow attuned to its archer.
+        bool lent = print == null && Practice.Count > 0 && Practice.Lends(archer, top);
+        if (!lent && (print is not { Attuned: true } || archer.UserInfo.Identifier != print.Owner)) return;
+        var def = lent ? Weapons.Bow : Metals.DefOf(print, null);
         if (!Skills.CanUse(archer, def) || archer.PlayerController is not { } pc) return;
         var s = new Shot
         {
-            Arrow = arrow, Body = pickup.Rigidbody, Archer = archer, Def = def, Rank = print.Rank, Since = Time.time,
+            Arrow = arrow, Bow = bow, Body = pickup.Rigidbody, Archer = archer, Def = def, Rank = lent ? 0 : print.Rank, Since = Time.time,
             Pin = Has(archer, Skills.PinningShot), Phase = Has(archer, Skills.PhaseShot),
         };
         Shots[arrow] = s;
+        // A legendary bow's rank: faster arrows.
+        if (s.Rank > 0) s.Body.velocity *= Legends.Speed(s.Rank);
         var v = s.Body.velocity;
         // Straight up with Arrow Rain: it comes down as a shower.
         if (Has(archer, Skills.ArrowRain) && v.sqrMagnitude > 1f && v.normalized.y >= 0.93f)
         {
             s.Rain = true;
-            Rain.Start(arrow, archer, RainSpot(archer, pc), def, print.Rank);
+            RuneMarks.Flare(bow, Futhark.Eihwaz);
+            Rain.Start(arrow, archer, RainSpot(archer, pc), def, s.Rank);
+            Practice.Did(archer.UserInfo.Identifier, Skills.ArrowRain);
             return;
         }
         if (strength < FullDraw) return;
@@ -96,6 +105,7 @@ internal static class Archery
             s.Target = seen;
             s.Turn = SeekTurn;
             s.Seeker = true;
+            RuneMarks.Flare(bow, Futhark.Eihwaz);
         }
         else if (Targets.Ahead(s.Body.position, v, HomeReach, HomeCone) is { } near)
         {
@@ -157,7 +167,13 @@ internal static class Archery
         var health = detector.HealthTarget;
         var creature = health?.Entity?.PrefabRoot ?? health?.Entity;
         if (Config.Debug) Core.Log.Msg($"{s.Archer.UserInfo?.Username}'s arrow hit {(creature != null ? creature.SafeName : detector.name)}.");
-        if (s.Def == Weapons.Ullr) Frost.At(hit.Point, s.Archer, s.Rank);
+        // A legendary bow's rank: harder arrows.
+        if (s.Rank > 0) hit.Multipliers *= Legends.Damage(s.Rank);
+        if (s.Def == Weapons.Ullr)
+        {
+            Frost.At(hit.Point, s.Archer, s.Rank);
+            RuneMarks.Flare(s.Bow, Futhark.Isa);
+        }
         if (creature == null || health is PlayerHealth || health.Health <= 0f || creature == s.PassedThrough) return;
         if (s.Def == Weapons.Ullr && s.Rank >= 3) Frost.Hunt(s.Archer, creature);
         if (s.Phase && s.PassedThrough == null && s.Velocity.sqrMagnitude > 1f)
@@ -168,11 +184,15 @@ internal static class Archery
             // On past it, straight: what it was steered at is behind it now.
             if (s.Target == creature) s.Target = null;
             Passing.Add(s);
+            RuneMarks.Flare(s.Bow, Futhark.Eihwaz);
             if (Config.Debug) Core.Log.Msg($"{s.Archer.UserInfo?.Username}'s arrow passes through {creature.SafeName}.");
             return;
         }
         if (s.Pin && Knockback.Size(creature) <= PinMostSize && (Stun.Hold(creature, PinSeconds) || Stun.Hit(creature, PinSeconds)))
+        {
+            RuneMarks.Flare(s.Bow, Futhark.Ingwaz);
             if (Config.Debug) Core.Log.Msg($"{s.Archer.UserInfo?.Username}'s arrow pins {creature.SafeName}.");
+        }
     }
 
     // Prefix on Embeddable.Embed: an arrow passing through a creature doesn't stick in it.

@@ -101,6 +101,9 @@ internal enum WireKind : uint
     // Server to client: this arrow (Entity) is guided (On): Text "target,degrees a second" (Archery.cs), so its game
     // steers it the same way as it flies; not On, no longer.
     Arrow = 34,
+    // Server to client: one of this magic item's runes flares (Level: the rune's futhark number), as what it stands for
+    // fires.
+    Flare = 35,
 }
 
 // What a bound hammer has (Wire State's Level).

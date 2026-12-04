@@ -9,7 +9,7 @@ namespace Runeforged;
 
 // Magic items here, from the server's Magic messages: their runes cut into the main metal part (a hammer's or axe's
 // head, a spear head, a sword's blade), lit while the owner can use what each stands for, with a legendary's rank
-// bands at the hand end. Runes flare when what they stand for fires. Hofund's blade shimmers with the Bifrost's
+// bands at the hand end. A guard carries the first rune on each side, and Stormbreaker's side hammer head its last two. Runes flare when what they stand for fires. Hofund's blade shimmers with the Bifrost's
 // colours, and a rank III legendary sparks in a storm. Drawn as children of the item, so they go with it.
 internal static class MagicView
 {
@@ -31,6 +31,8 @@ internal static class MagicView
         public float At, Charge;
         public Transform Part;
         public RuneRow Row;
+        // Rows on the other metal parts, each with which of Runes its marks are.
+        public readonly List<(RuneRow Row, int[] Of)> Extra = new();
         public ItemAura Shimmer, Sparks;
         public bool Failed;
     }
@@ -90,7 +92,13 @@ internal static class MagicView
     {
         if (!Known.TryGetValue(entity, out var s) || s.Row == null) return;
         int i = System.Array.IndexOf(s.Runes, rune);
-        if (i >= 0) s.Row.Flare(i, Flash);
+        if (i < 0) return;
+        s.Row.Flare(i, Flash);
+        foreach (var (row, of) in s.Extra)
+        {
+            int j = System.Array.IndexOf(of, i);
+            if (j >= 0) row.Flare(j, Flash);
+        }
     }
 
     public static void Tick()
@@ -135,11 +143,36 @@ internal static class MagicView
             s.Failed = true;
             return;
         }
+        Core.Guard("rune marks on other parts", () => DrawExtra(s, pickup, part, toHand));
         // Hofund's Bifrost colours, Ullr's rime, Brokkr's forge glow.
         if (s.Legend == "hofund") s.Shimmer = ItemAuras.Shimmer(part, Color.white, rainbow: true);
         else if (s.Legend == "ullr") s.Shimmer = ItemAuras.Shimmer(part, Rime);
         else if (s.Legend == "brokkr") s.Shimmer = ItemAuras.Shimmer(part, Ember);
         Light(s);
+    }
+
+    // The other metal parts: a guard takes the first rune, a Metal Hammer Head forged on the side (Stormbreaker) the
+    // last two.
+    private const uint SideHead = 22876;
+
+    private static void DrawExtra(Seen s, Pickup pickup, Transform main, Vector3 toHand)
+    {
+        var top = pickup.CraftingPart?.GetTopLevel();
+        if (top == null) return;
+        foreach (var part in top.GetComponentsInChildren<CraftingPart>())
+        {
+            if (part == null || part.transform == main || part.Entity?.Prefab == null) continue;
+            uint hash = part.Entity.Prefab.Hash;
+            int[] of = hash == SideHead && s.Runes.Length >= 2 ? new[] { s.Runes.Length - 2, s.Runes.Length - 1 }
+                : part.name.IndexOf("Guard", System.StringComparison.OrdinalIgnoreCase) >= 0 ? new[] { 0 }
+                : null;
+            if (of == null) continue;
+            var runes = new int[of.Length];
+            for (int i = 0; i < of.Length; i++) runes[i] = s.Runes[of[i]];
+            var row = Decals.Runes(part.transform, runes, toHand, fill: 0.6f, ownOnly: true);
+            if (row != null) s.Extra.Add((row, of));
+            else Core.Log.Msg($"No runes on {part.name}: no mesh of its own.");
+        }
     }
 
     // A hammer's, axe's, spear's or pick's head, a sword's blade or a bow, and the way to the hand from it.
@@ -180,6 +213,11 @@ internal static class MagicView
             float level = lit ? LitLevel : faint ? FaintLevel : 0f;
             if (s.Runes[i] == Futhark.Thurisaz && s.Charge > 0f) level = Mathf.Max(level, s.Charge);
             s.Row.Glow(i, Lit, level);
+            foreach (var (row, of) in s.Extra)
+            {
+                int j = System.Array.IndexOf(of, i);
+                if (j >= 0) row.Glow(j, Lit, level);
+            }
         }
         s.Row.GlowBands(Ember, faint ? 0.35f : 0f);
         if (s.Storm && s.Sparks == null && s.Part != null) s.Sparks = ItemAuras.Sparks(s.Part, Lit);
@@ -193,6 +231,9 @@ internal static class MagicView
     private static void Undraw(Seen s)
     {
         if (s.Row != null) s.Row.Remove();
+        foreach (var (row, _) in s.Extra)
+            if (row != null) row.Remove();
+        s.Extra.Clear();
         if (s.Shimmer != null) s.Shimmer.Remove();
         if (s.Sparks != null) s.Sparks.Remove();
         s.Row = null;

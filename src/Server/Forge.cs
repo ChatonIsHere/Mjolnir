@@ -16,9 +16,9 @@ internal static class Forge
     public const uint AnvilPrefab = 23182;
     private static readonly Collider[] Found = new Collider[256];
 
-    public static bool OnAnvil(Vector3 at)
+    public static bool OnAnvil(Vector3 at, float within = AnvilMeters)
     {
-        int n = Physics.OverlapSphereNonAlloc(at, AnvilMeters, Found, ~0, QueryTriggerInteraction.Collide);
+        int n = Physics.OverlapSphereNonAlloc(at, within, Found, ~0, QueryTriggerInteraction.Collide);
         bool anvil = false;
         for (int i = 0; i < n; i++)
         {

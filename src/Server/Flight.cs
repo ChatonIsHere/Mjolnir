@@ -273,7 +273,7 @@ internal static class Flight
         b.ChargedSkill = null;
         b.ChargedMultiplier = 1f;
         b.Thrower = null;
-        if (endTrial && b.Trial) Hammers.Unbind(b, "its trial throw is over", forget: true);
+        if (endTrial && b.Trial && !b.Lent) Hammers.Unbind(b, "its trial throw is over", forget: true);
     }
 
     public static void Tick(Bound b, float dt)
@@ -764,6 +764,7 @@ internal static class Flight
         b.Lock = t;
         b.LockStarted = Time.time;
         b.Mode = mode;
+        RuneMarks.Flare(b.Pickup, Futhark.Tiwaz);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s hammer locked onto {t.Entity.SafeName} at {Vector3.Distance(t.Aim, b.Body.position):F1} m.");
     }
 
@@ -792,10 +793,11 @@ internal static class Flight
         if (b.Lock != null && b.Lock.Id == target.Identifier) b.Lock = null;
         b.Hits++;
         if (b.Mode is not (Mode.Thrown or Mode.Homing)) return;
-        // An axe-hammer cleaves through what it hits (up to four), then comes back on its own.
+        // An axe cleaves through what it hits (an enchanted one up to two, Stormbreaker up to four), then comes back on
+        // its own.
         if (b.Axe != null)
         {
-            if (b.Hits <= 3) PassThrough(b, target);
+            if (b.Hits < (b.Def == Weapons.Stormbreaker ? 4 : 2)) PassThrough(b, target);
             else if (!Rebound(b)) Stop(b);
             return;
         }
@@ -833,6 +835,7 @@ internal static class Flight
         b.Turned += turn;
         if (b.Turned < CurveHome) return false;
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe curved round {b.Turned * Mathf.Rad2Deg:F0}°.");
+        Practice.Did(b.Owner, Skills.Boomerang);
         return Rebound(b);
     }
 

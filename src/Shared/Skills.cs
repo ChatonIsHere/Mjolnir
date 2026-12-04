@@ -41,6 +41,16 @@ internal sealed class SkillDef
 
 // Every skill the mod adds, put in the game's trees through CustomSkillsAPI. Runs on both sides, so every client
 // builds the same trees as the server.
+internal enum PracticeMove
+{
+    AtOnce,
+    Throw,
+    Shoot,
+    Raise,
+    Strike,
+    Did,
+}
+
 internal static class Skills
 {
     // Positions are (depth, across, up) on each shrine, up from the table; the game's own skills there are listed by
@@ -342,18 +352,48 @@ internal static class Skills
     // The orb's glyph for a skill with no icon of its own, embedded in the mod. Null (the game's fallback) if it won't load.
     private static Texture2D Glyph() => Picture("Runeforged.Glyph.png", "Glyph_Runeforged");
 
-    // Each skill's practice pictures (Practice.cs has the moves): throw it so it hits; hold it up for the storm; strike
-    // the anvil. Skills that pass at once have none.
-    private static string[] PictureNames(SkillDef s) =>
-        s == AttunedForging ? new[] { "Practice1", "Practice2" }
-        : s == AttunedMelee ? new[] { "Practice_ThrowSpear", "Practice2" }
-        : s == AttunedWoodcutting ? new[] { "Practice_ThrowAxe", "Practice2" }
-        : s == AttunedMining ? new[] { "Practice_ThrowPick", "Practice2" }
-        : s == AttunedRanged ? new[] { "Practice_ShootBow", "Practice2" }
-        : s == Stormcaller ? new[] { "Practice_RaiseHammer1", "Practice_RaiseHammer2" }
-        : s == StormEdge ? new[] { "Practice_RaiseAxe1", "Practice_RaiseAxe2" }
-        : s == Enchanter || s == Legendsmith ? new[] { "Practice_Strike1", "Practice_Strike2" }
-        : new string[0];
+    // Each skill's practice move (Practice.cs runs them):
+    // - Throw: the practice weapon of its class thrown so it hits; Shoot: an arrow from the practice bow that hits
+    //   something alive;
+    // - Raise: the hammer or axe held straight up under open sky; Strike: a hammer struck on an anvil;
+    // - Did: the skill itself done with the practice weapon (a brace, a vault, a curving throw, a shower of arrows...);
+    // - AtOnce: passes as soon as it starts (Stormrider needs your own tasselled hammer).
+    public static PracticeMove MoveOf(SkillDef s) =>
+        s == Stormcaller || s == StormEdge ? PracticeMove.Raise
+        : s == Enchanter || s == Legendsmith ? PracticeMove.Strike
+        : s == Stormrider ? PracticeMove.AtOnce
+        : s == Brace || s == Vault || s == Boomerang || s == ArrowRain || s == Grapple || s == Tremor || s == VeinSplitter || s == Lodestone ? PracticeMove.Did
+        : s.Tree == ProgressionPath.Ranged ? PracticeMove.Shoot
+        : PracticeMove.Throw;
+
+    // The weapon class a skill practises with: its tree's (Forging's are hammers, Storm Edge an axe).
+    public static WeaponClass PracticeClass(SkillDef s) => s.Tree switch
+    {
+        ProgressionPath.Melee => WeaponClass.Spear,
+        ProgressionPath.Woodcutting => WeaponClass.Axe,
+        ProgressionPath.Mining => WeaponClass.Pick,
+        ProgressionPath.Ranged => WeaponClass.Bow,
+        _ => WeaponClass.Hammer,
+    };
+
+    // Each skill's practice pictures: throw it so it hits, shoot so it hits, hold it up for the storm, strike the
+    // anvil; a skill done for real shows its own icon. Skills that pass at once have none.
+    private static string[] PictureNames(SkillDef s) => MoveOf(s) switch
+    {
+        PracticeMove.Raise => s == StormEdge ? new[] { "Practice_RaiseAxe1", "Practice_RaiseAxe2" } : new[] { "Practice_RaiseHammer1", "Practice_RaiseHammer2" },
+        PracticeMove.Strike => new[] { "Practice_Strike1", "Practice_Strike2" },
+        PracticeMove.Did => new[] { "Skill_" + s.IconName },
+        PracticeMove.Shoot => new[] { "Practice_ShootBow", "Practice2" },
+        PracticeMove.Throw => new[]
+        {
+            PracticeClass(s) switch
+            {
+                WeaponClass.Spear => "Practice_ThrowSpear", WeaponClass.Axe => "Practice_ThrowAxe", WeaponClass.Pick => "Practice_ThrowPick", _ => "Practice1",
+            },
+            "Practice2",
+        },
+        _ => new string[0],
+    };
 
     // The practice area's pictures, in order. Any that won't load are left out.
     private static Sprite[] PracticePictures(string[] names)

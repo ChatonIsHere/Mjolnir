@@ -239,11 +239,12 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("hofund", "Raise the Hofund the player holds as holding it straight up over their head would: the Bifrost opens on them (needs the Mjolnir skill and the Heimdall mod). check true: only say how it's held.")]
-    private static string HofundCommand(Player player, bool check = false) => check ? Hofund.Pose(player) : Hofund.Raise(player);
+    [Command("hofund", "Raise the Hofund the player holds as holding it straight up over their head would: the Bifrost opens on them (the mini Bifrost without the Heimdall mod; needs the Melee Attuned skill). check: only say how it's held; mini: the mini Bifrost even with Heimdall here.")]
+    private static string HofundCommand(Player player, string how = "") =>
+        how == "check" ? Hofund.Pose(player) : Hofund.Raise(player, mini: how == "mini");
 
     [ServerOnly]
-    [Command("hofundto", "From the Bifrost bridge, send everyone on it as the player pulling the trigger with Hofund would: to a destination (spawn, smithy, tower) or back.")]
+    [Command("hofundto", "From the Bifrost bridge (or the player's mini Bifrost), send everyone on it as the player letting go of Hofund's trigger would: to a destination (spawn, smithy, tower), a player (player: Rally) or back.")]
     private static string HofundTo(Player player, string destination) => Hofund.SendFrom(player, destination.Trim().ToLowerInvariant());
 
     [ServerOnly]
@@ -978,6 +979,24 @@ public static class Commands
         foreach (var slot in tree.Slots)
             s.Append($" {slot.Name} ({slot.Hash}) at {slot.Position:F2} after [{string.Join(",", slot.Dependencies ?? new List<uint>())}];");
         return s.ToString();
+    }
+
+    [ServerOnly]
+    [Command("practise", "Practise a Runeforged skill (its icon name: VeinSplitter, AttunedMining...) as if at its orb, without one: the practice weapon and props appear, and doing its move passes it. off: stop.")]
+    private static string Practise(Player player, string skill)
+    {
+        if (skill.Equals("off", System.StringComparison.OrdinalIgnoreCase))
+        {
+            Practice.Stand(player, null);
+            return $"{player.UserInfo.Username} stops practising.";
+        }
+        foreach (var s in Skills.All)
+            if (s.IconName.Equals(skill, System.StringComparison.OrdinalIgnoreCase))
+            {
+                Practice.Stand(player, s);
+                return $"{player.UserInfo.Username} practises {s.Name} ({s.Tree}): {Skills.MoveOf(s)}.";
+            }
+        return "No such skill: " + string.Join(", ", System.Array.ConvertAll(Skills.All, s => s.IconName));
     }
 
     [Command("skills", "Each Runeforged skill: whether the player has it, and what the game says of its slot.")]

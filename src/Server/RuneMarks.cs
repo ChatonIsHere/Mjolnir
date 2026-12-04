@@ -60,7 +60,7 @@ internal static class RuneMarks
         {
             if (i > 0) Text.Append(',');
             Text.Append(marks[i].Rune);
-            if (owner != null && Skills.CanUse(owner, def) && (marks[i].Skill == null || Skills.Has(owner, marks[i].Skill))) glow |= 1u << i;
+            if (owner != null && Skills.CanUse(owner, def) && marks[i].Lit(owner)) glow |= 1u << i;
         }
         bool storm = p.Rank >= 3 && Storm.Strength >= Config.LegendaryStorm;
         return Text.Append(';').Append(glow).Append(';').Append(storm ? '1' : '0').ToString();
@@ -77,5 +77,19 @@ internal static class RuneMarks
     {
         Sent.Clear();
         Now.Clear();
+    }
+
+    // The runes on a magic item, in order (none if it isn't one).
+    public static Futhark.Mark[] Of(Pickup item)
+    {
+        var top = item?.CraftingPart?.GetTopLevel()?.Pickup ?? item;
+        return Store.Of(top) is { } p ? Futhark.Of(Metals.DefOf(p, Recipes.Match(p.Pickup))) : Futhark.Of(null);
+    }
+
+    // What a rune stands for fired: it flares on the item, for everyone in range.
+    public static void Flare(Pickup item, int rune)
+    {
+        var top = item?.CraftingPart?.GetTopLevel()?.Pickup ?? item;
+        if (top?.Entity != null && Sent.ContainsKey(top.Entity.Identifier)) Wire.SendToAll(WireKind.Flare, top.Entity.Identifier, true, (uint)rune);
     }
 }

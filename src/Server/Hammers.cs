@@ -97,6 +97,8 @@ internal sealed class Bound
     public HammerRecipe Recipe;
     // Lent to a player practising the orb, for one throw. Never saved.
     public bool Trial;
+    // A trial binding that lasts the whole practice (Practice.cs), not just one throw: its skills work as a real one's.
+    public bool Lent;
 
     public Mode Mode;
     public Vector3 LastPosition;
@@ -176,6 +178,8 @@ internal sealed class Bound
     public float NextChargeBolt;
     public float Overcharge;
     public float OverchargedUntil;
+    // The line drawn while Harpoon or Woodsman's Call drags something (a Runeworks effect).
+    public uint Tether;
     public int SentLevel;
     public float ChargeTick;
     // Thor's raise: the charge sound is playing, and the first bolt comes at this time (0: not waiting).

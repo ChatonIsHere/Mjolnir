@@ -5,7 +5,7 @@ namespace Runeforged;
 
 // Calling back a whole magic item (a sword or a bow: nothing to throw, so not bound): it lifts, flies straight to the
 // calling hand with gravity off, and drops into it. Letting go of the grip on the way lets it fall; too long on the way
-// (stuck behind something) and it appears in the hand.
+// (stuck behind something) and it appears in the hand. A legendary's rank brings it faster.
 internal static class Fetch
 {
     private const float TopSpeed = 14f, Accel = 30f, CatchMeters = 0.45f, GiveUpSeconds = 4f, LetGo = 0.3f;
@@ -16,7 +16,7 @@ internal static class Fetch
         public Rigidbody Body;
         public Player Caller;
         public Controller Hand;
-        public float Since, Speed, NextLog;
+        public float Since, Speed, NextLog, Boost;
     }
 
     private static readonly List<Call> Calls = new();
@@ -48,7 +48,8 @@ internal static class Fetch
         body.useGravity = false;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         body.WakeUp();
-        Calls.Add(new Call { Item = item, Body = body, Caller = caller, Hand = hand, Since = Time.time });
+        // A legendary's rank: called back faster.
+        Calls.Add(new Call { Item = item, Body = body, Caller = caller, Hand = hand, Since = Time.time, Boost = Legends.Recall(print.Rank) });
         Wire.SendToAll(WireKind.Flight, item.Entity.Identifier, true);
         Core.Log.Msg($"{caller.UserInfo?.Username} called {print.What}.");
         return true;
@@ -88,7 +89,7 @@ internal static class Fetch
                 c.NextLog = now + 1f;
                 Core.Log.Msg($"Fetching {c.Item.Entity.SafeName}: {d:F1} m off, at {c.Body.velocity.magnitude:F1} m/s.");
             }
-            c.Speed = Mathf.Min(TopSpeed, c.Speed + Accel * dt);
+            c.Speed = Mathf.Min(TopSpeed * c.Boost, c.Speed + Accel * c.Boost * dt);
             c.Body.velocity = to / d * Mathf.Min(c.Speed, d / Mathf.Max(dt, 0.001f) * 0.5f);
             c.Body.angularVelocity *= 0.9f;
         }

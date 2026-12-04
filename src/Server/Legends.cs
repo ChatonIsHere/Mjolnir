@@ -53,6 +53,29 @@ internal static class Legends
         }
     }
 
+    // Each site gets an anvil if none stands there, the first time a player comes near it (its ground is loaded then).
+    private const float AnvilCheckMeters = 40f, AnvilCheckSeconds = 5f;
+    private static readonly HashSet<Vector3> Anvilled = new();
+    private static float _nextAnvilCheck;
+
+    public static void Tick()
+    {
+        if (Time.time < _nextAnvilCheck) return;
+        _nextAnvilCheck = Time.time + AnvilCheckSeconds;
+        foreach (var site in Sites)
+        {
+            if (Anvilled.Contains(site)) continue;
+            bool near = false;
+            foreach (var p in Player.AllPlayers)
+                if (p is Player player && player.PlayerController is { } pc && (pc.PlayerFeetPosition - site).sqrMagnitude < AnvilCheckMeters * AnvilCheckMeters) near = true;
+            if (!near) continue;
+            Anvilled.Add(site);
+            if (Forge.OnAnvil(site, Config.LegendarySiteRadius)) continue;
+            SpawnHelper.Spawn(Forge.AnvilPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, site + Vector3.up * 0.2f, Quaternion.identity);
+            Core.Log.Msg($"No anvil at the legendary site {site:F0}: one is set there.");
+        }
+    }
+
     public static bool AtSite(Vector3 at)
     {
         float r2 = Config.LegendarySiteRadius * Config.LegendarySiteRadius;

@@ -5,29 +5,17 @@ using UnityEngine;
 
 namespace Runeforged;
 
-// Practising at one of the mod's orbs (design section 6b). Each skill has its move, and the practice passes when the
-// server sees it done:
-// - an Attuned skill: a weapon of its tree's class thrown so it hits (a trial throw, Hits.cs); Ranged's, an arrow
-//   loosed from a bow that hits something alive;
-// - Stormcaller and Storm Edge: a hammer or axe held straight up under open sky for StormcallerRaiseSeconds;
-// - Enchanter and Legendsmith: a hammer struck on an anvil.
-// The weapon (and the anvil) to practise with is put in front of the player when they start and taken away when they
-// stop. Skills whose move needs what practice can't lend (Stormrider's own tasselled hammer) pass at once.
+// Practising at one of the mod's orbs (design section 6b). Each skill has its move (Skills.MoveOf), and the practice
+// passes when the server sees it done. The weapon to practise with (and an anvil, a boulder or loose ore) is put in
+// front of the player when they start and taken away when they stop. A lent hammer, spear, axe or pick is bound to them
+// for the whole practice (Bound.Lent), so the skill being practised works with it; a lent bow counts as attuned to them.
 internal static class Practice
 {
-    internal enum Move
-    {
-        AtOnce,
-        Throw,
-        Shoot,
-        Raise,
-        Strike,
-    }
-
     private sealed class Session
     {
         public SkillDef Skill;
-        public Move Move;
+        public PracticeMove Move;
+        public Pickup Bow;
         public bool Done;
         public float RaisedSince = -1f;
         public readonly List<NetworkEntity> Lent = new();
@@ -36,22 +24,14 @@ internal static class Practice
     private const float CheckInterval = 0.1f;
     private static readonly Dictionary<int, Session> Sessions = new();
     private static readonly List<int> Gone = new();
+    // Players practising without an orb (the console's rf practise), for testing.
+    private static readonly Dictionary<int, SkillDef> Standing = new();
     private const uint ArrowPrefab = 56460;
     private static float _next;
 
     public static int Count => Sessions.Count;
 
-    public static Move MoveOf(SkillDef s) =>
-        s == Skills.AttunedForging || s == Skills.AttunedMelee || s == Skills.AttunedWoodcutting || s == Skills.AttunedMining ? Move.Throw
-        : s == Skills.AttunedRanged ? Move.Shoot
-        : s == Skills.Stormcaller || s == Skills.StormEdge ? Move.Raise
-        : s == Skills.Enchanter || s == Skills.Legendsmith ? Move.Strike
-        : Move.AtOnce;
-
-    // The weapon class a skill practises with.
-    private static WeaponClass ClassOf(SkillDef s) =>
-        s == Skills.AttunedMelee ? WeaponClass.Spear : s == Skills.AttunedWoodcutting || s == Skills.StormEdge ? WeaponClass.Axe
-        : s == Skills.AttunedMining ? WeaponClass.Pick : s == Skills.AttunedRanged ? WeaponClass.Bow : WeaponClass.Hammer;
+    private static WeaponClass ClassOf(SkillDef s) => Skills.PracticeClass(s);
 
     public static void Tick()
     {
@@ -62,7 +42,7 @@ internal static class Practice
         {
             if (p is not Player player || player.UserInfo == null) continue;
             int id = player.UserInfo.Identifier;
-            var skill = Skills.Of(player.ProgressionManager?.PracticingOrb?.Skill);
+            var skill = Skills.Of(player.ProgressionManager?.PracticingOrb?.Skill) ?? (Standing.TryGetValue(id, out var standing) ? standing : null);
             Sessions.TryGetValue(id, out var s);
             if (s != null && s.Skill != skill)
             {
@@ -71,7 +51,9 @@ internal static class Practice
             }
             if (skill == null || player.PlayerController is not { IsAlive: true } pc) continue;
             if (s == null) Sessions[id] = s = Begin(player, pc, skill);
-            if (!s.Done && s.Move == Move.Raise) Raise(player, pc, s, now);
+            if (!s.Done && s.Move == PracticeMove.Raise) Raise(player, pc, s, now);
+            Answer(pc, pc.RightController, id);
+            Answer(pc, pc.LeftController, id);
         }
         // Anyone gone without stopping.
         Gone.Clear();
@@ -81,11 +63,17 @@ internal static class Practice
         Gone.Clear();
     }
 
+    // A lent weapon answers the hand holding it.
+    private static void Answer(PlayerController pc, Controller hand, int id)
+    {
+        if (Hammers.Of(Hands.Top(hand)) is { Lent: true } lent && lent.Owner == id) lent.Hand = Hands.Of(pc, hand) ?? lent.Hand;
+    }
+
     private static Session Begin(Player player, PlayerController pc, SkillDef skill)
     {
-        var s = new Session { Skill = skill, Move = MoveOf(skill) };
+        var s = new Session { Skill = skill, Move = Skills.MoveOf(skill) };
         Core.Log.Msg($"{player.UserInfo.Username} is practising {skill.Name} ({skill.Tree}): {Describe(s.Move, skill)}.");
-        if (s.Move == Move.AtOnce)
+        if (s.Move == PracticeMove.AtOnce)
         {
             Passed(player, s, "counted at once");
             return s;
@@ -95,16 +83,20 @@ internal static class Practice
         if (flat.sqrMagnitude < 0.01f) flat = Vector3.forward;
         flat.Normalize();
         var at = pc.Head.position + flat * 0.6f + Vector3.down * 0.6f;
-        if (s.Move == Move.Strike)
+        if (s.Move == PracticeMove.Strike)
         {
             var anvil = SpawnHelper.Spawn(Forge.AnvilPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + flat * 0.5f + Vector3.down * 0.3f, Quaternion.LookRotation(flat));
             if (anvil != null) s.Lent.Add(anvil);
         }
-        if (s.Move == Move.Shoot)
+        if (ClassOf(skill) == WeaponClass.Bow)
         {
             // A bow and a few arrows.
             var bow = SpawnHelper.Spawn(Recipes.WoodBow, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.LookRotation(flat));
-            if (bow != null) s.Lent.Add(bow);
+            if (bow != null)
+            {
+                s.Lent.Add(bow);
+                s.Bow = bow.CommonPickup;
+            }
             for (int i = 0; i < 5; i++)
             {
                 var arrow = SpawnHelper.Spawn(ArrowPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * (0.15f + 0.05f * i), Quaternion.LookRotation(flat));
@@ -113,16 +105,35 @@ internal static class Practice
             return s;
         }
         var weapon = Weapon(ClassOf(skill), at);
-        if (weapon != null) s.Lent.Add(weapon.Entity);
+        if (weapon == null) return s;
+        s.Lent.Add(weapon.Entity);
+        if (Recipes.Match(weapon) is { } recipe)
+            Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, Hand.Right, weapon, recipe, trial: true).Lent = true;
+        // Something to use it on: a boulder to mine, loose ore to draw in.
+        var ahead = Ground(pc.PlayerFeetPosition + flat * 2.5f);
+        if (skill == Skills.AttunedMining || skill == Skills.VeinSplitter)
+            Lend(s, SpawnHelper.Spawn(Mining.PracticeBoulder, SpawnData.Default, (Alta.Chunks.Chunk)null, ahead, Quaternion.identity));
+        if (skill == Skills.Lodestone)
+            for (int i = 0; i < 3; i++)
+                Lend(s, SpawnHelper.Spawn(Mining.PracticeOre, SpawnData.Default, (Alta.Chunks.Chunk)null, ahead + new Vector3(0.3f * i, 0.3f, 0f), Quaternion.identity));
         return s;
     }
 
-    private static string Describe(Move move, SkillDef skill) => move switch
+    private static void Lend(Session s, NetworkEntity e)
     {
-        Move.Throw => $"throw the {ClassOf(skill).ToString().ToLowerInvariant()} so it hits",
-        Move.Shoot => "loose an arrow from the bow so it hits something alive",
-        Move.Raise => $"hold the {ClassOf(skill).ToString().ToLowerInvariant()} straight up under open sky",
-        Move.Strike => "strike the anvil with the hammer",
+        if (e != null) s.Lent.Add(e);
+    }
+
+    private static Vector3 Ground(Vector3 at) =>
+        Physics.Raycast(at + Vector3.up * 3f, Vector3.down, out var hit, 8f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? hit.point : at;
+
+    private static string Describe(PracticeMove move, SkillDef skill) => move switch
+    {
+        PracticeMove.Throw => $"throw the {ClassOf(skill).ToString().ToLowerInvariant()} so it hits",
+        PracticeMove.Shoot => "loose an arrow from the bow so it hits something alive",
+        PracticeMove.Raise => $"hold the {ClassOf(skill).ToString().ToLowerInvariant()} straight up under open sky",
+        PracticeMove.Strike => "strike the anvil with the hammer",
+        PracticeMove.Did => $"do it with the {ClassOf(skill).ToString().ToLowerInvariant()}",
         _ => "counted at once",
     };
 
@@ -174,14 +185,14 @@ internal static class Practice
     // From Rites.Hit: a practising smith's hammer struck an anvil.
     public static void Struck(Player smith)
     {
-        if (smith?.UserInfo != null && Sessions.TryGetValue(smith.UserInfo.Identifier, out var s) && s.Move == Move.Strike && !s.Done)
+        if (smith?.UserInfo != null && Sessions.TryGetValue(smith.UserInfo.Identifier, out var s) && s.Move == PracticeMove.Strike && !s.Done)
             Passed(smith, s, "struck the anvil");
     }
 
     // From Hits: a practising player's trial throw found its mark.
     public static void Thrown(Player thrower, Definition weapon)
     {
-        if (thrower?.UserInfo != null && Sessions.TryGetValue(thrower.UserInfo.Identifier, out var s) && s.Move == Move.Throw && !s.Done
+        if (thrower?.UserInfo != null && Sessions.TryGetValue(thrower.UserInfo.Identifier, out var s) && s.Move == PracticeMove.Throw && !s.Done
             && weapon != null && weapon.Class == ClassOf(s.Skill))
             Passed(thrower, s, $"a thrown {weapon.Class.ToString().ToLowerInvariant()} hit");
     }
@@ -192,12 +203,23 @@ internal static class Practice
         if (hit.Tool?.Pickup is not { } pickup || pickup.GetComponent<global::Arrow>() == null
             || detector.HealthTarget is not { } health || health is PlayerHealth || health.Health <= 0f) return;
         var archer = pickup.LastPlayerInteractor?.NetworkPlayer;
-        if (archer?.UserInfo != null && Sessions.TryGetValue(archer.UserInfo.Identifier, out var s) && s.Move == Move.Shoot && !s.Done)
+        if (archer?.UserInfo != null && Sessions.TryGetValue(archer.UserInfo.Identifier, out var s) && s.Move == PracticeMove.Shoot && !s.Done)
             Passed(archer, s, "an arrow hit");
     }
 
+    // The skill being practised was done (its own code says so): passes that practice.
+    public static void Did(int player, SkillDef skill)
+    {
+        if (Sessions.TryGetValue(player, out var s) && s.Skill == skill && s.Move == PracticeMove.Did && !s.Done && RuneMarks.Online(player) is { } who)
+            Passed(who, s, $"{skill.Name} done");
+    }
+
+    // A bow lent to this archer for practice: it counts as an enchanted bow attuned to them.
+    public static bool Lends(Player archer, Pickup bow) =>
+        bow != null && archer?.UserInfo != null && Sessions.TryGetValue(archer.UserInfo.Identifier, out var s) && s.Bow == bow;
+
     public static bool Striking(Player smith) =>
-        smith?.UserInfo != null && Sessions.TryGetValue(smith.UserInfo.Identifier, out var s) && s.Move == Move.Strike && !s.Done;
+        smith?.UserInfo != null && Sessions.TryGetValue(smith.UserInfo.Identifier, out var s) && s.Move == PracticeMove.Strike && !s.Done;
 
     private static void Passed(Player player, Session s, string how)
     {
@@ -220,8 +242,16 @@ internal static class Practice
         Sessions.Remove(id);
     }
 
+    // The console's rf practise: practise this skill as if at its orb (null: stop).
+    public static void Stand(Player player, SkillDef skill)
+    {
+        if (skill == null) Standing.Remove(player.UserInfo.Identifier);
+        else Standing[player.UserInfo.Identifier] = skill;
+    }
+
     public static void Left(Player player)
     {
+        if (player?.UserInfo != null) Standing.Remove(player.UserInfo.Identifier);
         if (player?.UserInfo != null && Sessions.TryGetValue(player.UserInfo.Identifier, out var s)) End(player.UserInfo.Identifier, s);
     }
 

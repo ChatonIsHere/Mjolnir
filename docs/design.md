@@ -90,7 +90,7 @@ Heartcall itself keeps working as the game made it; Runeforged just stops hookin
 - **Forging**
   - **Stormcaller:** raise an attuned hammer straight up over your head and hold it there: after a second the storm
     answers and lightning charges it, more the longer you hold it up. No Heartcall first (see "Moving off Heartcall"
-    above). A charged hammer is also empowered: a wider homing cone, more range and a higher damage cap, growing with
+    above). As built, it charges an attuned spear the same way. A charged hammer is also empowered: a wider homing cone, more range and a higher damage cap, growing with
     the charge. Charged hits explode, chain, Thunderclap, share charge, and do lightning forging. (Today's Thor,
     renamed.)
   - **Stormrider:** spin a tasselled hammer to full, then thrust: flight, as now.
@@ -181,6 +181,8 @@ Heartcall itself keeps working as the game made it; Runeforged just stops hookin
   - An attuned weapon's magic works only for its owner.
   - Anyone can pick up and use an enchanted weapon, but only as the mundane item it is.
   - Legendaries can only be lifted by their owner: the Mjolnir rule, kept and widened. Others find them too heavy.
+    As built: a bound legendary is weighed as Mjolnir is; a whole one (Hofund, Ullr's Bow) stays fixed where it is
+    while only someone else holds it.
 - **Persistence:** attunements survive logging out, restarts and death, as bindings do now.
 
 ### The attunement ritual
@@ -213,6 +215,11 @@ fizzle, and you start again.
 - Woodcutting (-413, 164, 19)
 - Ranged (-834, 214, 377)
 - Mining (-822, 181, -54)
+
+**As built (phase 7):** the ground circle is 2.4 m across the shrine's centre (a rune circle at scale 1.5). From 6 s
+bolts jump from the weapon to the circle's rim every quarter to half second. The weapon's runes flare one by one, each
+with a small crackle for its click. The hush darkens the sky for everyone within 80 m (Runeworks `sky-dim`) until just
+after the strike.
 
 Unattuning is the same ritual at any shrine with the weapon held down at your side, 5 s. Admins have
 `runeforged attune` / `unattune` for testing.
@@ -346,7 +353,7 @@ Each tier changes how a weapon looks, so you can tell at a glance what you're ho
   | Gungnir | The wooden shaft turns white gold, and a small guard (Guard Pointy Ends) is forged on below the head: a winged spear. |
   | Hofund | The guard and handle turn gold to match the blade. A faint Bifrost shimmer runs along the blade's edge. |
   | Ullr's Bow | The Bow Blades turn white gold, with frost rime on them that never melts. |
-  | Brokkr's Pick | The Crystal Gem Blue is set into the head, and a forge glow plays over it. A metal handle turns gold. (Not red iron: that would make the head softer than mythril.) |
+  | Brokkr's Pick | The Crystal Gem Blue is set into the head, and a forge glow plays over it. A metal handle turns gold. (Not red iron: that would make the head softer than mythril.) As built: the gem is used up by the rite, and the ember forge glow over the head stands for it. |
 
 - **Ranks:** each rank burns in one more ring of runes round the weapon's main metal part. At rank III the runes
   glow faintly all the time, and sparks drift off it in a storm.
@@ -389,7 +396,7 @@ dull clang, and the server log and the smith's game say what's missing.
 | Rite | Laid on the anvil | Who | Where and when |
 | --- | --- | --- | --- |
 | Enchanting | A mundane weapon, plus a Crystal Gem Blue (the game files it as a Magical Resource) | Enchanter | Any anvil, under open sky |
-| Legendary (forge, or upgrade a rank) | The legendary's base weapon and any parts it adds (Stormbreaker's hammer head and Craft Piece Side, Gungnir's guard), plus the forge core; to upgrade, the legendary and the next core | Legendsmith | An anvil at a legendary site, in a storm if TownRain is installed |
+| Legendary (forge, or upgrade a rank) | The legendary's base weapon and any parts it adds (Stormbreaker's hammer head and Craft Piece Side, Gungnir's guard), plus the forge core; to upgrade, the legendary and the next core | Legendsmith | An anvil at a legendary site, under open sky, in a storm if TownRain is installed |
 | Lightning forging | Anything hot and part-forged, or a finished weapon to charge | Stormcaller | Any anvil |
 
 **Forge cores:** the combat trials' rewards.
@@ -401,8 +408,9 @@ dull clang, and the server log and the smith's game say what's missing.
 **Legendary sites:**
 - An anvil at a position on high ground, from a configurable list.
 - `runeforged site add <player>` saves where that player stands.
-- Testing starts with one by the Ranged Shrine (-834, 214, 377), about 85 m above the town, with an anvil spawned
-  there if none stands nearby.
+- Testing starts with one by the Ranged Shrine (-834, 214, 377), about 85 m above the town.
+- **As built:** the first time a player comes within 40 m of a site, an anvil is spawned there if none stands within
+  the site's radius. Each site is checked once a server run.
 - **Open:** the real hill.
 
 **Storms:**
@@ -460,20 +468,31 @@ Mjolnir alone wears the triquetra knot on its head's two faces, with its runes r
   Stormcaller (on hammers) or Storm Edge (on axes), and Ehwaz needs Stormrider.
 - Rank III makes every rune and band glow faintly all the time.
 - Thurisaz brightens with a held charge. Raidho flares when flight starts, and Hagalaz flares when lightning chains.
+- **As built (phase 7):** a rune flares whenever what it stands for fires: Tiwaz on a homing lock, Jera on a felled
+  tree, Laguz on a haul, harpoon or grapple, Algiz on a brace hit, Ehwaz on a vault, Ingwaz on a skewer or pin,
+  Eihwaz on Seeker, Arrow Rain or Phase Shot, Isa on Winter's arrows, Fehu on a split vein or Brokkr's strike,
+  Sowilo on the rune edge, Ansuz on Odin's mark, Gebo on a shared charge, Dagaz when a Bifrost opens.
+- **Other parts:** a guard carries the weapon's first rune on each side; Stormbreaker's side hammer head carries its
+  last two (Hagalaz, Dagaz). Bows carry their row along the bow itself, not per blade.
 - The server sends each loaded magic item's runes and glow when they change, and everything again every 10 s.
 
 | Weapon | Runes |
 | --- | --- |
-| Enchanted hammer | Raidho, Tiwaz, Thurisaz, Ehwaz |
-| Mjolnir | Othala, then the hammer's, then Gebo, Hagalaz |
-| Enchanted axe | Raidho, Tiwaz, Thurisaz |
-| Stormbreaker | Othala, Raidho, Tiwaz, Thurisaz, Hagalaz |
-| Enchanted spear | Raidho, Tiwaz |
-| Gungnir | Othala, Raidho, Tiwaz |
+| Enchanted hammer | Raidho, Tiwaz, Thurisaz (Stormcaller), Ehwaz (Stormrider) |
+| Mjolnir | Othala, then the hammer's, then Gebo, Hagalaz (Stormcaller) |
+| Enchanted axe | Raidho, Tiwaz, Thurisaz (Storm Edge), Jera (Feller, Splitter or Timber), Laguz (Woodsman's Call) |
+| Stormbreaker | Othala, then the axe's, then Hagalaz (Storm Edge), Dagaz |
+| Enchanted spear | Raidho, Tiwaz, Thurisaz (Stormcaller), Ingwaz (Skewer), Algiz (Brace), Ehwaz (Vault), Laguz (Harpoon) |
+| Gungnir | Othala, then the spear's, then Ansuz |
 | Enchanted sword | Sowilo |
-| Hofund | Othala, Dagaz |
+| Hofund | Othala, Sowilo, Dagaz |
+| Enchanted bow | Raidho, Tiwaz, Eihwaz (Seeker, Arrow Rain or Phase Shot), Ingwaz (Pinning Shot) |
+| Ullr's Bow | Othala, then the bow's, then Isa |
+| Enchanted pick | Raidho, Fehu (Vein Splitter or Lodestone), Laguz (Grapple) |
+| Brokkr's Pick | Othala, Raidho, Fehu, Laguz (Grapple) |
 
-Phase 5 and 6 skills add their runes to these rows.
+A rune with skills in brackets glows once its owner has any one of them; the rest glow for anyone attuned who can
+use the weapon.
 
 **Runeworks needs a new decal:** `Decals.Runes(part, runes, ...)`, laying a row of runes along a part's longest flat
 face, with per-rune glow (section 7a).
@@ -491,6 +510,10 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
 - **DyeingAPI (optional):** it dyes items by giving them a dyed material, so a rope or leather dipped in dye carries
   its colour into the wrap or tassel tied from it. Without DyeingAPI, wraps take the material's natural colour.
 - Wraps are cosmetic, saved with the weapon, and shown to everyone.
+- **As built (phase 7):** wraps and tassels go on bound weapons with a short or medium handle (hammers, axes,
+  spears, picks). Swords and bows, which are attuned as whole items, take neither. No handle has its own leather
+  grip tinted, and there's no DyeingAPI support yet: a wrap takes its material's natural colour. All three are left
+  for later (section 9).
 - **As built (phase 4):** a rope tie makes the tassel. A leather tie (strips, or any leather or fabric material)
   winds a spiral strip up the grip instead: one turn every 2.5 cm, over the lower half of the handle. Untying gives
   back what was tied.
@@ -515,7 +538,7 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
 - The icons are drawn as vectors and rendered to the game's texture size, so they can be redrawn or tinted.
 
 **Tutorials:**
-- Today Mjolnir's practice orbs pass as soon as they start. Runeforged makes them real.
+- Mjolnir's practice orbs passed as soon as they started. Runeforged makes them real.
 - The game's practice is built into each skill:
   - props to spawn at the practice spot (`staticContentPrefabs`, `dynamicContentPrefabs`);
   - a practice trigger that completes it when the skill is used;
@@ -541,8 +564,26 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
   - Each moving practice has two step pictures, drawn in the icons' style.
   - **Known issue:** a spear head the server spawns and finishes itself shows no blade on clients, though it's
     whole on the server. The practice spear has this; spear heads players forge don't.
+- **As built (phase 7):** every skill but Stormrider has a real practice. The move table lives in Shared
+  (`Skills.MoveOf`), so the server's practice and the client's pictures agree.
+  - The practice hammer, spear, axe or pick is bound to the player for the whole practice, as a lent trial binding
+    that a throw doesn't end, so the skill being practised works with it. A practice bow counts as an enchanted bow
+    attuned to them.
+  - **Do it:** Brace, Vault, Boomerang, Arrow Rain, Grapple, Tremor, Vein Splitter and Lodestone pass when the skill
+    itself fires, with the practice weapon. Their picture is the skill's own icon.
+  - **Throw so it hits:** the Attuned throwing skills, Skewer, Harpoon, Feller, Splitter, Timber and Woodsman's Call.
+  - **Shoot so it hits something alive:** Attuned Ranged, Seeker, Pinning Shot, Phase Shot.
+  - Mining practices put a boulder (Attuned Mining, Vein Splitter) or three copper ore (Lodestone) 2.5 m ahead.
+  - The recall-and-catch half of "a throw that lands and a recall that's caught" isn't checked.
+  - `rf practise <player> <skill>` practises without an orb, for tests.
 
 ## 7. Code structure
+
+**As built:** the definitions (`Definition.cs`, `Spears.cs`, `Recipes.cs`), the skill table (`Skills.cs`) and the runes
+(`Futhark.cs`) are data in Shared, as planned. Behaviour stayed in one file per feature in `src/Server/` (Flight,
+Recall, Weight, Ritual, Rites, Spearcraft, Clearcut, Archery, Mining, Hofund, Ranks...), with each skill gate checked
+where it acts (`Skills.Has` / `CanUse`), rather than in trait classes. The trait layer below was put off: the feature
+files are small enough, and traits would have meant rewriting working code for no change in play. The plan as it was:
 
 The point of the restructure is to make a weapon mostly data, with behaviour in small reusable traits.
 
@@ -653,6 +694,7 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
 | A steady faint glow on an item's runes, and drifting sparks | Rank III |
 | A lightning wall along a path, for a time | Thunder cleave |
 | A frost circle that lingers, and frozen-solid creatures | Winter's arrows |
+| A dimming of the sky round a spot | The attunement's hush |
 | A trail left by a creature, seen by one player | Ullr's hunt |
 | See-through outlines of creatures and players, for one player | Heimdall's sight |
 | A Bifrost circle on the ground that holds while open | Hofund's mini Bifrost |
@@ -703,11 +745,20 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
   real full draw read as 85%?), Seeker picking what you look at, Arrow Rain's spot, the frost circle and Ullr's
   trail, the bow's runes and rime, Grapple's leap, Tremor's slam (how hard it must be; headless, only
   the shake is tested, by `rf tremor`), Lodestone's pull, and Brokkr's charged strike, with its ore gather and smelting
-  on natural boulders (boulders spawned by command drop no ore).
+  on natural boulders (boulders spawned by command drop no ore). From phase 7: Hofund's hold, point and release with
+  the destination beacons (the lit one is untested headless), the tethers on Harpoon and Woodsman's Call, the rune
+  flares and the runes on guards and Stormbreaker's side head, the ritual's arcs, rune clicks and dimmed sky, and the
+  real practices (where the boulder and ore land; Tremor's slam with the practice pick).
 
 ## 9. Open questions
 
 1. Where's the real legendary site (the hill)? Until then, the Ranged Shrine.
+
+Left for later (phase 7 audit):
+- wraps for swords and bows (attuned whole items, not bindings), a handle's own leather grip tinted to the wrap, and
+  DyeingAPI colours;
+- the true Brokkr look with the gem set into the head (now the ember glow stands for it);
+- the recall-and-catch check in throw practices.
 
 Checked when building rather than decided:
 - which handles have a leather grip of their own;

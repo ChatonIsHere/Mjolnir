@@ -93,6 +93,8 @@ public class ServerMod : MelonMod
         Core.Guard("store", Store.Tick);
         Core.Guard("stormcall", Stormcall.Tick);
         Core.Guard("ritual", Ritual.Tick);
+        Core.Guard("legendary sites", Legends.Tick);
+        Core.Guard("weight", Weight.TickWhole);
         Core.Guard("archery look", Archery.Look);
         Core.Guard("lodestone", Mining.Pull);
         Core.Guard("odin", Odin.Tick);
@@ -182,7 +184,7 @@ public class ServerMod : MelonMod
             Hammers.Unbind(b, "it was taken apart", forget: true);
             return false;
         }
-        if (b.Trial && !b.Flying)
+        if (b.Trial && !b.Lent && !b.Flying)
         {
             Hammers.Unbind(b, "its trial throw is over", forget: true);
             return false;
@@ -270,7 +272,7 @@ internal static class Throws
             }
             Odin.Used(player, b);
             Flight.Thrown(b, player, __state.Skill, __state.Skill != null ? __state.Multiplier : 1f);
-            if (b.Trial && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);
+            if (b.Trial && !b.Lent && !b.Flying) Hammers.Unbind(b, "it wasn't thrown hard enough", forget: true);
         });
     }
 

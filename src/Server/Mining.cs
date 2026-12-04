@@ -30,6 +30,10 @@ internal static class Mining
     private static readonly Dictionary<uint, uint> Ingots = new() { [2484] = 32850, [61652] = 23012, [61650] = 30092, [9586] = 23528, [11702] = 24774 };
     private static readonly HashSet<uint> Loose = new() { 2484, 61652, 61650, 9586, 11702, 19658, Rites.CrystalGemBlue, 34986, 41638, 46508 };
 
+    // What practice puts in front of a miner: a boulder to mine (Vein Splitter, Attuned Mining), copper ore to draw in
+    // (Lodestone).
+    public const uint PracticeBoulder = 45344, PracticeOre = 2484;
+
     private static readonly Collider[] Found = new Collider[128];
     private static readonly RaycastHit[] Cast = new RaycastHit[32];
     private static readonly HashSet<HealthObject> Done = new();
@@ -191,6 +195,8 @@ internal static class Mining
             if (Rock(d) && Strike(d, hit, hardness, outright: false)) split++;
         }
         if (split > 0) Fx.Play("earth-shards", hit.Point, new FxOptions { Scale = 0.6f });
+        RuneMarks.Flare(b.Pickup, Futhark.Fehu);
+        Practice.Did(b.Owner, Skills.VeinSplitter);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s pick splits the vein: {split} more boulder(s) struck.");
     }
 
@@ -232,6 +238,7 @@ internal static class Mining
         Gathering[id] = Time.time + GatherSeconds;
         Fx.Play("shockwave", at, new FxOptions { Scale = reach / 3f, Color = new Color(1f, 0.75f, 0.2f, 1f) });
         Fx.Play("rune-circle", at, new FxOptions { Pattern = "star6", Duration = 2f, Scale = 1.5f, Color = new Color(1f, 0.75f, 0.2f, 1f) });
+        RuneMarks.Flare(b.Pickup, Futhark.Fehu);
         if (Config.Debug) Core.Log.Msg($"{holder.UserInfo.Username}'s Brokkr's Pick (rank {rank}) breaks {broke} boulder(s) within {reach:F0} m{(rank >= 3 ? ", smelted" : "")}.");
     }
 
@@ -260,6 +267,8 @@ internal static class Mining
         b.Body.isKinematic = true;
         Anchors[b] = new Anchor { At = at };
         Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        RuneMarks.Flare(b.Pickup, Futhark.Laguz);
+        Practice.Did(b.Owner, Skills.Grapple);
         if (Config.Debug) Core.Log.Msg($"{thrower?.UserInfo?.Username}'s pick sticks in {c.name} at {at:F1}.");
         return true;
     }
@@ -293,6 +302,7 @@ internal static class Mining
         a.Caller = caller;
         a.Hand = hand;
         a.CallAt = Time.time + seconds;
+        RuneMarks.Flare(b.Pickup, Futhark.Laguz);
         if (Config.Debug) Core.Log.Msg($"{caller.UserInfo.Username} pulls on their stuck pick: a leap of {(a.At - feet).magnitude:F1} m.");
         return true;
     }
@@ -355,6 +365,7 @@ internal static class Mining
     {
         Fx.Play("shockwave", at + Vector3.up * 0.05f, new FxOptions { Scale = TremorRadius / 3f, Color = new Color(0.8f, 0.6f, 0.35f, 1f) });
         Fx.Play("earth-shards", at, new FxOptions { Scale = 1.2f });
+        Fx.Play("earth-crack", at, new FxOptions { Scale = TremorRadius / 3f, Silent = true });
         Wire.SendToAll(WireKind.Slam, b.Entity.Identifier, true, level: 1);
         int stunned = 0, struck = 0;
         foreach (var creature in new List<NetworkEntity>(Targets.Near(at, TremorRadius, 2.5f)))
@@ -372,6 +383,7 @@ internal static class Mining
             Rocks.Clear();
             Done.Clear();
         }
+        if (owner.UserInfo != null) Practice.Did(owner.UserInfo.Identifier, Skills.Tremor);
         if (Config.Debug) Core.Log.Msg($"{owner.UserInfo?.Username}'s pick shakes the ground (Tremor): {stunned} stunned, {struck} boulder(s) struck.");
     }
 
@@ -389,7 +401,7 @@ internal static class Mining
             bool gathering = Gathering.TryGetValue(id, out float until) && now < until;
             if (!gathering) Gathering.Remove(id);
             if (!gathering && !(Config.Lodestone && !NoLodestone.Contains(id) && Has(player, Skills.Lodestone) && HoldsPick(pc, id))) continue;
-            Draw(pc.PlayerFeetPosition + Vector3.up * 0.3f);
+            if (Draw(pc.PlayerFeetPosition + Vector3.up * 0.3f) > 0 && !gathering) Practice.Did(id, Skills.Lodestone);
         }
     }
 
@@ -400,8 +412,10 @@ internal static class Mining
         return false;
     }
 
-    private static void Draw(Vector3 to)
+    // Loose ore and gems near drift to it: how many moved.
+    private static int Draw(Vector3 to)
     {
+        int moved = 0;
         Pulled.Clear();
         int n = Physics.OverlapSphereNonAlloc(to, LodestoneReach, Found, ~0, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
@@ -416,8 +430,10 @@ internal static class Mining
             float d = way.magnitude;
             if (d < 0.6f) continue;
             body.velocity = way / d * Mathf.Min(LodestoneSpeed, d * 2f);
+            moved++;
         }
         Pulled.Clear();
+        return moved;
     }
 
     public static void Forget(Bound b) => Anchors.Remove(b);

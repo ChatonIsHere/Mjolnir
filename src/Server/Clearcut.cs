@@ -34,11 +34,13 @@ internal static class Clearcut
         string did = standing ? (b.ThrowerHas(Skills.Feller) ? Fell(b, model, v) : null)
             : b.ThrowerHas(Skills.Splitter) ? Split(b, model, collision.GetContact(0).point, v) : null;
         if (did == null) return false;
+        RuneMarks.Flare(b.Pickup, Futhark.Jera);
         b.Felled++;
         b.CutUntil = Time.time + PassSeconds;
         b.LastVelocity = v * Keep;
         b.Body.velocity = b.LastVelocity;
-        Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
+        // Charged (Storm Edge), it crackles through every tree it fells.
+        if (b.Overcharged) Wire.SendToAll(WireKind.Shock, b.Entity.Identifier, true);
         if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe {did} ({b.Felled} this throw).");
         return true;
     }
@@ -243,7 +245,28 @@ internal static class Haul
             nearest = d;
             b.Log = tree.Rigidbody;
         }
-        if (b.Log != null && Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe drags a felled tree home ({b.Log.mass:F0} kg).");
+        if (b.Log == null) return;
+        RuneMarks.Flare(b.Pickup, Futhark.Laguz);
+        b.Tether = Tether(b, b.Log.GetComponentInParent<Alta.Networking.NetworkEntity>());
+        if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe drags a felled tree home ({b.Log.mass:F0} kg).");
+    }
+
+    // A line from the weapon to what it drags, for as long as it does (Harpoon, Woodsman's Call).
+    public static uint Tether(Bound b, Alta.Networking.NetworkEntity other)
+    {
+        Untether(b);
+        if (other == null || b.Entity == null) return 0;
+        return Runeworks.Fx.Play("tether", b.Body.position, new Runeworks.FxOptions
+        {
+            FollowEntity = b.Entity.Identifier, Pattern = other.Identifier.ToString(System.Globalization.CultureInfo.InvariantCulture), Duration = 8f,
+        });
+    }
+
+    public static void Untether(Bound b)
+    {
+        if (b.Tether == 0) return;
+        Runeworks.Fx.Stop(b.Tether);
+        b.Tether = 0;
     }
 
     // Each step of the call: the tree follows a little behind the axe.
@@ -253,6 +276,7 @@ internal static class Haul
         if (log == null || log.isKinematic)
         {
             b.Log = null;
+            Untether(b);
             return;
         }
         var from = log.worldCenterOfMass;
@@ -260,6 +284,7 @@ internal static class Haul
         {
             if (Config.Debug) Core.Log.Msg($"{b.OwnerName}'s axe brought a felled tree home.");
             b.Log = null;
+            Untether(b);
             return;
         }
         var axe = b.Body.position;
