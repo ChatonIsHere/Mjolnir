@@ -69,7 +69,8 @@ internal static class Metals
     public static Definition DefOf(Fingerprint print, HammerRecipe recipe) =>
         print is { Legend.Length: > 0 } && Weapons.Find(print.Legend) is { } legend ? legend
         : recipe == null && print is { IsSword: true } ? Weapons.Sword
-        : recipe?.Head.Kind == HeadKind.Spear ? Weapons.Spear : recipe?.Head.Kind == HeadKind.Axe ? Weapons.Axe : Weapons.Hammer;
+        : recipe == null && print is { IsBow: true } ? Weapons.Bow
+        : recipe?.Head.Kind switch { HeadKind.Spear => Weapons.Spear, HeadKind.Axe => Weapons.Axe, HeadKind.Pick => Weapons.Pick, _ => Weapons.Hammer };
 
     public static Definition DefOf(Pickup pickup, HammerRecipe recipe) => DefOf(Store.Of(pickup), recipe);
 

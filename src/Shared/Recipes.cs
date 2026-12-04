@@ -58,6 +58,8 @@ internal enum HeadKind
     Spear,
     // An axe head on a handle's end (the Axe Head GreatCurve: Stormbreaker's). Whirls.
     Axe,
+    // A pickaxe head: mines where it hits.
+    Pick,
 }
 
 internal sealed class HeadType
@@ -108,6 +110,7 @@ internal static class Recipes
         new HeadType { Prefab = 13554, Name = "Spear Head Pyramid", Kind = HeadKind.Spear, BonusShare = 1f },
         new HeadType { Prefab = 13680, Name = "Spear Head Spiky", Kind = HeadKind.Spear, BonusShare = 1f },
         new HeadType { Prefab = 10056, Name = "Axe Head GreatCurve", Kind = HeadKind.Axe, BonusShare = 0.8f },
+        new HeadType { Prefab = 35878, Name = "Pickaxe Head", Kind = HeadKind.Pick, BonusShare = 0.8f },
     };
 
     // A spear head's shafts (Spears.cs makes it snap onto their end): Rod Long, Rod Medium, Handle Spear. Lightning forging fuses one
@@ -379,13 +382,20 @@ internal static class Recipes
     // The Training Hammer from the practice area: thrown while practising, it flies like a bound one.
     public static bool IsPracticeHammer(Pickup pickup) => pickup?.Entity?.Prefab != null && pickup.Entity.Prefab.Hash == Skills.TrainingHammer;
 
-    // A magic item's kind, as its record keeps it: a recipe's name, or a sword's (SwordKind and its blade).
-    public const string SwordKind = "Sword: ";
+    // A magic item's kind, as its record keeps it: a recipe's name, a sword's (SwordKind and its blade) or a bow's
+    // (BowKind and the bow).
+    public const string SwordKind = "Sword: ", BowKind = "Bow: ";
+
+    // The game's bows: Bow (wood, a whole item) and Metal Bow (takes Bow Blades on Craft Piece Sides).
+    public const uint WoodBow = 56546, MetalBow = 25100, BowBlade = 27416;
+
+    public static bool IsBow(uint prefab) => prefab is WoodBow or MetalBow;
 
     public static string KindOf(Pickup pickup)
     {
         if (Match(pickup) is { } recipe) return recipe.Name;
         var top = pickup?.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
+        if (top?.Entity?.Prefab != null && IsBow(top.Entity.Prefab.Hash)) return BowKind + PrefabName(top.Entity.Prefab.Hash);
         return top != null && HofundSword.AnyBladeOf(top) is { } blade ? SwordKind + PrefabName(blade.Entity.Prefab.Hash) : null;
     }
 

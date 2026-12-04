@@ -35,6 +35,9 @@ internal sealed class Fingerprint
 
     public bool Attuned => Owner != 0;
     public bool IsSword => Recipe != null && Recipe.StartsWith(Recipes.SwordKind, StringComparison.Ordinal);
+    public bool IsBow => Recipe != null && Recipe.StartsWith(Recipes.BowKind, StringComparison.Ordinal);
+    // A whole item rather than a head on a handle: called back by Fetch, not bound and thrown.
+    public bool IsWhole => IsSword || IsBow;
 
     // "an enchanted Hammer Head on Rod Medium", "a rank II Mjolnir (Hammer Head on Handle Medium Straight)".
     public string What => Legend.Length > 0
@@ -252,12 +255,26 @@ internal static class Store
     {
         // Only a part that can be a recipe's top: a chunk loading brings thousands of parts.
         if (isLoad && part?.Entity?.Prefab != null && Prints.Count > ByEntity.Count
-            && (Recipes.CouldBeTop(part.Entity.Prefab.Hash) || HofundSword.IsBlade(part.Entity.Prefab.Hash)))
+            && (Recipes.CouldBeTop(part.Entity.Prefab.Hash) || HofundSword.IsBlade(part.Entity.Prefab.Hash) || Recipes.IsBow(part.Entity.Prefab.Hash)))
             Loaded.Add(part);
     }
 
+    // A wooden Bow (no crafting part of its own) was made: check it on the next tick, as Crafted does a part.
+    public static void BowMade(Bow bow)
+    {
+        if (bow != null && Prints.Count > ByEntity.Count) LoadedBows.Add(bow);
+    }
+
+    private static readonly HashSet<Bow> LoadedBows = new();
+
     public static void Tick()
     {
+        if (LoadedBows.Count > 0)
+        {
+            foreach (var bow in LoadedBows)
+                if (bow != null && bow.GetComponent<CraftingPart>() == null && bow.Entity != null) Match(bow.Pickup);
+            LoadedBows.Clear();
+        }
         if (Loaded.Count > 0) MatchLoaded();
         if (Time.realtimeSinceStartup >= _nextRefresh)
         {
@@ -293,18 +310,22 @@ internal static class Store
         foreach (var part in LoadedScratch)
         {
             if (part == null) continue;
-            var pickup = part.GetTopLevel()?.Pickup;
-            if (pickup?.Entity == null || Of(pickup) != null) continue;
-            string kind = Recipes.KindOf(pickup);
-            if (kind == null) continue;
-            var print = Closest(kind, pickup);
-            if (print == null) continue;
-            Adopt(print, pickup);
-            // An attuned hammer (or spear) is bound again; an attuned sword needs nothing more than its record.
-            if (print.Attuned && Recipes.Match(pickup) is { } recipe) Found(print, pickup, recipe);
-            else if (Config.Debug) Core.Log.Msg($"Found {print.What} again.");
+            Match(part.GetTopLevel()?.Pickup);
         }
         LoadedScratch.Clear();
+    }
+
+    private static void Match(Pickup pickup)
+    {
+        if (pickup?.Entity == null || Of(pickup) != null) return;
+        string kind = Recipes.KindOf(pickup);
+        if (kind == null) return;
+        var print = Closest(kind, pickup);
+        if (print == null) return;
+        Adopt(print, pickup);
+        // An attuned hammer (or spear) is bound again; an attuned sword or bow needs nothing more than its record.
+        if (print.Attuned && Recipes.Match(pickup) is { } recipe) Found(print, pickup, recipe);
+        else if (Config.Debug) Core.Log.Msg($"Found {print.What} again.");
     }
 
     // An attuned item loaded again: bound to its owner's hand as before, tassel and all.

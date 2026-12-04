@@ -263,7 +263,7 @@ internal static class Spearcraft
         if (caller != null && hand != null && pc != null && pc.IsAlive && !hand.Interactor.IsInteracting) Flight.Recall(b, caller, hand);
     }
 
-    private static void Fly(Player who, uint entity, Vector3 v, float seconds) =>
+    public static void Fly(Player who, uint entity, Vector3 v, float seconds) =>
         Wire.Send(who, WireKind.Fly, entity, true, string.Format(CultureInfo.InvariantCulture, "{0:F2},{1:F2},{2:F2},{3:F2},{4:F2}",
             v.x, v.y, v.z, Gravity, seconds));
 

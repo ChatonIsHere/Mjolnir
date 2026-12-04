@@ -246,6 +246,42 @@ and gains its class's basic magic for whoever is attuned to it:
 | Bow | Guided arrows (light homing on a full draw), recall to the attuned hand |
 | Pick | Thrown pick mines where it hits, as a strike; recall |
 
+**As built (phase 6):**
+- **Where they sit:** Ranged: Seeker and Pinning Shot after Attuned; Arrow Rain after Seeker, Phase Shot after Pinning
+  Shot. Mining: Vein Splitter and Grapple after Attuned; Lodestone after Vein Splitter, Tremor after Grapple.
+- **Bows are whole items:** an enchanted bow is recorded as "Bow: <prefab>", like swords, and attuned rather than
+  bound. Calling one (Fetch) lifts it and flies it straight to the hand with gravity off; after 4 s it appears there.
+- **Guidance:** the server flies loosed arrows, so it steers them: a postfix on the arrow's flight step turns its
+  velocity toward the target and keeps its speed. A full draw (85%) homes lightly (70°/s) on a creature within 8° of
+  its line. **Seeker** takes the creature the archer was looking at (6° to the side, 12° up or down, out to 90 m)
+  and turns hard (260°/s, harder close in so it never circles its target), aiming up to 3 m higher until it first sees it
+  (less the nearer it gets, so a bump in the ground doesn't make it weave). It needn't see the creature when loosed.
+  Arrows aim at the creature's body collider, not its outstretched arms (an arm takes the arrow, as in the game). A guided arrow that passes its target flies on unguided.
+- **Pinning Shot** holds a small creature down for 4 s. **Phase Shot** passes through the first creature once, on
+  at the speed it had. **Arrow Rain:** an arrow loosed within 21° of straight up is gone after 0.7 s; ten arrows fall
+  on the spot the archer last looked at on the ground (within 10 s; else 25 m ahead), half of them on creatures
+  there. They're cleared away after 8 s. Rain arrows count as the archer's (pinning, Winter's arrows).
+- **Picks are recipe items** (a Pickaxe Head on any handle), bound and thrown like hammers. A thrown pick isn't
+  lifted off the ground: it's meant to bite into rock. Whatever part of it touches a boulder (anything with health
+  on the mining channel), the boulder takes the pick's own mining blow once a throw, and the pick drops (or sticks,
+  with Grapple).
+- **Vein Splitter:** that blow carries on to every boulder within 4 m behind it, along its way (the hardness check
+  the game's area skills use applies).
+- **Grapple:** a pick thrown at 6 m/s or more into terrain, a cave wall or a boulder sticks there. Called while stuck,
+  its owner leaps to it (landing a metre short and a metre under it), then it comes to the hand.
+- **Tremor:** the head of a held pick coming down onto the ground as fast as a Thunderclap needs (no charge) stuns
+  creatures within 5 m for 2 s and pushes them out, and gives each boulder within 4 m the pick's own mining blow.
+  6 s between tremors.
+- **Lodestone:** while its owner holds the pick, loose ore (and coal) and gems within 8 m drift to their feet at up to
+  4 m/s. A per-player setting ("Lodestone", on by default); the server's `Lodestone` setting can turn it off.
+- **Ullr's Bow:** Winter's arrows leave a frost circle (2.5 m; 4 m from rank II) that slows creatures to 40% for 4 s;
+  from rank II small creatures in it freeze solid for 1.5 s. Ullr's hunt (rank III): a creature hit leaves a trail
+  only its archer sees for 30 s (Runeworks "trail").
+- **Brokkr's Pick:** a charged strike (the game's Mining Power Strike) on a boulder breaks every boulder within 6 m
+  in sight, and for 4 s loose ore drifts to the striker as Lodestone's does; 10 s between strikes. Rank II: 10 m,
+  through rock. Rank III: ore from the boulders it breaks comes out as ingots (copper, iron, gold, silver, mythril;
+  coal and gems stay as they are).
+
 ### Legendary weapons
 
 A legendary has three ranks, one per combat trial. It's forged at rank I and upgraded by striking it on a legendary
@@ -268,7 +304,7 @@ One per shrine, at least:
 | **Hofund** | Melee | An enchanted gold great sword (Great Sword, Thick Great Sword or Large Longsword blade) | **Bifrost:** held up, opens the Bifrost; hold the trigger, point at a destination and let go to send everyone on it there (full bridge with Heimdall, a mini Bifrost without: see below) | Add: **Heimdall's sight:** while held, creatures and players within 40 m show through walls for you | Add: **Rally:** point at a player anywhere in sight instead of a destination and everyone goes to them |
 | **Stormbreaker** | Woodcutting | An enchanted mythril Axe Head GreatCurve on a Handle Medium Straight, plus a mythril Metal Hammer Head and a Craft Piece Side 2Way or 4Way | **Short Bifrost:** flick it to hover, call with the trigger held; the circles round you and it swap | Improve: bigger circles, from twice as far | Add: **Thunder cleave:** a charged throw leaves a lightning wall along its path that hits what crosses it |
 | **Ullr's Bow** | Ranged | An enchanted Metal Bow with two mythril Bow Blades on it | **Winter's arrows:** arrows freeze where they hit, slowing creatures in a small frost circle | Improve: a wider circle, and small creatures freeze solid for a moment | Add: **Ullr's hunt:** a hit marks the creature; you see its trail for 30 s |
-| **Brokkr's Pick** | Mining | An enchanted mythril Pickaxe Head on a wooden handle, with a Crystal Gem Blue | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | Improve: 10 m, through rock | Add: **Brokkr's touch:** ore it breaks falls as ingots |
+| **Brokkr's Pick** | Mining | An enchanted mythril Pickaxe Head (any handle), with a Crystal Gem Blue | **Heart of the mountain:** a charged strike breaks every ore chunk within 6 m loose and draws it to you | Improve: 10 m, through rock | Add: **Brokkr's touch:** ore it breaks falls as ingots |
 
 Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendary is a nod to its maker.
 
@@ -276,6 +312,8 @@ Brokkr and his brother Sindri forged Mjolnir in the myth, so the Mining legendar
 takes Bow Blades (forged metal blades on its limbs) through Craft Piece Sides. Either can be enchanted. A wooden Bow
 has no metal, so its runes are burnt into the wood instead (Runeworks' scorch style). Ullr's Bow needs the Metal
 Bow, so its blades carry the runes and the rime.
+- **As built (phase 6):** runes go along the bow itself, wood or metal, and the rime is a pale shimmer over the whole
+  bow.
 
 **Hofund's Bifrost, with or without Heimdall:**
 - **With Heimdall:** the full bridge high over the spawn, with its destinations, keeper and stranding rule (as built).
@@ -308,13 +346,13 @@ Each tier changes how a weapon looks, so you can tell at a glance what you're ho
   | Gungnir | The wooden shaft turns white gold, and a small guard (Guard Pointy Ends) is forged on below the head: a winged spear. |
   | Hofund | The guard and handle turn gold to match the blade. A faint Bifrost shimmer runs along the blade's edge. |
   | Ullr's Bow | The Bow Blades turn white gold, with frost rime on them that never melts. |
-  | Brokkr's Pick | The Crystal Gem Blue is set into the head, and the head turns red iron: the colour of a dwarven forge. |
+  | Brokkr's Pick | The Crystal Gem Blue is set into the head, and a forge glow plays over it. A metal handle turns gold. (Not red iron: that would make the head softer than mythril.) |
 
 - **Ranks:** each rank burns in one more ring of runes round the weapon's main metal part. At rank III the runes
   glow faintly all the time, and sparks drift off it in a storm.
 - **As built (phase 4):** Hofund's blade has a faint rainbow shimmer. A rank III legendary sparks while the storm is
-  past the legendary rite's threshold. Both are Runeworks item auras (ItemAuras). Ullr's rime comes with the bow in
-  phase 6.
+  past the legendary rite's threshold. Both are Runeworks item auras (ItemAuras).
+- **As built (phase 6):** Ullr's rime is a pale blue shimmer, Brokkr's forge glow an ember one (both ItemAuras).
 
 Material swaps use what binding uses now (a part's PhysicalMaterial set by the server, synced to everyone). Extra
 parts are forged on with the same slot joining the Stormbreaker and Gungnir forges use. The shimmer, the rime and the
@@ -497,8 +535,9 @@ Leather and rope are the only parts a player can colour. Metal and wood keep the
   - **Attuned Forging, Melee and Woodcutting:** throw the practice hammer, spear or axe so that it hits.
   - **Stormcaller and Storm Edge:** hold the hammer or axe straight up under open sky until the storm answers.
   - **Enchanter and Legendsmith:** strike the anvil with the hammer.
-  - **Stormrider, Attuned Ranged and Attuned Mining:** still pass at once. Stormrider needs your own tasselled
-    hammer, and bows and picks come in phase 6.
+  - **Attuned Mining** (phase 6): throw the practice pick so it hits. **Attuned Ranged:** a bow and five arrows
+    appear; loose an arrow that hits something alive.
+  - **Stormrider:** still passes at once: it needs your own tasselled hammer.
   - Each moving practice has two step pictures, drawn in the icons' style.
   - **Known issue:** a spear head the server spawns and finishes itself shows no blade on clients, though it's
     whole on the server. The practice spear has this; spear heads players forge don't.
@@ -660,7 +699,11 @@ Wanted from Runeworks, beyond what it has (rune circles, sky beam, lightning, Bi
   practice moves and where the practice weapon appears, the practice pictures, the skill icons in the tree, the
   leather wrap, whether runes read well, and the strength of Hofund's shimmer and the storm sparks. From phase 5:
   how Brace and Vault feel (the plant, the push), Odin's mark (3° is tight in a shaking hand), Heimdall's sight
-  diamonds, Rally's pointing, the lightning wall and the stream's fork.
+  diamonds, Rally's pointing, the lightning wall and the stream's fork. From phase 6: drawing and loosing (does a
+  real full draw read as 85%?), Seeker picking what you look at, Arrow Rain's spot, the frost circle and Ullr's
+  trail, the bow's runes and rime, Grapple's leap, Tremor's slam (how hard it must be; headless, only
+  the shake is tested, by `rf tremor`), Lodestone's pull, and Brokkr's charged strike, with its ore gather and smelting
+  on natural boulders (boulders spawned by command drop no ore).
 
 ## 9. Open questions
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Alta.Impact;
 using Alta.Networking;
 using UnityEngine;
 
@@ -6,18 +7,19 @@ namespace Runeforged;
 
 // Practising at one of the mod's orbs (design section 6b). Each skill has its move, and the practice passes when the
 // server sees it done:
-// - an Attuned skill: a weapon of its tree's class thrown so it hits (a trial throw, Hits.cs);
+// - an Attuned skill: a weapon of its tree's class thrown so it hits (a trial throw, Hits.cs); Ranged's, an arrow
+//   loosed from a bow that hits something alive;
 // - Stormcaller and Storm Edge: a hammer or axe held straight up under open sky for StormcallerRaiseSeconds;
 // - Enchanter and Legendsmith: a hammer struck on an anvil.
 // The weapon (and the anvil) to practise with is put in front of the player when they start and taken away when they
-// stop. Skills whose move needs what practice can't lend (Stormrider's own tasselled hammer) or that have no weapons yet
-// (bows, picks) still pass at once.
+// stop. Skills whose move needs what practice can't lend (Stormrider's own tasselled hammer) pass at once.
 internal static class Practice
 {
     internal enum Move
     {
         AtOnce,
         Throw,
+        Shoot,
         Raise,
         Strike,
     }
@@ -34,19 +36,22 @@ internal static class Practice
     private const float CheckInterval = 0.1f;
     private static readonly Dictionary<int, Session> Sessions = new();
     private static readonly List<int> Gone = new();
+    private const uint ArrowPrefab = 56460;
     private static float _next;
 
     public static int Count => Sessions.Count;
 
     public static Move MoveOf(SkillDef s) =>
-        s == Skills.AttunedForging || s == Skills.AttunedMelee || s == Skills.AttunedWoodcutting ? Move.Throw
+        s == Skills.AttunedForging || s == Skills.AttunedMelee || s == Skills.AttunedWoodcutting || s == Skills.AttunedMining ? Move.Throw
+        : s == Skills.AttunedRanged ? Move.Shoot
         : s == Skills.Stormcaller || s == Skills.StormEdge ? Move.Raise
         : s == Skills.Enchanter || s == Skills.Legendsmith ? Move.Strike
         : Move.AtOnce;
 
     // The weapon class a skill practises with.
     private static WeaponClass ClassOf(SkillDef s) =>
-        s == Skills.AttunedMelee ? WeaponClass.Spear : s == Skills.AttunedWoodcutting || s == Skills.StormEdge ? WeaponClass.Axe : WeaponClass.Hammer;
+        s == Skills.AttunedMelee ? WeaponClass.Spear : s == Skills.AttunedWoodcutting || s == Skills.StormEdge ? WeaponClass.Axe
+        : s == Skills.AttunedMining ? WeaponClass.Pick : s == Skills.AttunedRanged ? WeaponClass.Bow : WeaponClass.Hammer;
 
     public static void Tick()
     {
@@ -95,6 +100,18 @@ internal static class Practice
             var anvil = SpawnHelper.Spawn(Forge.AnvilPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + flat * 0.5f + Vector3.down * 0.3f, Quaternion.LookRotation(flat));
             if (anvil != null) s.Lent.Add(anvil);
         }
+        if (s.Move == Move.Shoot)
+        {
+            // A bow and a few arrows.
+            var bow = SpawnHelper.Spawn(Recipes.WoodBow, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.LookRotation(flat));
+            if (bow != null) s.Lent.Add(bow);
+            for (int i = 0; i < 5; i++)
+            {
+                var arrow = SpawnHelper.Spawn(ArrowPrefab, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * (0.15f + 0.05f * i), Quaternion.LookRotation(flat));
+                if (arrow != null) s.Lent.Add(arrow);
+            }
+            return s;
+        }
         var weapon = Weapon(ClassOf(skill), at);
         if (weapon != null) s.Lent.Add(weapon.Entity);
         return s;
@@ -103,6 +120,7 @@ internal static class Practice
     private static string Describe(Move move, SkillDef skill) => move switch
     {
         Move.Throw => $"throw the {ClassOf(skill).ToString().ToLowerInvariant()} so it hits",
+        Move.Shoot => "loose an arrow from the bow so it hits something alive",
         Move.Raise => $"hold the {ClassOf(skill).ToString().ToLowerInvariant()} straight up under open sky",
         Move.Strike => "strike the anvil with the hammer",
         _ => "counted at once",
@@ -112,7 +130,7 @@ internal static class Practice
     private static Pickup Weapon(WeaponClass kind, Vector3 at)
     {
         uint handle = kind == WeaponClass.Spear ? Recipes.SpearShaft : Metals.MjolnirHandle;
-        uint head = kind == WeaponClass.Spear ? 13816u : kind == WeaponClass.Axe ? 10056u : 43146u;
+        uint head = kind == WeaponClass.Spear ? 13816u : kind == WeaponClass.Axe ? 10056u : kind == WeaponClass.Pick ? 35878u : 43146u;
         var handleEntity = SpawnHelper.Spawn(handle, SpawnData.Default, (Alta.Chunks.Chunk)null, at, Quaternion.identity);
         var headEntity = SpawnHelper.Spawn(head, SpawnData.Default, (Alta.Chunks.Chunk)null, at + Vector3.up * 0.3f, Quaternion.identity);
         Forged.Finish(headEntity);
@@ -166,6 +184,16 @@ internal static class Practice
         if (thrower?.UserInfo != null && Sessions.TryGetValue(thrower.UserInfo.Identifier, out var s) && s.Move == Move.Throw && !s.Done
             && weapon != null && weapon.Class == ClassOf(s.Skill))
             Passed(thrower, s, $"a thrown {weapon.Class.ToString().ToLowerInvariant()} hit");
+    }
+
+    // From Hits: an arrow hit something. A practising archer's arrow hitting something alive passes Ranged's practice.
+    public static void Arrow(ImpactDetector detector, ImpactHitWithTool hit)
+    {
+        if (hit.Tool?.Pickup is not { } pickup || pickup.GetComponent<global::Arrow>() == null
+            || detector.HealthTarget is not { } health || health is PlayerHealth || health.Health <= 0f) return;
+        var archer = pickup.LastPlayerInteractor?.NetworkPlayer;
+        if (archer?.UserInfo != null && Sessions.TryGetValue(archer.UserInfo.Identifier, out var s) && s.Move == Move.Shoot && !s.Done)
+            Passed(archer, s, "an arrow hit");
     }
 
     public static bool Striking(Player smith) =>

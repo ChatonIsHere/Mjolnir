@@ -29,6 +29,8 @@ internal static class Hits
             if (Cooldowns(__instance).TryGetValue(tool, out float until) && Time.realtimeSinceStartup < until) return true;
             if (Lightforge.Count > 0) Lightforge.Boost(__instance, impactWithTool);
             Rites.Hit(__instance, impactWithTool);
+            if (Archery.Count > 0) Archery.Hit(__instance, impactWithTool);
+            if (Practice.Count > 0) Practice.Arrow(__instance, impactWithTool);
             if (Hammers.Count == 0) return true;
             var pickup = tool.Pickup;
             // Any player's tool hitting another player starts a fight between them (homing on players needs one).
@@ -40,6 +42,7 @@ internal static class Hits
             if (!b.Trial && b.Rank > 0) impactWithTool.Multipliers *= Legends.Damage(b.Rank);
             if (!b.Flying || pickup.IsInteractedWith)
             {
+                if (Mining.IsPick(b)) Mining.Swung(b, __instance, impactWithTool);
                 Swung(b, __instance, impactWithTool);
                 return true;
             }

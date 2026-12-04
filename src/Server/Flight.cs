@@ -95,6 +95,8 @@ internal static class Flight
     {
         // A spear stuck in a creature, called by someone with Harpoon: it drags the creature in (or them to it).
         if (Spearcraft.Harpoon(b, caller, hand)) return true;
+        // A pick stuck in rock, called by its owner with Grapple: it pulls them up to it first.
+        if (Mining.Pull(b, caller, hand)) return true;
         var pickup = b.Pickup;
         if (pickup.IsInteractedWith)
         {
@@ -304,7 +306,8 @@ internal static class Flight
                 if (now < b.DashUntil) Steer(body, b.DashDirection * (Config.DashSpeed * f.SpeedScale), Config.DashAcceleration, dt);
                 else
                 {
-                    LiftOffGround(b, body, pos, dt);
+                    // A pick is thrown to bite into rock: nothing lifts it off the ground.
+                    if (!Mining.IsPick(b)) LiftOffGround(b, body, pos, dt);
                     Cruise(b, body, f, dt);
                     if (b.IsAxe && b.SpinFlat && b.ThrowerHas(Skills.Boomerang) && Curve(b, body, dt)) break;
                 }
@@ -916,6 +919,8 @@ internal static class Flight
         // Locked on, it keeps steering past whatever it grazes; the give-up timer ends a lock that can't get there.
         if (b.Mode != Mode.Thrown || Time.time < b.DashUntil + 0.2f) return;
         var detector = collision.collider != null ? collision.collider.GetComponentInParent<Alta.Impact.ImpactDetector>() : null;
+        // A pick bites into a boulder, or with Grapple sticks in rock or earth.
+        if (Mining.IsPick(b) && (Mining.Bite(b, collision, detector) || Mining.Stick(b, collision))) return;
         if (detector != null && detector.HasHealth) return;
         // An axe never blasts: its charge is for its chain lightning (and Stormbreaker's Bifrost).
         if (b.Overcharged && !b.IsAxe)

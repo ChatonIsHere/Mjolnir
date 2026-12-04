@@ -34,7 +34,7 @@ internal static class Config
     private static MelonPreferences_Entry<string> _fromHolder, _adminRoles, _playerTargets, _legendSites;
     private static MelonPreferences_Entry<float> _legendRadius, _legendStorm;
     private static MelonPreferences_Entry<float> _timberDamage, _braceDamage, _vaultSpeed, _vaultHeight, _harpoonSpeed, _harpoonSize;
-    private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop;
+    private static MelonPreferences_Entry<bool> _debug, _recallDouble, _heavyDrop, _lodestone;
 
     public static float ThrowSpeed => _throwSpeed.Value;
     public static float MaxThrowSpeed => _maxThrowSpeed.Value;
@@ -43,6 +43,7 @@ internal static class Config
     public static float RecallReach => _recallReach.Value;
     public static float RecallReachShare => UnityEngine.Mathf.Clamp(_recallShare.Value, 0.3f, 1f);
     public static bool RecallDoubleGrip => _recallDouble.Value;
+    public static bool Lodestone => _lodestone.Value;
     public static float RecallMaxDrop => _recallDrop.Value;
     public static float CatchRadius => _catchRadius.Value;
     public static float LockGiveUpSeconds => _lockGiveUp.Value;
@@ -172,6 +173,7 @@ internal static class Config
         _recallReach = Entry("RecallReach", 0.4f, "How far (m) the hand must be from the head sideways or forward.");
         _recallShare = Entry("RecallReachShare", 0.8f, "How much of their own reach (the furthest out they've held a hand) a player's arm must be out to call; RecallReach is the most it asks.");
         _recallDouble = _cat.CreateEntry("RecallDoubleGrip", true, null, "Call from anywhere with a quick grip and let go, then grip and hold, on an empty hand.");
+        _lodestone = _cat.CreateEntry("Lodestone", true, null, "Lodestone: loose ore and gems drift to a player holding their attuned pick (each player can also turn it off for themselves).");
         _recallDrop = Entry("RecallMaxDrop", 0.6f, "How far (m) below the head the hand can be and still count as held out.");
         _teleportAfter = Entry("TeleportAfterSeconds", 5f, "A called hammer that hasn't moved a metre in this long jumps to near the caller.");
         _recallHard = Entry("RecallHardSeconds", 15f, "A called hammer still on its way after this long jumps to near the caller, however it's doing.");

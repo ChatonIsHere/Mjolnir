@@ -61,8 +61,12 @@ internal static class Weapons
     public static readonly Definition Gungnir = new("gungnir", "Gungnir", WeaponClass.Spear, Tier.Legendary, Shrine.Melee);
     public static readonly Definition Hofund = new("hofund", "Hofund", WeaponClass.Sword, Tier.Legendary, Shrine.Melee);
     public static readonly Definition Stormbreaker = new("stormbreaker", "Stormbreaker", WeaponClass.Axe, Tier.Legendary, Shrine.Woodcutting);
+    public static readonly Definition Bow = new("bow", "Enchanted bow", WeaponClass.Bow, Tier.Enchanted, Shrine.Ranged);
+    public static readonly Definition Pick = new("pick", "Enchanted pick", WeaponClass.Pick, Tier.Enchanted, Shrine.Mining);
+    public static readonly Definition Ullr = new("ullr", "Ullr's Bow", WeaponClass.Bow, Tier.Legendary, Shrine.Ranged);
+    public static readonly Definition Brokkr = new("brokkr", "Brokkr's Pick", WeaponClass.Pick, Tier.Legendary, Shrine.Mining);
 
-    public static readonly Definition[] All = { Hammer, Spear, Sword, Axe, Mjolnir, Gungnir, Hofund, Stormbreaker };
+    public static readonly Definition[] All = { Hammer, Spear, Sword, Axe, Bow, Pick, Mjolnir, Gungnir, Hofund, Stormbreaker, Ullr, Brokkr };
 
     public static Definition Find(string id)
     {

@@ -80,7 +80,7 @@ internal enum WireKind : uint
     // Server to client: in a storm (TownRain), the true Mjolnir's hit brought lightning down from the sky onto these
     // entities (Text: ids).
     StormStrike = 27,
-    // Client to server: this player's own settings (Entity: bit 1, call with a double grip), sent on joining, on a
+    // Client to server: this player's own settings (Entity: bit 1, call with a double grip; bit 2, Lodestone), sent on
     // change and every 30 s. They only change how things work for the sender.
     Prefs = 28,
     // Server to client: the hammer hit the ground hard (Level 1: a heavy hammer's thud; 2: a Thunderclap).
@@ -98,6 +98,9 @@ internal enum WireKind : uint
     // Server to client: Hofund's Heimdall's sight (rank II): these creatures and players (Text: ids, a player's with a P
     // in front) are within reach of the Hofund you hold; mark them through walls until the next (every half second).
     Sight = 33,
+    // Server to client: this arrow (Entity) is guided (On): Text "target,degrees a second" (Archery.cs), so its game
+    // steers it the same way as it flies; not On, no longer.
+    Arrow = 34,
 }
 
 // What a bound hammer has (Wire State's Level).
@@ -158,7 +161,7 @@ internal static class Wire
             or WireKind.Spin or WireKind.Launch or WireKind.Prefs or WireKind.Hofund;
 
     private static bool HasText(WireKind kind) => kind is WireKind.Row or WireKind.Act or WireKind.Note or WireKind.Knockback or WireKind.Stream or WireKind.Chain or WireKind.StormStrike or WireKind.Lift
-        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund or WireKind.Magic or WireKind.Sight;
+        or WireKind.Launch or WireKind.Fly or WireKind.Spin or WireKind.SpinShow or WireKind.Share or WireKind.Hofund or WireKind.Magic or WireKind.Sight or WireKind.Arrow;
 
     public static void Start()
     {

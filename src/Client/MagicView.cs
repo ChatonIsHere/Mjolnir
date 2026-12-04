@@ -17,6 +17,7 @@ internal static class MagicView
     private static readonly Color Lit = new(0.55f, 0.8f, 1f, 1f);
     private static readonly Color Flash = new(0.85f, 0.95f, 1f, 1f);
     private static readonly Color Ember = new(1f, 0.6f, 0.25f, 1f);
+    private static readonly Color Rime = new(0.75f, 0.9f, 1f, 1f);
     private const float LitLevel = 0.7f, FaintLevel = 0.2f;
 
     private sealed class Seen
@@ -125,35 +126,46 @@ internal static class MagicView
         var pickup = NetworkSceneManager.Current?.GetEntity(entity)?.CommonPickup;
         if (pickup == null || !MainPart(pickup, out var part, out var toHand)) return;
         Undraw(s);
-        s.Part = part.transform;
+        s.Part = part;
         // The true Mjolnir's knot has the head's cheeks: its runes go round the sides.
-        Core.Guard("rune marks", () => s.Row = Decals.Runes(part.transform, s.Runes, toHand, s.Rank, otherFaces: s.Legend == "mjolnir"));
+        Core.Guard("rune marks", () => s.Row = Decals.Runes(part, s.Runes, toHand, s.Rank, otherFaces: s.Legend == "mjolnir"));
         if (s.Row == null)
         {
             if (!s.Failed) Core.Log.Msg($"No runes on {entity}: no mesh found on {part.name}.");
             s.Failed = true;
             return;
         }
-        if (s.Legend == "hofund") s.Shimmer = ItemAuras.Shimmer(part.transform, Color.white, rainbow: true);
+        // Hofund's Bifrost colours, Ullr's rime, Brokkr's forge glow.
+        if (s.Legend == "hofund") s.Shimmer = ItemAuras.Shimmer(part, Color.white, rainbow: true);
+        else if (s.Legend == "ullr") s.Shimmer = ItemAuras.Shimmer(part, Rime);
+        else if (s.Legend == "brokkr") s.Shimmer = ItemAuras.Shimmer(part, Ember);
         Light(s);
     }
 
-    // A hammer's, axe's or spear's head, or a sword's blade, and the way to the hand from it.
-    private static bool MainPart(Pickup pickup, out CraftingPart part, out Vector3 toHand)
+    // A hammer's, axe's, spear's or pick's head, a sword's blade or a bow, and the way to the hand from it.
+    private static bool MainPart(Pickup pickup, out Transform part, out Vector3 toHand)
     {
         toHand = Vector3.zero;
         part = null;
         if (Recipes.Match(pickup) is { } recipe)
         {
             if (!Recipes.Parts(pickup, recipe, out var head, out var handle)) return false;
-            part = head;
+            part = head.transform;
             toHand = (Recipes.Middle(handle) - Recipes.Middle(head)).normalized;
             return true;
         }
         var top = pickup.CraftingPart?.GetTopLevel()?.Pickup ?? pickup;
-        part = HofundSword.AnyBladeOf(top);
-        if (part == null || top.CraftingPart == null) return false;
-        toHand = (Recipes.Middle(top.CraftingPart) - Recipes.Middle(part)).normalized;
+        if (top.Entity?.Prefab != null && Recipes.IsBow(top.Entity.Prefab.Hash))
+        {
+            // Along the bow's limb.
+            part = top.transform;
+            toHand = -top.transform.up;
+            return true;
+        }
+        var blade = HofundSword.AnyBladeOf(top);
+        if (blade == null || top.CraftingPart == null) return false;
+        part = blade.transform;
+        toHand = (Recipes.Middle(top.CraftingPart) - Recipes.Middle(blade)).normalized;
         return true;
     }
 

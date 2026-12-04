@@ -75,6 +75,7 @@ internal static class Recall
         {
             if ((m.Entity & 1u) != 0) NoDoubleGrip.Remove(player.UserInfo.Identifier);
             else NoDoubleGrip.Add(player.UserInfo.Identifier);
+            Mining.Lodestone(player.UserInfo.Identifier, (m.Entity & 2u) != 0);
             return;
         }
         if ((WireKind)m.Kind != WireKind.HandsBusy || player?.UserInfo == null) return;
@@ -177,6 +178,11 @@ internal static class Recall
             s.Waiting = false;
             Flight.Recall(b, player, hand);
         }
+        else if (s.Latched && s.Waiting && !Odin.IsOn(id) && Store.Of(id, HandOf(pc, hand)) is { IsWhole: true, Pickup: not null } whole)
+        {
+            s.Waiting = false;
+            Fetch.Start(whole, player, hand);
+        }
     }
 
     // An empty hand that grips and grips without calling: the log says why, so a call that did nothing can be traced.
@@ -214,6 +220,10 @@ internal static class Recall
     // How long after the trigger is let go a call still opens Stormbreaker's Bifrost.
     public const float TriggerGrace = 1f;
 
+    // A command's call is held as if gripped (for a while).
+    public static bool Forced(Player player) =>
+        player?.UserInfo != null && States.TryGetValue(player.UserInfo.Identifier, out var s) && Time.time < s.ForcedUntil;
+
     public static bool Trigger(Player player, Controller hand, float holdSeconds = 30f)
     {
         int id = player.UserInfo.Identifier;
@@ -239,7 +249,14 @@ internal static class Recall
         var b = Hammers.Of(id, h);
         if (b == null)
         {
-            if (Store.Of(id, h) is not { IsSword: false }) return false;
+            var print = Store.Of(id, h);
+            if (print == null) return false;
+            // A sword or bow: fetched, not flown as a bound weapon.
+            if (print.IsWhole)
+            {
+                if (!Skills.CanUse(player, Metals.DefOf(print, null))) return false;
+                if (print.Pickup != null) return Fetch.Start(print, player, hand);
+            }
             Core.Log.Msg($"{player.UserInfo.Username} called their parked {Hands.Name(h)}-hand weapon: loading where it is.");
             s.Waiting = true;
             Store.LoadChunkOf(id, h);
@@ -297,7 +314,8 @@ internal static class Recall
     {
         if (Odin.IsOn(s.Id)) return true;
         var h = HandOf(pc, c);
-        return Hammers.Of(s.Id, h) is { } b ? Skills.CanUse(pc.NetworkPlayer, b.Def) : Store.Of(s.Id, h) is { IsSword: false };
+        return Hammers.Of(s.Id, h) is { } b ? Skills.CanUse(pc.NetworkPlayer, b.Def)
+            : Store.Of(s.Id, h) is { } print && (!print.IsWhole || Skills.CanUse(pc.NetworkPlayer, Metals.DefOf(print, null)));
     }
 
     // This hand hasn't held one of their weapons a moment ago (letting go of it isn't a call).

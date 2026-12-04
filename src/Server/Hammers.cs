@@ -374,6 +374,7 @@ internal static class Hammers
         Stormcall.EndOvercharge(b);
         Leash.Release(b);
         Odin.Forget(b);
+        Mining.Forget(b);
         ByEntity.Remove(b.Entity != null ? b.Entity.Identifier : 0);
         if (!b.Trial && BySlot.TryGetValue(Slot(b.Owner, b.Hand), out var current) && current == b) BySlot.Remove(Slot(b.Owner, b.Hand));
         if (b.Entity != null) b.Entity.DestroyedByScene -= Destroyed;

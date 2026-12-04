@@ -54,6 +54,9 @@ public class ServerMod : MelonMod
             typeof(ServerMod), postfix: nameof(HealthReady));
         Core.Patch(AccessTools.Method(typeof(CraftingPart), nameof(CraftingPart.Crafted)), "Reloads",
             typeof(ServerMod), postfix: nameof(PartCrafted));
+        Core.Patch(AccessTools.Method(typeof(Bow), "Awake"), "Bows found again", typeof(ServerMod), postfix: nameof(BowAwake));
+        Archery.Start();
+        Mining.Start();
         Core.Patch(AccessTools.Method(typeof(Chunker), nameof(Chunker.EvaluateChunk)), "Leash",
             typeof(Leash), prefix: nameof(Leash.Evaluate));
         Core.Patch(AccessTools.Method(typeof(Pickup), nameof(Pickup.DockInto)), "Docks",
@@ -74,6 +77,8 @@ public class ServerMod : MelonMod
         return false;
     }
 
+    private static void BowAwake(Bow __instance) => Core.Guard("bow made", () => Store.BowMade(__instance));
+
     private static void PartCrafted(CraftingPart __instance, bool isLoad) =>
         Core.Guard("part crafted", () => Store.Crafted(__instance, isLoad));
 
@@ -88,6 +93,8 @@ public class ServerMod : MelonMod
         Core.Guard("store", Store.Tick);
         Core.Guard("stormcall", Stormcall.Tick);
         Core.Guard("ritual", Ritual.Tick);
+        Core.Guard("archery look", Archery.Look);
+        Core.Guard("lodestone", Mining.Pull);
         Core.Guard("odin", Odin.Tick);
         Core.Guard("targets", Targets.Tick);
         Core.Guard("knockback", Knockback.Tick);
@@ -108,6 +115,9 @@ public class ServerMod : MelonMod
     private static void PlayerLeft(Player player) => Core.Guard("player left", () =>
     {
         Recall.Left(player);
+        Fetch.Left(player);
+        Archery.Left(player);
+        Mining.Left(player);
         Hofund.Left(player);
         Odin.Left(player);
         Regrab.Left(player);
@@ -128,6 +138,8 @@ public class ServerMod : MelonMod
         if (!IsServer) return;
         float dt = Time.fixedDeltaTime;
         if (Javelins.Count > 0) Core.Guard("spears", () => Javelins.Tick(dt));
+        if (Fetch.Count > 0) Core.Guard("fetch", () => Fetch.Tick(dt));
+        if (Archery.Count > 0) Core.Guard("archery", () => Archery.Tick(dt));
         if (Hammers.Count == 0 && Store.Count == 0) return;
         bool check = Time.time >= _nextCheck;
         if (check) _nextCheck = Time.time + 1f;
@@ -147,7 +159,8 @@ public class ServerMod : MelonMod
                 Discharge.Tick(b, dt);
                 ThorFlight.Tick(b);
                 Lightforge.Tick(b, dt);
-                Clap.Tick(b);
+                if (Mining.IsPick(b)) Mining.Tick(b);
+                else Clap.Tick(b);
                 Drop.Tick(b);
                 Spearcraft.Tick(b);
                 Leash.Tick(b);

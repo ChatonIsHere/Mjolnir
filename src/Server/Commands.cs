@@ -49,6 +49,13 @@ public static class Commands
         var pickup = Held(player, only);
         if (pickup == null) return $"{player.UserInfo.Username} isn't holding a hammer that can be bound{(only == null ? "" : $" in the {hand} hand")}.";
         var h = Hands.Holding(player.PlayerController, pickup) ?? Hand.Right;
+        // A sword or bow is attuned (a record), not bound.
+        if (Recipes.Match(pickup) == null)
+        {
+            if (Store.Of(pickup) == null) return $"{pickup.Entity.SafeName} isn't enchanted: enchant it first.";
+            Store.Attune(pickup, Recipes.KindOf(pickup), player.UserInfo.Identifier, player.UserInfo.Username, h);
+            return $"Attuned {pickup.Entity.SafeName} to {player.UserInfo.Username}'s {Hands.Name(h)} hand.";
+        }
         Hammers.Bind(player.UserInfo.Identifier, player.UserInfo.Username, h, pickup, Recipes.Match(pickup), trial: false);
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
@@ -381,7 +388,7 @@ public static class Commands
     private static string GoTo(Player player, Player owner) => Odin.Do(player, owner.UserInfo.Identifier, null, "goto");
 
     [ServerOnly]
-    [Command("unique", "Make a finished legendary of this rank (1-3) in the player's empty hand, attuned to it, as the legendary rite would: mjolnir (a mythril Hammer Head on a Handle Medium Straight, tasselled), stormbreaker (a mythril Axe Head GreatCurve on a Handle Medium Straight, a mythril Metal Hammer Head forged on its side), gungnir (a mythril Spear Head Standard on a Rod Long, a Guard Pointy Ends forged on) or hofund (a gold great sword). sword: a plain gold great sword, not magic, for testing the rites.")]
+    [Command("unique", "Make a finished legendary of this rank (1-3) in the player's empty hand, attuned to it, as the legendary rite would: mjolnir (a mythril Hammer Head on a Handle Medium Straight, tasselled), stormbreaker (a mythril Axe Head GreatCurve on a Handle Medium Straight, a mythril Metal Hammer Head forged on its side), gungnir (a mythril Spear Head Standard on a Rod Long, a Guard Pointy Ends forged on), hofund (a gold great sword), ullr (a Metal Bow) or brokkr (a mythril Pickaxe Head on a Handle Medium Straight). sword: a plain gold great sword, not magic, for testing the rites.")]
     private static string Unique(Player player, string which, int rank = 1)
     {
         string kind = which.Trim().ToLowerInvariant();
@@ -411,15 +418,29 @@ public static class Commands
             Hits.Celebrate(player);
             return $"{name} holds Hofund (rank {rank}, {hilt.Entity.SafeName}), attuned to them: hold it straight up over your head to open the Bifrost.";
         }
+        if (kind == "ullr")
+        {
+            // Ullr's Bow, as a record on a Metal Bow (the rite's mythril blades aren't fitted here).
+            string held = Hold(player, "25100");
+            var bow = _lastGiven;
+            if (bow == null) return held;
+            string bowKind = Recipes.KindOf(bow);
+            Store.Enchant(bow, bowKind, Tier.Legendary, Weapons.Ullr.Id, rank);
+            Store.Attune(bow, bowKind, id, name, Hands.Holding(player.PlayerController, bow) ?? Hand.Right);
+            Hits.Celebrate(player);
+            return $"{name} holds Ullr's Bow (rank {rank}, {bow.Entity.SafeName}), attuned to them.";
+        }
         var legend = kind switch
         {
             "mjolnir" or "true mjolnir" => Weapons.Mjolnir,
             "stormbreaker" => Weapons.Stormbreaker,
             "gungnir" => Weapons.Gungnir,
+            "brokkr" => Weapons.Brokkr,
             _ => null,
         };
-        if (legend == null) return "mjolnir, stormbreaker, gungnir, hofund or sword";
+        if (legend == null) return "mjolnir, stormbreaker, gungnir, hofund, ullr, brokkr or sword";
         string given = legend == Weapons.Stormbreaker ? Give(player, "19180", "10056", "Mythril")
+            : legend == Weapons.Brokkr ? Give(player, "19180", "35878", "Mythril")
             : legend == Weapons.Gungnir ? Give(player, "44066", "13816", "Mythril") : Give(player, "19180", "43146", "Mythril");
         // The weapon just made (in a hand, or in front of them if both are full), not whatever else they hold.
         var pickup = _lastGiven;
@@ -434,6 +455,7 @@ public static class Commands
             extras.Add(SpawnPart(24046u, "-", above + Vector3.up * 0.2f));
         }
         else if (legend == Weapons.Gungnir) extras.Add(SpawnPart(Recipes.Guard, "-", above));
+        else if (legend == Weapons.Brokkr) extras.Add(SpawnPart(Rites.CrystalGemBlue, "-", above));
         if (extras.Contains(null)) return "Couldn't make the parts it forges on.";
         if (!Legends.Remake(legend, pickup, recipe, extras, out string why)) return $"Couldn't remake it: {why}.";
         Store.Enchant(pickup, recipe.Name, Tier.Legendary, legend.Id, rank);
@@ -447,6 +469,59 @@ public static class Commands
         Hits.Celebrate(player);
         Wire.SendToAll(WireKind.Bound, pickup.Entity.Identifier, true);
         return $"{name} holds {legend.Name} (rank {rank}, {pickup.Entity.SafeName}), attuned to them.";
+    }
+
+    [ServerOnly]
+    [Command("hold", "Put a new item (a prefab's name, spaces left out, or hash) in the player's empty hand, optionally in a metal, for tests: a Bow, a Metal Bow, an Arrow.")]
+    private static string Hold(Player player, string prefab, string metal = "-")
+    {
+        _lastGiven = null;
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        uint hash = Part(prefab, 0);
+        if (hash == 0) return $"No prefab called {prefab}.";
+        var hand = pc.RightController.Interactor.IsInteracting ? pc.LeftController : pc.RightController;
+        if (hand.Interactor.IsInteracting) return $"Both of {player.UserInfo.Username}'s hands are full.";
+        var e = SpawnHelper.Spawn(hash, SpawnData.Default, (Alta.Chunks.Chunk)null, pc.Head.position + pc.Head.forward * 0.6f, Quaternion.identity);
+        if (e?.CommonPickup == null || !Metal(e, metal)) return "Couldn't spawn it (or no such metal).";
+        _lastGiven = e.CommonPickup;
+        hand.Interactor.StartInteract(e.CommonPickup, isFromNetwork: false, isForced: true, isForcingHold: true);
+        return $"{player.UserInfo.Username} holds {e.SafeName}.";
+    }
+
+    [ServerOnly]
+    [Command("shoot", "Loose an arrow from the bow the player holds, as a draw this strong (0-1) would, the way they look tipped up this many degrees (and turned this many to the side), for tests. at: look at this creature (its entity id) instead.")]
+    private static string Shoot(Player player, float strength = 1f, float up = 0f, float side = 0f, int at = 0)
+    {
+        var pc = player.PlayerController;
+        if (pc == null) return $"{player.UserInfo.Username} has no body.";
+        Bow bow = null;
+        foreach (var c in new[] { pc.RightController, pc.LeftController })
+            if (Hands.Top(c) is { } top && top.GetComponent<Bow>() is { } b) bow = b;
+        var bowString = bow != null ? bow.GetComponentInChildren<BowString>() : null;
+        var shooter = bowString != null ? bowString.GetComponent<Shooter>() ?? bowString.GetComponentInParent<Shooter>() ?? bow.GetComponentInChildren<Shooter>() : null;
+        if (shooter == null) return $"{player.UserInfo.Username} isn't holding a bow (or it has no string).";
+        // Looking at the creature named (if any), or the way their head points.
+        var look = pc.Head.forward;
+        if (at != 0 && NetworkSceneManager.Current?.GetEntity((uint)at) is { } aimed) look = (Targets.AimAt(aimed) - pc.Head.position).normalized;
+        var right = Vector3.Cross(Vector3.up, look).normalized;
+        var way = Quaternion.AngleAxis(side, Vector3.up) * Quaternion.AngleAxis(-up, right) * look;
+        var e = SpawnHelper.Spawn(56460u, SpawnData.Default, (Alta.Chunks.Chunk)null, pc.Head.position + way * 0.8f, Quaternion.LookRotation(way));
+        var arrow = e?.CommonPickup;
+        if (arrow == null) return "Couldn't spawn an arrow.";
+        // Credited as the archer's own draw would be: the string's last hand is theirs.
+        arrow.LastPlayerInteractor = pc;
+        if (bowString.GetComponent<Pickup>() is { } stringPickup) stringPickup.LastPlayerInteractor = pc;
+        Archery.LookOverride = at != 0 ? look : null;
+        try
+        {
+            shooter.Shoot(arrow, Mathf.Clamp01(strength), isFromNetwork: true, direction: way);
+        }
+        finally
+        {
+            Archery.LookOverride = null;
+        }
+        return $"Loosed an arrow at {arrow.Rigidbody.velocity.magnitude:F1} m/s ({strength:P0} drawn).";
     }
 
     // A loose part spawned at a point, in a metal ("-": as it comes).
@@ -668,6 +743,37 @@ public static class Commands
         if (!Forge.OnAnvil(target.transform.position)) return $"{target.name} isn't on an anvil.";
         if (b.Overcharge < Config.LightForgeCharge) return $"The hammer has {b.Overcharge:P0} charge, under the {Config.LightForgeCharge:P0} a strike spends.";
         return Lightforge.Strike(b, target) ? $"Struck {target.name}: charge now {b.Overcharge:P0}." : $"Nothing to do to {target.name} (not hot and unfinished, nor a weapon).";
+    }
+
+    [Command("swing", "Hit an entity (its id) with the player's bound weapon in hand, as a swing would (charged: as if its Power Strike were charged), for tests.")]
+    private static string Swing(Player player, int entity, bool charged = false)
+    {
+        var b = Hammers.Mine(player.UserInfo.Identifier);
+        if (b == null) return $"{player.UserInfo.Username} has no bound weapon.";
+        var e = NetworkSceneManager.Current?.GetEntity((uint)entity);
+        var detector = e != null ? e.GetComponentInChildren<Alta.Impact.ImpactDetector>() : null;
+        if (detector == null) return "No such entity, or nothing on it takes hits.";
+        var hit = Mining.Blow(b, detector.transform.position, detector, out _);
+        if (hit == null) return "The weapon has no mining impactor (only picks swing here).";
+        Mining.PretendCharged = charged;
+        try
+        {
+            detector.OnToolHit(hit);
+        }
+        finally
+        {
+            Mining.PretendCharged = false;
+        }
+        return $"Hit {e.SafeName}{(charged ? ", charged" : "")}: it has {(detector.HealthTarget != null ? detector.HealthTarget.Health : 0f):F1} health now.";
+    }
+
+    [Command("tremor", "Shake the ground at the player's feet with their bound pick, as slamming it down with Tremor would, for tests.")]
+    private static string TremorCommand(Player player)
+    {
+        var b = Hammers.Mine(player.UserInfo.Identifier);
+        if (b == null || !Mining.IsPick(b) || player.PlayerController == null) return $"{player.UserInfo.Username} has no bound pick.";
+        Mining.Shake(b, player, player.PlayerController.PlayerFeetPosition);
+        return "Shaken.";
     }
 
     [Command("rite", "Strike the item (its entity id) lying on an anvil with the hammer the player holds, as a hit on the anvil would: a forging rite if its ingredients are there (the player needs the smith's skill).")]
@@ -1051,7 +1157,7 @@ public static class Commands
     }
 
     [ServerOnly]
-    [Command("clear", "Destroy every loose item within a radius of a point (not anvils, held, put away or bound ones), for a clean test setup.")]
+    [Command("clear", "Destroy every loose item (not anvils, held, put away or bound ones) and creature within a radius of a point, for a clean test setup.")]
     private static string Clear(float x, float y, float z, float radius = 2f)
     {
         var gone = new HashSet<Pickup>();
@@ -1063,7 +1169,9 @@ public static class Commands
                 || top.Entity.name.IndexOf("Anvil", System.StringComparison.OrdinalIgnoreCase) >= 0 || Hammers.Of(top) != null || !gone.Add(top)) continue;
         }
         foreach (var top in gone) top.Entity.SceneDestroy();
-        return $"Cleared {gone.Count} item(s).";
+        var creatures = new List<NetworkEntity>(Targets.Near(new Vector3(x, y, z), radius, radius));
+        foreach (var creature in creatures) creature.SceneDestroy();
+        return $"Cleared {gone.Count} item(s) and {creatures.Count} creature(s).";
     }
 
     private static Bounds? Bounds(Component item)

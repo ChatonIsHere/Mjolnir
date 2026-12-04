@@ -193,6 +193,7 @@ Under `[Mjolnir]` in the server's `UserData/MelonPreferences.cfg`, read at start
 | `SkyRouteMeters` | 80 | Called from further than this with a hill in the straight line (and open sky over both), it climbs over and arcs down. |
 | `UnseenReturnSpeed`, `UnseenDegrees` | 2.5, 60 | Called back and out of sight (more than this many degrees from where you look, or hidden), it comes this many times faster until it's in view or within 12 m. |
 | `RecallDoubleGrip` | true | Allow calling from anywhere with a quick grip and let go, then grip and hold. Each player can also turn it off for themselves. |
+| `Lodestone` | true | Lodestone: loose ore and gems drift to a player holding their attuned pick. Each player can also turn it off for themselves. |
 | `AdminRoles` | owner, admin | Roles that get the admin app and Odin mode. |
 
 Each player has their own settings, under `[MjolnirClient]` in their game's preferences and in the tablet app:
@@ -202,6 +203,8 @@ Each player has their own settings, under `[MjolnirClient]` in their game's pref
 | `DoubleGripCall` | true | Call your hammer from anywhere with a quick grip and let go, then grip and hold (if the server's `RecallDoubleGrip` allows it). |
 | `CallRumble` | true | Feel your hammer coming: two pulses, then a rumble that grows until the catch. |
 | `SpinRumble` | true | Feel the pulses as a strapped hammer spins up. |
+| `HeimdallSight` | true | Holding a rank II Hofund, see creatures and players near you through walls. |
+| `Lodestone` | true | With Lodestone, loose ore and gems drift to you while you hold your attuned pick (if the server's `Lodestone` allows it). |
 | `SoundVolume` | 0.8 | Mjolnir's own sounds, 0 (off) to 1. |
 
 ## Network

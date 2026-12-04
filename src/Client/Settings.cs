@@ -9,7 +9,7 @@ internal static class Settings
 {
     private const float ResendSeconds = 30f;
     private static MelonPreferences_Category _cat;
-    private static MelonPreferences_Entry<bool> _doubleGrip, _callRumble, _spinRumble, _sight;
+    private static MelonPreferences_Entry<bool> _doubleGrip, _callRumble, _spinRumble, _sight, _lodestone;
     private static Player _toldServer;
     private static float _nextTell;
 
@@ -20,6 +20,7 @@ internal static class Settings
         _callRumble = _cat.CreateEntry("CallRumble", true, description: "Feel your hammer coming in the calling hand: two pulses, then a rumble that grows until the catch.");
         _spinRumble = _cat.CreateEntry("SpinRumble", true, description: "Feel the pulses as a strapped hammer spins up.");
         _sight = _cat.CreateEntry("HeimdallSight", true, description: "Holding a rank II Hofund, see creatures and players near you through walls.");
+        _lodestone = _cat.CreateEntry("Lodestone", true, description: "With Lodestone, loose ore and gems drift to you while you hold your attuned pick (if the server allows it).");
     }
 
     public static bool DoubleGrip
@@ -46,6 +47,12 @@ internal static class Settings
         set => Set(_sight, value);
     }
 
+    public static bool Lodestone
+    {
+        get => _lodestone?.Value ?? true;
+        set => Set(_lodestone, value, tell: true);
+    }
+
     private static void Set(MelonPreferences_Entry<bool> entry, bool value, bool tell = false)
     {
         if (entry == null) return;
@@ -54,13 +61,13 @@ internal static class Settings
         if (tell) _nextTell = 0f;
     }
 
-    // The server is told what it needs (the double grip) on joining, on a change, and now and then in case it missed it.
+    // The server is told what it needs (the double grip, Lodestone) on joining, on a change, and now and then in case it missed it.
     public static void Tick()
     {
         var me = PlayerController.Current != null ? PlayerController.Current.NetworkPlayer : null;
         if (me == null || (me == _toldServer && Time.time < _nextTell)) return;
         _toldServer = me;
         _nextTell = Time.time + ResendSeconds;
-        Wire.SendToServer(me, WireKind.Prefs, DoubleGrip ? 1u : 0u, true);
+        Wire.SendToServer(me, WireKind.Prefs, (DoubleGrip ? 1u : 0u) | (Lodestone ? 2u : 0u), true);
     }
 }

@@ -156,11 +156,68 @@ internal static class Skills
         Position = new Vector3(0f, -0.40f, 0.80f), After = Feller,
     };
 
-    // Ranged: enchanted bows.
+    // Ranged: enchanted bows. The game's Ranged skills sit at across -0.31 to 0.55, up -0.09 to 0.55 (Lightbeam at
+    // (0, 0, 0.55)); ours go above them.
     public static readonly SkillDef AttunedRanged = Attuned(ProgressionPath.Ranged, 48207, 48227, new Vector3(0f, -0.20f, 0.62f));
 
-    // Mining: enchanted picks.
+    // A full draw's arrow curves round cover to the creature you looked at as you loosed it.
+    public static readonly SkillDef Seeker = new()
+    {
+        Name = "Seeker", Tree = ProgressionPath.Ranged, SkillHash = 48240, SlotHash = 48260, Cost = 1,
+        Position = new Vector3(0f, -0.42f, 0.74f), After = AttunedRanged,
+    };
+
+    // An arrow pins a small creature where it's hit.
+    public static readonly SkillDef PinningShot = new()
+    {
+        Name = "Pinning Shot", Tree = ProgressionPath.Ranged, SkillHash = 48241, SlotHash = 48261, Cost = 1,
+        Position = new Vector3(0f, 0.02f, 0.78f), After = AttunedRanged,
+    };
+
+    // An arrow loosed straight up comes down as a shower on the spot you looked at.
+    public static readonly SkillDef ArrowRain = new()
+    {
+        Name = "Arrow Rain", Tree = ProgressionPath.Ranged, SkillHash = 48242, SlotHash = 48262, Cost = 2,
+        Position = new Vector3(0f, -0.30f, 0.92f), After = Seeker,
+    };
+
+    // An arrow passes through the first creature and carries on.
+    public static readonly SkillDef PhaseShot = new()
+    {
+        Name = "Phase Shot", Tree = ProgressionPath.Ranged, SkillHash = 48243, SlotHash = 48263, Cost = 2,
+        Position = new Vector3(0f, 0.14f, 0.94f), After = PinningShot,
+    };
+
+    // Mining: enchanted picks. The game's Mining skills sit at across -0.54 to 0.44, up -0.11 to 0.40.
     public static readonly SkillDef AttunedMining = Attuned(ProgressionPath.Mining, 48208, 48228, new Vector3(0f, 0.10f, 0.50f));
+
+    // A thrown pick that hits ore bores on through it, mining every boulder along its line.
+    public static readonly SkillDef VeinSplitter = new()
+    {
+        Name = "Vein Splitter", Tree = ProgressionPath.Mining, SkillHash = 48244, SlotHash = 48264, Cost = 1,
+        Position = new Vector3(0f, -0.14f, 0.64f), After = AttunedMining,
+    };
+
+    // Throw the pick into rock and call it while gripping: you're pulled to it.
+    public static readonly SkillDef Grapple = new()
+    {
+        Name = "Grapple", Tree = ProgressionPath.Mining, SkillHash = 48245, SlotHash = 48265, Cost = 1,
+        Position = new Vector3(0f, 0.34f, 0.62f), After = AttunedMining,
+    };
+
+    // Slam the pick into the ground: a shockwave stuns creatures near and loosens ore.
+    public static readonly SkillDef Tremor = new()
+    {
+        Name = "Tremor", Tree = ProgressionPath.Mining, SkillHash = 48246, SlotHash = 48266, Cost = 2,
+        Position = new Vector3(0f, 0.40f, 0.84f), After = Grapple,
+    };
+
+    // Holding the pick, loose ore and gems near drift to your feet.
+    public static readonly SkillDef Lodestone = new()
+    {
+        Name = "Lodestone", Tree = ProgressionPath.Mining, SkillHash = 48247, SlotHash = 48267, Cost = 2,
+        Position = new Vector3(0f, -0.26f, 0.84f), After = VeinSplitter,
+    };
 
     // In order: each after the ones it needs.
     public static readonly SkillDef[] All =
@@ -168,7 +225,8 @@ internal static class Skills
         AttunedForging, Stormcaller, Stormrider, Enchanter, Legendsmith,
         AttunedMelee, Skewer, Brace, Vault, Harpoon,
         AttunedWoodcutting, StormEdge, Feller, Splitter, Timber, WoodsmansCall, Boomerang,
-        AttunedRanged, AttunedMining,
+        AttunedRanged, Seeker, PinningShot, ArrowRain, PhaseShot,
+        AttunedMining, VeinSplitter, Grapple, Tremor, Lodestone,
     };
 
     // A shrine's Attuned: a root, needing nothing first.
@@ -187,8 +245,14 @@ internal static class Skills
     // May attune to this weapon and use its magic: its shrine's Attuned, or Legendsmith.
     public static bool CanUse(Player player, Definition weapon) => Has(player, Attuned(weapon.Shrine)) || Has(player, Legendsmith);
 
-    // The skill that charges this weapon with lightning: Storm Edge for axes, Stormcaller for the rest.
-    public static SkillDef Charger(Definition weapon) => weapon.Class == WeaponClass.Axe ? StormEdge : Stormcaller;
+    // The skill that charges this weapon with lightning: Storm Edge for axes, Stormcaller for hammers and spears; none
+    // for picks (and bows, which are never thrown).
+    public static SkillDef Charger(Definition weapon) => weapon.Class switch
+    {
+        WeaponClass.Axe => StormEdge,
+        WeaponClass.Pick or WeaponClass.Bow => null,
+        _ => Stormcaller,
+    };
 
     // The practice area: Heartcall's Training Hammer and Power Hit's Leveling Dummy.
     public const uint TrainingHammer = 47018;
@@ -268,7 +332,7 @@ internal static class Skills
 
     // Has it, owned or lent while practising its orb.
     public static bool Has(Player player, SkillDef s) =>
-        s.Instance != null && player?.ProgressionManager != null && player.ProgressionManager.SkillUnlocked(s.Instance);
+        s?.Instance != null && player?.ProgressionManager != null && player.ProgressionManager.SkillUnlocked(s.Instance);
 
     // Owned for real, as opposed to lent while practising.
     public static bool Owns(Player player, SkillDef s) =>
@@ -284,6 +348,8 @@ internal static class Skills
         s == AttunedForging ? new[] { "Practice1", "Practice2" }
         : s == AttunedMelee ? new[] { "Practice_ThrowSpear", "Practice2" }
         : s == AttunedWoodcutting ? new[] { "Practice_ThrowAxe", "Practice2" }
+        : s == AttunedMining ? new[] { "Practice_ThrowPick", "Practice2" }
+        : s == AttunedRanged ? new[] { "Practice_ShootBow", "Practice2" }
         : s == Stormcaller ? new[] { "Practice_RaiseHammer1", "Practice_RaiseHammer2" }
         : s == StormEdge ? new[] { "Practice_RaiseAxe1", "Practice_RaiseAxe2" }
         : s == Enchanter || s == Legendsmith ? new[] { "Practice_Strike1", "Practice_Strike2" }

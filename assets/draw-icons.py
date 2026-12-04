@@ -329,6 +329,74 @@ def boomerang(p):
     p.arrow(arc_pts(256, 290, 170, 130, -60, 215, 15), 9)
 
 
+def seeker(p):
+    # An arrow curving round a rock onto a creature behind it.
+    p.ground(400)
+    p.poly(250, 370, [(-40, 30), (-30, -30), (10, -50), (40, -20), (45, 30)], 0, 1.0, 9)
+    p.critter(380, 345, 0.7)
+    p.arrow(arc_pts(250, 360, 150, 190, 190, 330, 14), 8)
+
+
+def pinning_shot(p):
+    # A creature held to the ground by an arrow through it, pinned.
+    p.ground(395)
+    p.critter(250, 330, 1.1)
+    p.poly(275, 300, [(0, -150), (0, 100)], 18, 1.0, 8, closed=False)
+    p.poly(275, 300, [(-16, 72), (0, 104), (16, 72)], 18, 1.0, 7, closed=False)
+    p.poly(275, 300, [(-14, -150), (0, -130), (14, -150)], 18, 1.0, 5, closed=False)
+    for x in (-60, 60):
+        p.rough([(250 + x, 400), (250 + x * 1.3, 420)], 6, jitter=1.0, steps=2)
+
+
+def arrow_rain(p):
+    # Arrows falling in a shower onto the ground.
+    p.ground(400)
+    for x, y in ((150, 150), (210, 110), (270, 160), (330, 120), (380, 175), (190, 240), (300, 250)):
+        p.poly(x, y, [(0, -40), (0, 50)], 8, 1.0, 7, closed=False)
+        p.poly(x, y, [(-12, 30), (0, 54), (12, 30)], 8, 1.0, 6, closed=False)
+
+
+def phase_shot(p):
+    # An arrow passing straight through one creature and on to another.
+    p.critter(210, 270, 0.85)
+    p.critter(360, 270, 0.6)
+    p.arrow([(70, 262), (330, 262)], 8)
+    p.rough([(185, 225), (195, 300)], 4, jitter=2.5, steps=4)
+
+
+def vein_splitter(p):
+    # A pick bitten into one boulder, a crack running through it into the next ones.
+    for cx, r in ((175, 55), (275, 45), (355, 35)):
+        p.circle(cx, 320, r, 9)
+    p.rough([(150, 300), (185, 325), (230, 312), (270, 332), (320, 315), (370, 328)], 5, jitter=2.0, steps=3)
+    p.pickaxe(200, 190, -35, 0.42)
+
+
+def grapple(p):
+    # A pick stuck in a cliff, a leap curving up to it.
+    p.rough([(330, 70), (350, 160), (335, 250), (360, 330), (350, 420)], 9, jitter=2.0, steps=4)
+    p.pickaxe(285, 160, -70, 0.4)
+    p.arrow(arc_pts(300, 380, 170, 200, 175, 260, 12), 8)
+
+
+def tremor(p):
+    # A pick slammed into the ground, shock rings and shards going out.
+    p.ground(380)
+    p.pickaxe(256, 245, 180, 0.6)
+    for r in (70, 120, 170):
+        p.rough(arc_pts(256, 380, r, r * 0.3, 200, 340, 12), 6, jitter=1.4, steps=2)
+    for x, d in ((150, -1), (362, 1)):
+        p.poly(x, 340, [(0, 0), (d * 18, -30), (d * 30, 5)], 0, 1.0, 6)
+
+
+def lodestone(p):
+    # Ore lumps drawn in to a pick, lines of pull behind them.
+    p.pickaxe(256, 240, 0, 0.55)
+    for cx, cy, d in ((150, 365, 1), (362, 365, -1), (256, 405, 0)):
+        p.poly(cx, cy, [(-18, -10), (0, -22), (20, -8), (14, 14), (-12, 16)], 0, 1.0, 7)
+        p.rough([(cx - d * 55, cy - (0 if d else -40)), (cx - d * 25, cy - (0 if d else -22))], 5, jitter=1.0, steps=2)
+
+
 ICONS = {
     "AttunedForging": attuned("hammer"),
     "AttunedMelee": attuned("sword"),
@@ -349,6 +417,14 @@ ICONS = {
     "Timber": timber,
     "WoodsmansCall": woodsmans_call,
     "Boomerang": boomerang,
+    "Seeker": seeker,
+    "PinningShot": pinning_shot,
+    "ArrowRain": arrow_rain,
+    "PhaseShot": phase_shot,
+    "VeinSplitter": vein_splitter,
+    "Grapple": grapple,
+    "Tremor": tremor,
+    "Lodestone": lodestone,
 }
 
 # The practice area's step pictures (no frame), for the moves Practice.cs checks.
@@ -407,7 +483,9 @@ def strike2(p):
 def throw_weapon(weapon):
     def draw(p):
         # Flying up and right toward a dummy's side, motion lines behind.
-        if weapon == "spear":
+        if weapon == "pick":
+            p.pickaxe(240, 270, 60, 0.7)
+        elif weapon == "spear":
             p.poly(230, 270, [(-200, -7), (120, -7), (120, 7), (-200, 7)], -25, 1.0, 8)
             p.poly(230, 270, [(120, -22), (200, 0), (120, 22)], -25, 1.0, 9)
         else:
@@ -415,6 +493,14 @@ def throw_weapon(weapon):
         for y in (330, 390, 450):
             p.rough([(40, y), (130, y - 40)], 7, jitter=1.4, steps=3)
     return draw
+
+
+def shoot_bow(p):
+    # A bow drawn and an arrow flying from it up and right toward a dummy's side.
+    p.bow(170, 300, -25, 0.7)
+    p.arrow([(260, 250), (440, 160)], 8)
+    for y in (380, 430):
+        p.rough([(300, y), (380, y - 40)], 6, jitter=1.4, steps=3)
 
 
 PRACTICE = {
@@ -426,6 +512,8 @@ PRACTICE = {
     "Strike2": strike2,
     "ThrowSpear": throw_weapon("spear"),
     "ThrowAxe": throw_weapon("axe"),
+    "ThrowPick": throw_weapon("pick"),
+    "ShootBow": shoot_bow,
 }
 
 if __name__ == "__main__":

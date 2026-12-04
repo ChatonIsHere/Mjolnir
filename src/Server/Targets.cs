@@ -70,7 +70,7 @@ internal static class Targets
             Id = health.GetInstanceID(),
             Entity = health.Entity,
             Health = health,
-            Collider = health.GetComponentInChildren<Collider>() ?? health.Entity.GetComponentInChildren<Collider>(),
+            Collider = ArrowSteer.BodyOf(health.Entity) ?? health.GetComponentInChildren<Collider>(),
         });
     }
 
@@ -160,8 +160,9 @@ internal static class Targets
 
     public static bool Pvp => ServerHandler.Current?.ServerConfig?.Settings?.IsPVPEnabled ?? false;
 
-    // The nearest living creature within a narrow cone ahead and in sight, or null (a mundane spear's aim help).
-    public static NetworkEntity Ahead(Vector3 from, Vector3 direction, float range, float cone)
+    // The nearest living creature within a narrow cone ahead (vertical: up and down, if wider) and in sight, or null
+    // (a mundane spear's aim help, guided arrows).
+    public static NetworkEntity Ahead(Vector3 from, Vector3 direction, float range, float cone, float vertical = 0f, bool sight = true)
     {
         ScanOnce();
         NetworkEntity best = null;
@@ -170,13 +171,35 @@ internal static class Targets
         {
             if (c.Health == null || c.Entity == null || c.Entity.IsBeingDestroyed || c.Health.Health <= 0f) continue;
             var aim = c.Collider != null ? c.Collider.bounds.center : c.Entity.transform.position;
-            if (Ahead(from, direction, aim, range, cone, cone, c.Entity, out float d) && d < bestDistance)
+            if (Ahead(from, direction, aim, range, cone, Mathf.Max(cone, vertical), c.Entity, out float d, sight) && d < bestDistance)
             {
                 bestDistance = d;
                 best = c.Entity;
             }
         }
         return best;
+    }
+
+    // Why nothing was found ahead (debug): the nearest living creature within range, its angles off the line, and sight.
+    public static string Explain(Vector3 from, Vector3 direction, float range)
+    {
+        ScanOnce();
+        Creature best = null;
+        float bestDistance = range;
+        foreach (var c in Creatures)
+        {
+            if (c.Health == null || c.Entity == null || c.Entity.IsBeingDestroyed || c.Health.Health <= 0f) continue;
+            float d = (c.Entity.transform.position - from).magnitude;
+            if (d < bestDistance) { bestDistance = d; best = c; }
+        }
+        if (best == null) return $"no creature within {range:F0} m of {Creatures.Count} known";
+        var aim = best.Collider != null ? best.Collider.bounds.center : best.Entity.transform.position;
+        var to = aim - from;
+        float yaw = Vector2.Angle(new Vector2(direction.x, direction.z), new Vector2(to.x, to.z));
+        float pitch = Mathf.Atan2(to.y, new Vector2(to.x, to.z).magnitude) * Mathf.Rad2Deg
+            - Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg;
+        string blocked = Physics.Linecast(from, aim, out var hit, Mask, QueryTriggerInteraction.Ignore) ? hit.collider.name : "nothing";
+        return $"nearest {best.Entity.SafeName} {to.magnitude:F1} m, {yaw:F1} deg aside, {pitch:F1} deg up, aim {aim:F1} on {best.Collider?.name}, blocked by {blocked}";
     }
 
     // A creature as something to steer at (Gungnir's mark), or null if it isn't a living one known here.
@@ -199,7 +222,7 @@ internal static class Targets
     // In range, within the cone ahead and in sight. The cone is narrow sideways, so it never swerves off to one side,
     // and wider up and down, so a throw with a natural arc still finds what it was aimed at.
     private static bool Ahead(Vector3 from, Vector3 direction, Vector3 aim, float range, float cone, float vertical,
-        NetworkEntity target, out float distance)
+        NetworkEntity target, out float distance, bool sight = true)
     {
         var to = aim - from;
         distance = to.magnitude;
@@ -211,7 +234,7 @@ internal static class Targets
         float pitchTo = Mathf.Atan2(to.y, flatTo.magnitude) * Mathf.Rad2Deg;
         float pitchDir = Mathf.Atan2(direction.y, flatDir.magnitude) * Mathf.Rad2Deg;
         if (Mathf.Abs(pitchTo - pitchDir) > vertical) return false;
-        return Clear(from, aim, target);
+        return !sight || Clear(from, aim, target);
     }
 
     // Nothing solid between the two points but the target itself.

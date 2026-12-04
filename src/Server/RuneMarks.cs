@@ -66,7 +66,7 @@ internal static class RuneMarks
         return Text.Append(';').Append(glow).Append(';').Append(storm ? '1' : '0').ToString();
     }
 
-    private static Player Online(int id)
+    public static Player Online(int id)
     {
         foreach (var p in Player.AllPlayers)
             if (p is Player player && player.UserInfo != null && player.UserInfo.Identifier == id) return player;

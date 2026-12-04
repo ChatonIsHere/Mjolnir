@@ -80,6 +80,12 @@ internal static class Legends
     {
         extras.Clear();
         why = null;
+        if (recipe == null && Recipes.IsBow(weapon.Entity?.Prefab?.Hash ?? 0))
+        {
+            // Ullr's Bow: a Metal Bow with two mythril Bow Blades on it.
+            if (weapon.Entity.Prefab.Hash != Recipes.MetalBow || MythrilBlades(weapon) < 2) why = "Ullr's Bow needs a Metal Bow with two mythril Bow Blades";
+            return why == null ? Weapons.Ullr : null;
+        }
         if (recipe == null)
         {
             // A sword: Hofund is a gold great sword.
@@ -93,6 +99,14 @@ internal static class Legends
             else if (Find(laid, Guard) is not { } guard) why = "Gungnir needs a Guard Pointy Ends laid beside the spear";
             else extras.Add(guard);
             return why == null ? Weapons.Gungnir : null;
+        }
+        if (recipe.Head.Kind == HeadKind.Pick)
+        {
+            // Brokkr's Pick: a mythril Pickaxe Head, and a Crystal Gem Blue set into it.
+            if (!Metals.Is(head, "Mythril")) why = "Brokkr's Pick needs a mythril Pickaxe Head";
+            else if (Find(laid, p => p.Entity?.Prefab != null && p.Entity.Prefab.Hash == Rites.CrystalGemBlue) is not { } gem) why = "Brokkr's Pick needs a Crystal Gem Blue laid beside the pick";
+            else extras.Add(gem);
+            return why == null ? Weapons.Brokkr : null;
         }
         if (recipe.Head.Kind == HeadKind.Axe && recipe.Handle.Prefab == Metals.MjolnirHandle)
         {
@@ -114,13 +128,14 @@ internal static class Legends
         }
         why = "no legendary is forged from this: Mjolnir is a mythril Hammer Head on a Handle Medium Straight, tasselled; "
             + "Gungnir a mythril spear with a Guard Pointy Ends beside it; Stormbreaker a mythril Axe Head GreatCurve on a Handle Medium "
-            + "Straight with a mythril Metal Hammer Head and a Craft Piece Side beside it; Hofund a gold great sword";
+            + "Straight with a mythril Metal Hammer Head and a Craft Piece Side beside it; Hofund a gold great sword; Ullr's Bow a Metal Bow "
+            + "with two mythril Bow Blades; Brokkr's Pick a mythril Pickaxe Head with a Crystal Gem Blue beside it";
         return null;
     }
 
     // Remakes the weapon as the legendary: Mjolnir turns full mythril; Gungnir's shaft turns white gold, with the guard
     // forged on below the head; Stormbreaker gets the hammer head on its side, on the craft piece; Hofund's guard and
-    // handle turn gold to match its blade.
+    // handle turn gold to match its blade; Ullr's blades turn white gold; Brokkr's gem is set in.
     public static bool Remake(Definition legend, Pickup weapon, HammerRecipe recipe, List<Pickup> extras, out string why)
     {
         why = null;
@@ -131,8 +146,26 @@ internal static class Legends
                     && Metals.Holder(part) != null && !Metals.Set(part, "Gold")) why = "the hilt wouldn't take gold";
             return why == null;
         }
+        if (legend == Weapons.Ullr)
+        {
+            // Its blades turn white gold (the rime is its aura).
+            foreach (var part in weapon.GetComponentsInChildren<CraftingPart>())
+                if (part.Entity?.Prefab != null && part.Entity.Prefab.Hash == Recipes.BowBlade && !Metals.Set(part, "White Gold Alloy"))
+                    why = "the blades wouldn't take white gold";
+            return why == null;
+        }
         Recipes.Parts(weapon, recipe, out var head, out var handle);
-        if (legend == Weapons.Mjolnir)
+        if (legend == Weapons.Brokkr)
+        {
+            // The gem goes into the head (its forge glow is its aura), and a handle that can turns gold.
+            if (extras.Count < 1) why = "no gem";
+            else
+            {
+                extras[0].Entity.SceneDestroy();
+                if (Metals.Holder(handle) != null) Metals.Set(handle, "Gold");
+            }
+        }
+        else if (legend == Weapons.Mjolnir)
         {
             if (!Metals.Set(handle, "Mythril")) why = "the handle wouldn't take mythril";
         }
@@ -180,6 +213,15 @@ internal static class Legends
     private static bool MetalHead(Pickup p) =>
         p.Entity?.Prefab != null && p.Entity.Prefab.Hash == 22876 && p.CraftingPart != null && p.CraftingPart.ConnectedTo == null
         && !Forge.HasParts(p.CraftingPart) && Metals.Is(p.CraftingPart, "Mythril");
+
+    // How many mythril Bow Blades are on the bow.
+    private static int MythrilBlades(Pickup bow)
+    {
+        int n = 0;
+        foreach (var part in bow.GetComponentsInChildren<CraftingPart>())
+            if (part.Entity?.Prefab != null && part.Entity.Prefab.Hash == Recipes.BowBlade && Metals.Is(part, "Mythril")) n++;
+        return n;
+    }
 
     private static Pickup Find(List<Pickup> laid, Func<Pickup, bool> want)
     {

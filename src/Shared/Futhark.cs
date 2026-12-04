@@ -6,7 +6,8 @@ namespace Runeforged;
 // A rune glows while its weapon's owner can use that property: attuned to it, with the skill it needs.
 internal static class Futhark
 {
-    public const int Raidho = 4, Thurisaz = 2, Gebo = 6, Hagalaz = 8, Sowilo = 15, Tiwaz = 16, Ehwaz = 18, Dagaz = 22, Othala = 23;
+    public const int Fehu = 0, Thurisaz = 2, Raidho = 4, Gebo = 6, Hagalaz = 8, Isa = 10, Eihwaz = 12, Sowilo = 15, Tiwaz = 16, Ehwaz = 18,
+        Laguz = 20, Ingwaz = 21, Dagaz = 22, Othala = 23;
 
     // A rune and the skill that lights it (null: the weapon's own Attuned skill, or Legendsmith).
     internal readonly struct Mark
@@ -40,6 +41,12 @@ internal static class Futhark
         [Weapons.Sword] = new[] { new Mark(Sowilo) },
         // The Bifrost.
         [Weapons.Hofund] = new[] { new Mark(Othala), new Mark(Dagaz) },
+        [Weapons.Bow] = new[] { new Mark(Raidho), new Mark(Tiwaz), new Mark(Eihwaz, Skills.Seeker), new Mark(Ingwaz, Skills.PinningShot) },
+        // Winter's arrows.
+        [Weapons.Ullr] = new[] { new Mark(Othala), new Mark(Raidho), new Mark(Tiwaz), new Mark(Isa) },
+        [Weapons.Pick] = new[] { new Mark(Raidho), new Mark(Fehu, Skills.VeinSplitter), new Mark(Laguz, Skills.Grapple) },
+        // Heart of the mountain.
+        [Weapons.Brokkr] = new[] { new Mark(Othala), new Mark(Raidho), new Mark(Fehu) },
     };
 
     private static readonly Mark[] None = new Mark[0];
